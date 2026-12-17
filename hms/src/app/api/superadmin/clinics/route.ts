@@ -7,6 +7,7 @@ import {
   buildDefaultRolePermissions,
   DEFAULT_SHIFT_TIMINGS,
   formatOpdHoursFromShifts,
+  isSafeLogoUrl,
   MODULE_CATALOG,
   PLAN_ENTITLEMENTS,
 } from '@/lib/domain';
@@ -37,7 +38,11 @@ const createClinicSchema = z.object({
   phone: z.string().optional(),
   address: z.string().optional(),
   tagline: z.string().optional(),
-  logoUrl: z.string().optional(),
+  logoUrl: z
+    .string()
+    .max(2048)
+    .refine((v) => isSafeLogoUrl(v, { allowEmpty: true, allowRelative: true }), 'Invalid or unsafe logo URL')
+    .optional(),
   brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
   upiId: z.string().optional(),
   enabledModules: z.array(z.nativeEnum(ModuleKey)).optional(),
@@ -75,7 +80,11 @@ const patchClinicSchema = z.object({
       phone: z.string().optional(),
       address: z.string().optional(),
       tagline: z.string().optional(),
-      logoUrl: z.string().optional(),
+      logoUrl: z
+        .string()
+        .max(2048)
+        .refine((v) => isSafeLogoUrl(v, { allowEmpty: true, allowRelative: true }), 'Invalid or unsafe logo URL')
+        .optional(),
       brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
       upiId: z.string().optional(),
     })

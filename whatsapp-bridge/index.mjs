@@ -18,6 +18,15 @@ if (!SECRET && process.env.NODE_ENV === 'production') {
   process.exit(1);
 }
 
+function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function timingSafeEqualStr(a, b) {
   const bufA = Buffer.from(String(a || ''));
   const bufB = Buffer.from(String(b || ''));
@@ -105,24 +114,29 @@ const server = http.createServer(async (req, res) => {
   const pathname = urlObj.pathname;
 
   if (req.method === 'GET' && (pathname === '/' || pathname === '/health')) {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, ready, step, hasQr: Boolean(latestQr), lastError }));
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ok: true, ready, step, hasQr: Boolean(latestQr) }));
     return;
   }
 
   if (req.method === 'GET' && pathname === '/qr') {
     if (!isAuthorized(req, urlObj)) {
-      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end('Unauthorized. Provide Authorization: Bearer <WHATSAPP_WEBHOOK_SECRET> or ?token=<secret>.');
       return;
     }
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+    });
     if (ready) {
       res.end('<html><body style="font-family:sans-serif;padding:40px;text-align:center"><h2>WhatsApp Connected</h2><p>Your WhatsApp bridge is active and ready.</p></body></html>');
       return;
     }
     if (!latestQr) {
-      res.end(`<html><head><meta http-equiv="refresh" content="3"></head><body style="font-family:sans-serif;padding:40px;text-align:center"><h2>Waiting for QR code...</h2><p>Step: <code>${step}</code></p><p>${lastError ? `Error: ${lastError}` : 'Connecting to WhatsApp Web...'}</p><p>Refreshing automatically every 3s.</p></body></html>`);
+      res.end(`<html><head><meta http-equiv="refresh" content="3"></head><body style="font-family:sans-serif;padding:40px;text-align:center"><h2>Waiting for QR code...</h2><p>Step: <code>${escapeHtml(step)}</code></p><p>${lastError ? `Error: ${escapeHtml(lastError)}` : 'Connecting to WhatsApp Web...'}</p><p>Refreshing automatically every 3s.</p></body></html>`);
       return;
     }
     const dataUrl = await QRCode.toDataURL(latestQr, { width: 320, margin: 2 });
@@ -175,16 +189,22 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const jid = `${String(body.to || '').replace(/\D/g, '')}@s.whatsapp.net`;
+  const digits = String(body.to || '').replace(/\D/g, '');
+  if (digits.length < 7 || digits.length > 15) {
+    res.writeHead(400, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Invalid recipient phone number' }));
+    return;
+  }
+  const jid = `${digits}@s.whatsapp.net`;
 
   try {
     if (body.message) {
-      await sock.sendMessage(jid, { text: body.message });
+      await sock.sendMessage(jid, { text: String(body.message) });
     }
 
     if (body.invoicePdfBase64) {
       await sock.sendMessage(jid, {
-        document: Buffer.from(body.invoicePdfBase64, 'base64'),
+        document: Buffer.from(String(body.invoicePdfBase64), 'base64'),
         mimetype: body.invoiceMimeType || 'application/pdf',
         fileName: body.invoiceFilename || 'invoice.pdf',
       });
@@ -193,8 +213,9 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ ok: true }));
   } catch (err) {
+    console.error('[WA] Send failed:', err);
     res.writeHead(500, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: String(err) }));
+    res.end(JSON.stringify({ error: 'Failed to dispatch WhatsApp message' }));
   }
 });
 

@@ -290,14 +290,14 @@ export function isValidPaymentRef(method: 'UPI' | 'CARD' | 'CASH', raw: string):
   return /^[A-Za-z0-9]{4,16}$/.test(v);
 }
 
-export function todayKey(timeZone = 'Asia/Kolkata'): string {
+export function dateKeyFor(date: Date, timeZone = 'Asia/Kolkata'): string {
   try {
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
-    }).formatToParts(new Date());
+    }).formatToParts(date);
     const y = parts.find((p) => p.type === 'year')?.value;
     const m = parts.find((p) => p.type === 'month')?.value;
     const d = parts.find((p) => p.type === 'day')?.value;
@@ -305,7 +305,81 @@ export function todayKey(timeZone = 'Asia/Kolkata'): string {
   } catch {
     // fallback below
   }
-  return new Date().toISOString().slice(0, 10);
+  return date.toISOString().slice(0, 10);
+}
+
+export function todayKey(timeZone = 'Asia/Kolkata'): string {
+  return dateKeyFor(new Date(), timeZone);
+}
+
+const PRIVATE_IPV4_RE =
+  /^(?:127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/;
+
+function isPrivateOrLocalHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return true;
+  if (
+    host === 'localhost' ||
+    host === '::1' ||
+    host === '::' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.arpa')
+  ) {
+    return true;
+  }
+  if (PRIVATE_IPV4_RE.test(host)) return true;
+  // Block IPv6 link-local (fe80::/10), unique-local (fc00::/7), and IPv4-mapped loopback/private
+  if (host.includes(':')) {
+    if (
+      host.startsWith('fe8') ||
+      host.startsWith('fe9') ||
+      host.startsWith('fea') ||
+      host.startsWith('feb') ||
+      host.startsWith('fc') ||
+      host.startsWith('fd') ||
+      host.startsWith('::ffff:127.') ||
+      host.startsWith('::ffff:10.') ||
+      host.startsWith('::ffff:169.254.') ||
+      host.startsWith('::ffff:192.168.')
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Validates that a clinic logo URL is safe for browser rendering and server-side PDF fetching
+ * (blocks javascript:, SVG/HTML data URIs, credentials in URLs, and loopback/private/metadata SSRF hosts).
+ */
+export function isSafeLogoUrl(
+  raw: string | null | undefined,
+  opts: { allowEmpty?: boolean; allowRelative?: boolean } = {}
+): boolean {
+  const { allowEmpty = true, allowRelative = false } = opts;
+  const v = String(raw || '').trim();
+  if (!v) return allowEmpty;
+  if (v.length > 2048) return false;
+
+  if (/^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(v)) {
+    return true;
+  }
+  if (allowRelative && v.startsWith('/') && !v.startsWith('//')) {
+    return true;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(v);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+  if (parsed.username || parsed.password) return false;
+  if (isPrivateOrLocalHostname(parsed.hostname)) return false;
+  return true;
 }
 
 export function computeAvgMins(

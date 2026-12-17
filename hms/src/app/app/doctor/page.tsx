@@ -52,7 +52,7 @@ export default function DoctorOpdConsolePage() {
   const { data, isLoading, isError, error, refetch } = useQuery<DoctorQueueResponse>({
     queryKey: ['queue', shift],
     queryFn: () => fetchJson<DoctorQueueResponse>(`/api/queue?shift=${shift}`, { cache: 'no-store' }),
-    refetchInterval: 15_000,
+    refetchInterval: 4000,
   });
 
   const matchedDoctor = data?.currentUserId

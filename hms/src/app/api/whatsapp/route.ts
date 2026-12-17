@@ -22,9 +22,17 @@ export async function GET(req: NextRequest) {
   const mode = req.nextUrl.searchParams.get('hub.mode');
   const token = req.nextUrl.searchParams.get('hub.verify_token');
   const challenge = req.nextUrl.searchParams.get('hub.challenge');
+  const expected = process.env.WHATSAPP_VERIFY_TOKEN;
 
-  if (mode === 'subscribe' && token && token === process.env.WHATSAPP_VERIFY_TOKEN) {
-    return new NextResponse(challenge ?? '', { status: 200 });
+  if (mode === 'subscribe' && token && expected) {
+    const a = Buffer.from(token);
+    const b = Buffer.from(expected);
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      return new NextResponse(challenge ?? '', {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
   }
   return NextResponse.json({ error: 'Verification failed' }, { status: 403 });
 }

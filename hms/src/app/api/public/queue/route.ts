@@ -67,7 +67,8 @@ export async function GET(req: NextRequest) {
     });
 
     const activeDoctor = doctors.find((d) => d.id === doctorIdParam) ?? doctors[0] ?? null;
-    const dateKey = req.nextUrl.searchParams.get('dt') || todayKey(clinic.timezone);
+    const rawDt = req.nextUrl.searchParams.get('dt') || '';
+    const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(rawDt) ? rawDt : todayKey(clinic.timezone);
 
     const tokens = activeDoctor
       ? await db.queueToken.findMany({

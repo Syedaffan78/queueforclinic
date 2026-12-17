@@ -13,6 +13,7 @@ import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -259,7 +260,7 @@ export default function SuperAdminPage() {
 
         <Card surface="white">
           {isLoading ? (
-            <p className="py-8 text-center text-[#707070]">Loading hospitals…</p>
+            <TableRowsSkeleton rows={5} cols={6} />
           ) : error ? (
             <p className="py-8 text-center text-[#b64400]">Super Admin login required.</p>
           ) : (

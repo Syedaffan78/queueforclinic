@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface AnalyticsResponse {
   clinicName: string;
@@ -34,6 +35,7 @@ interface AnalyticsResponse {
 
 export default function AnalyticsPage() {
   const [days, setDays] = useState<7 | 14 | 30>(7);
+  useQueueStream({ queryKey: ['clinic-analytics'] });
 
   const { data, isLoading } = useQuery<AnalyticsResponse>({
     queryKey: ['clinic-analytics', days],
@@ -42,6 +44,7 @@ export default function AnalyticsPage() {
       if (!res.ok) throw new Error('Failed to load analytics');
       return res.json();
     },
+    refetchInterval: 10_000,
   });
 
   const maxDaily = Math.max(1, ...(data?.dailyTrend ?? []).map((d) => d.total));

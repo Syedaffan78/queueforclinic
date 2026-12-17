@@ -2,10 +2,20 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { isClinicPaused } from '@/lib/domain';
 import { subscribeClinicEvents } from '@/lib/events';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
+  const ip = getClientIp(req.headers);
+  const rl = checkRateLimit(`pub-sse:${ip}`, 30, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: 'Too many stream connections. Please retry shortly.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
+
   const slug = req.nextUrl.searchParams.get('slug') || '';
   if (!slug) {
     return NextResponse.json({ error: 'Clinic slug is required' }, { status: 400 });

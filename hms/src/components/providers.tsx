@@ -11,8 +11,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       new QueryClient({
         defaultOptions: {
           queries: {
-            staleTime: 2000,
+            staleTime: 1000,
             refetchOnWindowFocus: true,
+            refetchOnReconnect: true,
+            retry: 1,
           },
         },
       })

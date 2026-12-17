@@ -53,7 +53,8 @@ export async function GET(req: NextRequest) {
   try {
     const { clinicId, user } = await requireTenantSession('OPD_QUEUE', 'canRead');
     const doctorId = req.nextUrl.searchParams.get('doctorId') || undefined;
-    const shift = req.nextUrl.searchParams.get('shift') || 'Morning';
+    const shiftParam = req.nextUrl.searchParams.get('shift') || 'Morning';
+    const shift = shiftParam === 'Evening' ? 'Evening' : 'Morning';
 
     const clinic = await db.clinic.findUniqueOrThrow({
       where: { id: clinicId },
@@ -229,13 +230,21 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ clinic: updated });
     }
 
-    if (d.action === 'DOCTOR_STATE' && d.doctorId && d.doctorState) {
-      if (user.role === 'DOCTOR') {
-        const ownDoc = await db.doctor.findFirst({ where: { clinicId, userId: user.id }, select: { id: true } });
-        if (ownDoc && ownDoc.id !== d.doctorId) {
-          return NextResponse.json({ error: 'Doctors can only update their own OPD status.' }, { status: 403 });
-        }
+    const assertDoctorOwns = async (targetDoctorId: string, errorMessage: string) => {
+      if (user.role !== 'DOCTOR') return null;
+      const ownDoc = await db.doctor.findFirst({
+        where: { clinicId, userId: user.id, isActive: true },
+        select: { id: true },
+      });
+      if (!ownDoc || ownDoc.id !== targetDoctorId) {
+        return NextResponse.json({ error: errorMessage }, { status: 403 });
       }
+      return null;
+    };
+
+    if (d.action === 'DOCTOR_STATE' && d.doctorId && d.doctorState) {
+      const denied = await assertDoctorOwns(d.doctorId, 'Doctors can only update their own OPD status.');
+      if (denied) return denied;
       const updated = await db.doctor.updateMany({
         where: { id: d.doctorId, clinicId },
         data: { doctorState: d.doctorState },
@@ -245,12 +254,8 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (d.action === 'CALL_NEXT' && d.doctorId) {
-      if (user.role === 'DOCTOR') {
-        const ownDoc = await db.doctor.findFirst({ where: { clinicId, userId: user.id }, select: { id: true } });
-        if (ownDoc && ownDoc.id !== d.doctorId) {
-          return NextResponse.json({ error: 'Doctors can only call patients from their own queue.' }, { status: 403 });
-        }
-      }
+      const denied = await assertDoctorOwns(d.doctorId, 'Doctors can only call patients from their own queue.');
+      if (denied) return denied;
       const shift = d.shift ?? 'Morning';
       const result = await db.$transaction(async (tx) => {
         await acquireTxLock(tx, `call:${clinicId}:${d.doctorId}:${dateKey}:${shift}`);
@@ -274,12 +279,8 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (d.action === 'HOLD_AND_CALL_NEXT' && d.doctorId) {
-      if (user.role === 'DOCTOR') {
-        const ownDoc = await db.doctor.findFirst({ where: { clinicId, userId: user.id }, select: { id: true } });
-        if (ownDoc && ownDoc.id !== d.doctorId) {
-          return NextResponse.json({ error: 'Doctors can only manage their own queue.' }, { status: 403 });
-        }
-      }
+      const denied = await assertDoctorOwns(d.doctorId, 'Doctors can only manage their own queue.');
+      if (denied) return denied;
       const shift = d.shift ?? 'Morning';
       const result = await db.$transaction(async (tx) => {
         await acquireTxLock(tx, `call:${clinicId}:${d.doctorId}:${dateKey}:${shift}`);
@@ -314,12 +315,8 @@ export async function PATCH(req: NextRequest) {
       if (target.status !== 'WAITING' && target.status !== 'SKIPPED') {
         return NextResponse.json({ error: 'Only waiting or on-hold tokens can be called.' }, { status: 409 });
       }
-      if (user.role === 'DOCTOR') {
-        const ownDoc = await db.doctor.findFirst({ where: { clinicId, userId: user.id }, select: { id: true } });
-        if (ownDoc && ownDoc.id !== target.doctorId) {
-          return NextResponse.json({ error: 'Doctors can only call patients from their own queue.' }, { status: 403 });
-        }
-      }
+      const denied = await assertDoctorOwns(target.doctorId, 'Doctors can only call patients from their own queue.');
+      if (denied) return denied;
 
       const shouldHoldPreceding = d.holdPreceding !== false && target.status === 'WAITING';
       const result = await db.$transaction(async (tx) => {
@@ -363,9 +360,23 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json(result);
     }
 
+    const doctorScopeWhere =
+      user.role === 'DOCTOR'
+        ? await (async () => {
+            const ownDoc = await db.doctor.findFirst({
+              where: { clinicId, userId: user.id, isActive: true },
+              select: { id: true },
+            });
+            return ownDoc ? { doctorId: ownDoc.id } : null;
+          })()
+        : {};
+
     if (d.action === 'MARK_DONE' && d.tokenId) {
+      if (!doctorScopeWhere) {
+        return NextResponse.json({ error: 'Doctors can only update tokens in their own queue.' }, { status: 403 });
+      }
       const updated = await db.queueToken.updateMany({
-        where: { id: d.tokenId, clinicId, status: { in: ['SERVING', 'WAITING'] } },
+        where: { id: d.tokenId, clinicId, ...doctorScopeWhere, status: { in: ['SERVING', 'WAITING'] } },
         data: { status: 'DONE', doneAt: new Date() },
       });
       if (updated.count === 0) {
@@ -376,8 +387,11 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (d.action === 'SKIP' && d.tokenId) {
+      if (!doctorScopeWhere) {
+        return NextResponse.json({ error: 'Doctors can only update tokens in their own queue.' }, { status: 403 });
+      }
       const updated = await db.queueToken.updateMany({
-        where: { id: d.tokenId, clinicId, status: { in: ['WAITING', 'SERVING'] } },
+        where: { id: d.tokenId, clinicId, ...doctorScopeWhere, status: { in: ['WAITING', 'SERVING'] } },
         data: { status: 'SKIPPED' },
       });
       if (updated.count === 0) {
@@ -388,8 +402,11 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (d.action === 'RECALL' && d.tokenId) {
+      if (!doctorScopeWhere) {
+        return NextResponse.json({ error: 'Doctors can only update tokens in their own queue.' }, { status: 403 });
+      }
       const updated = await db.queueToken.updateMany({
-        where: { id: d.tokenId, clinicId, status: 'SKIPPED' },
+        where: { id: d.tokenId, clinicId, ...doctorScopeWhere, status: 'SKIPPED' },
         data: { status: 'WAITING' },
       });
       if (updated.count === 0) {
@@ -400,8 +417,11 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (d.action === 'CANCEL' && d.tokenId) {
+      if (!doctorScopeWhere) {
+        return NextResponse.json({ error: 'Doctors can only update tokens in their own queue.' }, { status: 403 });
+      }
       const updated = await db.queueToken.updateMany({
-        where: { id: d.tokenId, clinicId, status: { in: ['WAITING', 'SKIPPED'] } },
+        where: { id: d.tokenId, clinicId, ...doctorScopeWhere, status: { in: ['WAITING', 'SKIPPED'] } },
         data: { status: 'CANCELLED' },
       });
       if (updated.count === 0) {

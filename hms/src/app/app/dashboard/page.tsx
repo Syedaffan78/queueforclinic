@@ -10,6 +10,7 @@ import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MODULE_CATALOG } from '@/lib/domain';
 import { usePermissions } from '@/lib/use-permissions';
+import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface DashboardResponse {
   user: { name: string; role: string };
@@ -21,6 +22,8 @@ interface DashboardResponse {
 }
 
 export default function RoleDashboardPage() {
+  useQueueStream({ queryKey: ['role-dashboard'] });
+
   const { data, isLoading } = useQuery<DashboardResponse>({
     queryKey: ['role-dashboard'],
     queryFn: async () => {
@@ -28,7 +31,7 @@ export default function RoleDashboardPage() {
       if (!res.ok) throw new Error('Failed to load workspace');
       return res.json();
     },
-    refetchInterval: 8000,
+    refetchInterval: 4000,
   });
 
   const { isDoctor, canAccessPage } = usePermissions();

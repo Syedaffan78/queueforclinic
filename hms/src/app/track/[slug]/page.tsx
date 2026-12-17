@@ -49,7 +49,7 @@ export default function PublicTrackPage() {
       return res.json();
     },
     retry: false,
-    refetchInterval: (query) => (query.state.error ? false : 15_000),
+    refetchInterval: (query) => (query.state.error ? false : 4000),
   });
 
   if (isLoading) {

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
-import { ModuleKey, UserRole } from '@prisma/client';
-import { db } from '@/lib/db';
-import { formatOpdHoursFromShifts } from '@/lib/domain';
+import { ModuleKey } from '@prisma/client';
+import { acquireTxLock, db } from '@/lib/db';
+import { formatOpdHoursFromShifts, isSafeLogoUrl } from '@/lib/domain';
 import { sendWelcomeEmail } from '@/lib/email';
 import { verifyEmailDeliverable } from '@/lib/email-server';
 import { requireTenantSession } from '@/lib/guard';
@@ -16,7 +16,11 @@ const patchSettingsSchema = z.discriminatedUnion('kind', [
     phone: z.string().optional(),
     address: z.string().optional(),
     tagline: z.string().optional(),
-    logoUrl: z.string().optional(),
+    logoUrl: z
+      .string()
+      .max(2048)
+      .refine((v) => isSafeLogoUrl(v, { allowEmpty: true, allowRelative: true }), 'Invalid or unsafe logo URL')
+      .optional(),
     brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
     upiId: z.string().optional(),
     opdHours: z.string().optional(),
@@ -44,7 +48,7 @@ const patchSettingsSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('PERMISSION'),
-    role: z.nativeEnum(UserRole),
+    role: z.enum(['DOCTOR', 'RECEPTIONIST']),
     moduleKey: z.nativeEnum(ModuleKey),
     canRead: z.boolean(),
     canCreate: z.boolean(),
@@ -102,7 +106,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ clinic });
     }
 
-    const { clinicId, user } = await requireTenantSession();
+    const { clinicId, user } = await requireTenantSession('SETTINGS', 'canUpdate');
     if (user.role !== 'CLINIC_ADMIN') {
       return NextResponse.json({ error: 'Clinic Admin access required' }, { status: 403 });
     }
@@ -125,26 +129,33 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (d.kind === 'ADD_DOCTOR') {
-      const [clinic, count] = await Promise.all([
-        db.clinic.findUniqueOrThrow({ where: { id: clinicId }, select: { maxDoctors: true } }),
-        db.doctor.count({ where: { clinicId, isActive: true } }),
-      ]);
-      if (count >= clinic.maxDoctors) {
+      const outcome = await db.$transaction(async (tx) => {
+        await acquireTxLock(tx, `doctors:${clinicId}`);
+        const [clinic, count] = await Promise.all([
+          tx.clinic.findUniqueOrThrow({ where: { id: clinicId }, select: { maxDoctors: true } }),
+          tx.doctor.count({ where: { clinicId, isActive: true } }),
+        ]);
+        if (count >= clinic.maxDoctors) {
+          return { limitReached: true as const, maxDoctors: clinic.maxDoctors, doctor: null };
+        }
+        const doctor = await tx.doctor.create({
+          data: {
+            clinicId,
+            name: d.name,
+            specialty: d.specialty,
+            consultationFee: d.consultationFee,
+            defaultMins: d.defaultMins,
+          },
+        });
+        return { limitReached: false as const, maxDoctors: clinic.maxDoctors, doctor };
+      });
+      if (outcome.limitReached) {
         return NextResponse.json(
-          { error: `Plan allows up to ${clinic.maxDoctors} active doctors` },
+          { error: `Plan allows up to ${outcome.maxDoctors} active doctors` },
           { status: 403 }
         );
       }
-      const doctor = await db.doctor.create({
-        data: {
-          clinicId,
-          name: d.name,
-          specialty: d.specialty,
-          consultationFee: d.consultationFee,
-          defaultMins: d.defaultMins,
-        },
-      });
-      return NextResponse.json({ doctor }, { status: 201 });
+      return NextResponse.json({ doctor: outcome.doctor }, { status: 201 });
     }
 
     if (d.kind === 'ADD_STAFF') {

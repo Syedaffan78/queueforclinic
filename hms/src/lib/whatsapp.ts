@@ -213,6 +213,7 @@ export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppPara
       const textRes = await fetch(`${evoUrl}/message/sendText/${encodeURIComponent(evoInstance)}`, {
         method: 'POST',
         headers,
+        signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           number: payload.recipientDigits,
           text: payload.messageText,
@@ -224,6 +225,7 @@ export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppPara
         await fetch(`${evoUrl}/message/sendMedia/${encodeURIComponent(evoInstance)}`, {
           method: 'POST',
           headers,
+          signal: AbortSignal.timeout(15_000),
           body: JSON.stringify({
             number: payload.recipientDigits,
             mediatype: 'document',
@@ -254,6 +256,7 @@ export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppPara
       const res = await fetch(webhookUrl, {
         method: 'POST',
         headers,
+        signal: AbortSignal.timeout(15_000),
         body: JSON.stringify({
           to: payload.recipientDigits,
           clinicName: p.clinicName,
@@ -328,6 +331,7 @@ export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppPara
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify(body),
     });
 
@@ -338,6 +342,7 @@ export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppPara
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        signal: AbortSignal.timeout(15_000),
         body: JSON.stringify({
           messaging_product: 'whatsapp',
           to: payload.recipientDigits,

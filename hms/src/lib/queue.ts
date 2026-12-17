@@ -191,11 +191,12 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
       },
     });
   } else if (
-    (patientName.trim() && patientName.trim() !== patient.name) ||
-    gender ||
-    age !== null ||
-    bloodGroup ||
-    allergies
+    source === 'DESK' &&
+    ((patientName.trim() && patientName.trim() !== patient.name) ||
+      gender ||
+      age !== null ||
+      bloodGroup ||
+      allergies)
   ) {
     patient = await tx.patient.update({
       where: { id: patient.id },

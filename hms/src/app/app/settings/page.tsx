@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -107,8 +108,13 @@ export default function SettingsPage() {
           </Card>
         )}
         {isLoading && !data && (
-          <Card surface="white" className="py-8 text-center text-[14px] text-[#757575]">
-            Loading clinic settings…
+          <Card surface="white" className="space-y-4">
+            <div className="flex gap-2">
+              <Skeleton className="h-9 w-28 rounded-lg" />
+              <Skeleton className="h-9 w-24 rounded-lg" />
+              <Skeleton className="h-9 w-20 rounded-lg" />
+            </div>
+            <TableRowsSkeleton rows={5} cols={4} />
           </Card>
         )}
         {!isClinicAdmin && (

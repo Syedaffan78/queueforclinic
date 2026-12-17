@@ -87,6 +87,25 @@ export async function settlePaymentIntentIdempotent(params: {
   if (!existing) throw new QueueError('Payment session not found', 404);
 
   if (existing.status === 'CONFIRMED' && existing.queueTokenId) {
+    if (verifiedByGateway) {
+      const upgraded = await db.invoice.updateMany({
+        where: {
+          queueTokenId: existing.queueTokenId,
+          clinicId: existing.clinicId,
+          status: { not: 'PAID' },
+        },
+        data: {
+          status: 'PAID',
+          paymentMethod: existing.paymentMethod,
+          paymentRef: cleanUtr || existing.utr || existing.providerRef,
+          paidAt: new Date(),
+        },
+      });
+      if (upgraded.count > 0) {
+        emitClinicEvent(existing.clinicId, 'billing_updated');
+        emitClinicEvent(existing.clinicId, 'payment_confirmed');
+      }
+    }
     const booking = await getSettledBookingByTokenId(existing.queueTokenId, baseUrl);
     if (booking) return { alreadySettled: true, booking };
   }

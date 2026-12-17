@@ -13,9 +13,11 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { fetchJson } from '@/lib/fetch-json';
 import { usePermissions } from '@/lib/use-permissions';
+import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface BillingResponse {
   clinic: {
@@ -50,9 +52,12 @@ export default function BillingPage() {
     { label: 'OPD Procedure / Dressing', qty: 1, rate: 500 },
   ]);
 
+  useQueueStream({ queryKey: ['billing'] });
+
   const { data, isLoading, isError, error, refetch } = useQuery<BillingResponse>({
     queryKey: ['billing'],
     queryFn: () => fetchJson<BillingResponse>('/api/billing', { cache: 'no-store' }),
+    refetchInterval: 5000,
   });
 
   const createInvoice = useMutation({
@@ -136,7 +141,7 @@ export default function BillingPage() {
               </Button>
             </div>
           ) : isLoading ? (
-            <p className="py-8 text-center text-[14px] text-[#757575]">Loading invoices…</p>
+            <TableRowsSkeleton rows={6} cols={5} />
           ) : (data?.invoices ?? []).length === 0 ? (
             <EmptyState
               icon={CreditCard}

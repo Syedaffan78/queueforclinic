@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/db';
@@ -18,6 +19,15 @@ const createIntentSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
+    const ip = getClientIp(req.headers);
+    const rl = checkRateLimit(`pay-intent-get:${ip}`, 60, 60_000);
+    if (!rl.ok) {
+      return NextResponse.json(
+        { error: 'Too many status requests. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+      );
+    }
+
     const id = req.nextUrl.searchParams.get('id') || '';
     if (!id) {
       return NextResponse.json({ error: 'Payment intent id is required' }, { status: 400 });
@@ -124,7 +134,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Doctor not found' }, { status: 404 });
     }
 
-    const providerRef = `QF${Date.now().toString(36).toUpperCase()}${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const providerRef = `QF${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const intent = await db.paymentIntent.create({
       data: {
         idempotencyKey: d.idempotencyKey,
@@ -141,7 +151,20 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ intent, booking: null }, { status: 201 });
+    return NextResponse.json(
+      {
+        intent: {
+          id: intent.id,
+          status: intent.status,
+          providerRef: intent.providerRef,
+          amount: intent.amount,
+          paymentMethod: intent.paymentMethod,
+          expiresAt: intent.expiresAt,
+        },
+        booking: null,
+      },
+      { status: 201 }
+    );
   } catch (err) {
     return apiError(err);
   }

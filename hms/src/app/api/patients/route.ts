@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { acquireTxLock, db } from '@/lib/db';
+import { isValidPhone10, normalizePhone10 } from '@/lib/domain';
+import { emitClinicEvent } from '@/lib/events';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { nextClinicMrn } from '@/lib/queue';
@@ -54,7 +56,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
     const d = parsed.data;
-    const cleanPhone = d.phone.replace(/\D/g, '').slice(-12);
+    const cleanPhone = normalizePhone10(d.phone);
+    if (!isValidPhone10(cleanPhone)) {
+      return NextResponse.json({ error: 'Enter a valid 10-digit mobile number' }, { status: 400 });
+    }
 
     const patient = await db.$transaction(async (tx) => {
       await acquireTxLock(tx, `queue:${clinicId}`);
@@ -90,6 +95,7 @@ export async function POST(req: NextRequest) {
       });
     });
 
+    emitClinicEvent(clinicId, 'queue_updated');
     return NextResponse.json({ patient }, { status: 201 });
   } catch (err) {
     return apiError(err);
@@ -120,6 +126,7 @@ export async function DELETE(req: NextRequest) {
     if (deleted.count === 0) {
       return NextResponse.json({ error: 'Patient not found' }, { status: 404 });
     }
+    emitClinicEvent(clinicId, 'queue_updated');
     return NextResponse.json({ deleted: true });
   } catch (err) {
     return apiError(err);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { dateKeyFor, isSafeLogoUrl } from '@/lib/domain';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { signInvoicePublicAccess, verifyInvoicePublicAccess } from '@/lib/whatsapp';
 
@@ -33,5 +34,35 @@ describe('rate limiter & client IP extraction', () => {
     const blocked = checkRateLimit(key, 2, 60_000);
     expect(blocked.ok).toBe(false);
     expect(blocked.retryAfterSec).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('SSRF & logo URL safety', () => {
+  it('allows public HTTPS URLs and safe raster data URIs', () => {
+    expect(isSafeLogoUrl('https://cdn.example.com/logo.png')).toBe(true);
+    expect(isSafeLogoUrl('data:image/png;base64,iVBORw0KGgo=')).toBe(true);
+    expect(isSafeLogoUrl('/illustrations/doctors-empty.png', { allowRelative: true })).toBe(true);
+    expect(isSafeLogoUrl('', { allowEmpty: true })).toBe(true);
+  });
+
+  it('blocks loopback, private IPs, metadata endpoints, credentials, and XSS schemes', () => {
+    expect(isSafeLogoUrl('http://127.0.0.1:4001/health')).toBe(false);
+    expect(isSafeLogoUrl('http://localhost:3000/api/queue')).toBe(false);
+    expect(isSafeLogoUrl('http://169.254.169.254/latest/meta-data/')).toBe(false);
+    expect(isSafeLogoUrl('http://10.0.0.1/internal.png')).toBe(false);
+    expect(isSafeLogoUrl('http://192.168.1.5/logo.png')).toBe(false);
+    expect(isSafeLogoUrl('http://[::1]/secret')).toBe(false);
+    expect(isSafeLogoUrl('https://user:pass@cdn.example.com/logo.png')).toBe(false);
+    expect(isSafeLogoUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafeLogoUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe(false);
+    expect(isSafeLogoUrl('//evil.example.com/logo.png', { allowRelative: true })).toBe(false);
+    expect(isSafeLogoUrl('/local.png', { allowRelative: false })).toBe(false);
+  });
+
+  it('buckets dates accurately in clinic timezone instead of UTC', () => {
+    // 2026-12-17T20:00:00Z is 2026-12-18 01:30 AM in Asia/Kolkata
+    const lateNightUtc = new Date('2026-12-17T20:00:00.000Z');
+    expect(dateKeyFor(lateNightUtc, 'Asia/Kolkata')).toBe('2026-12-18');
+    expect(dateKeyFor(lateNightUtc, 'UTC')).toBe('2026-12-17');
   });
 });

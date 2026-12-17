@@ -24,11 +24,13 @@ export async function GET(
       return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
     }
 
+    const safeFilename = pdf.invoiceNo.replace(/[^A-Za-z0-9._-]/g, '_') || 'invoice';
     return new NextResponse(new Uint8Array(pdf.buffer), {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
-        'Content-Disposition': `inline; filename="${pdf.invoiceNo}.pdf"`,
+        'Content-Disposition': `inline; filename="${safeFilename}.pdf"`,
+        'Cache-Control': 'private, no-store',
       },
     });
   } catch (err) {

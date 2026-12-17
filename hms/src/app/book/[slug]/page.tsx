@@ -29,6 +29,7 @@ import { Card } from '@/components/ui/card';
 import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { Input } from '@/components/ui/input';
 import { NumberOdometer } from '@/components/ui/number-odometer';
+import { Skeleton } from '@/components/ui/skeleton';
 import { isValidPaymentRef, isValidPhone10, padToken, sanitizeDigits } from '@/lib/domain';
 import { useQueueStream } from '@/lib/use-queue-stream';
 
@@ -101,7 +102,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
   const [booked, setBooked] = useState<BookingResult | null>(null);
   const [formError, setFormError] = useState('');
 
-  useQueueStream({ slug, queryKey: ['payment-intent-status'] });
+  useQueueStream({ slug, queryKeys: [['public-book-queue'], ['payment-intent-status']] });
 
   useEffect(() => {
     try {
@@ -150,7 +151,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
       if (!res.ok) throw new Error('Unable to check payment status');
       return res.json();
     },
-    refetchInterval: 2500,
+    refetchInterval: 1500,
   });
 
   useEffect(() => {
@@ -328,6 +329,27 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
         </Card>
 
         {/* Live Status Strip */}
+        {isLoading && !data && (
+          <div className="space-y-4" role="status" aria-label="Loading hospital booking page">
+            <Card surface="white" className="space-y-3 p-4">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-3.5 w-28 rounded-md" />
+                <Skeleton className="h-5 w-24 rounded-full" />
+              </div>
+              <div className="grid grid-cols-3 gap-2.5">
+                <Skeleton className="h-16 rounded-xl" />
+                <Skeleton className="h-16 rounded-xl" />
+                <Skeleton className="h-16 rounded-xl" />
+              </div>
+            </Card>
+            <Card surface="white" className="space-y-4 p-5">
+              <Skeleton className="h-5 w-40 rounded-md" />
+              <Skeleton className="h-11 w-full rounded-[10px]" />
+              <Skeleton className="h-11 w-full rounded-[10px]" />
+              <Skeleton className="h-11 w-full rounded-[10px]" />
+            </Card>
+          </div>
+        )}
         {data && (
           <Card surface="white" className="space-y-3 p-4">
             <div className="flex items-center justify-between">

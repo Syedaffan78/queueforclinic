@@ -29,6 +29,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
+import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DEFAULT_SHIFT_TIMINGS, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
@@ -119,7 +120,7 @@ export default function ReceptionDeskPage() {
   const { data, isLoading, isError, error, refetch } = useQuery<QueueResponse>({
     queryKey: ['queue', shift],
     queryFn: () => fetchJson<QueueResponse>(`/api/queue?shift=${shift}`, { cache: 'no-store' }),
-    refetchInterval: 15_000,
+    refetchInterval: 4000,
   });
 
   useEffect(() => {
@@ -395,9 +396,16 @@ export default function ReceptionDeskPage() {
           </Card>
         )}
         {isLoading && !data && (
-          <Card surface="white" className="py-6 text-center text-[14px] text-[#757575]">
-            Loading live OPD queue…
-          </Card>
+          <div className="space-y-4" role="status" aria-label="Loading live OPD queue">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Skeleton className="h-24 rounded-[14px]" />
+              <Skeleton className="h-24 rounded-[14px]" />
+              <Skeleton className="h-24 rounded-[14px]" />
+            </div>
+            <Card surface="white">
+              <TableRowsSkeleton rows={5} cols={4} />
+            </Card>
+          </div>
         )}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -415,6 +423,7 @@ export default function ReceptionDeskPage() {
               <Link
                 href={`/book/${data.clinic.slug}`}
                 target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-black/[0.1] bg-white px-3 text-[13px] font-medium text-[#111111] hover:bg-[#f6f5f4]"
               >
                 Online Booking

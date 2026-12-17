@@ -1,5 +1,6 @@
 import React from 'react';
 import { Document, Image, Page, renderToBuffer, StyleSheet, Text, View } from '@react-pdf/renderer';
+import { isSafeLogoUrl } from '@/lib/domain';
 
 export interface InvoicePdfData {
   invoiceNo: string;
@@ -143,10 +144,7 @@ const styles = StyleSheet.create({
 
 function isPdfRenderableImage(url?: string): boolean {
   if (!url) return false;
-  if (url.startsWith('data:image/png') || url.startsWith('data:image/jpeg') || url.startsWith('data:image/jpg')) {
-    return true;
-  }
-  return url.startsWith('http://') || url.startsWith('https://');
+  return isSafeLogoUrl(url, { allowEmpty: false, allowRelative: false });
 }
 
 export function InvoicePdfDocument({ data }: { data: InvoicePdfData }) {
