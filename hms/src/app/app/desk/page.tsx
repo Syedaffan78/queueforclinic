@@ -29,6 +29,7 @@ import { Input } from '@/components/ui/input';
 import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DEFAULT_SHIFT_TIMINGS, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
+import { fetchJson } from '@/lib/fetch-json';
 import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface QueueResponse {
@@ -108,17 +109,17 @@ export default function ReceptionDeskPage() {
 
   useQueueStream({ queryKey: ['queue'] });
 
-  const { data } = useQuery<QueueResponse>({
+  const { data, isLoading, isError, error, refetch } = useQuery<QueueResponse>({
     queryKey: ['queue', shift],
-    queryFn: async () => (await fetch(`/api/queue?shift=${shift}`, { cache: 'no-store' })).json(),
+    queryFn: () => fetchJson<QueueResponse>(`/api/queue?shift=${shift}`, { cache: 'no-store' }),
     refetchInterval: 15_000,
   });
 
   useEffect(() => {
-    if (data?.clinic?.shiftTimings) {
+    if (!timingsOpen && data?.clinic?.shiftTimings) {
       setShiftDraft(data.clinic.shiftTimings);
     }
-  }, [data?.clinic?.shiftTimings]);
+  }, [data?.clinic?.shiftTimings, timingsOpen]);
 
   const activeDocId = doctorId || data?.doctors[0]?.id || '';
   const activeDoc = data?.doctors.find((d) => d.id === activeDocId);
@@ -272,16 +273,22 @@ export default function ReceptionDeskPage() {
     },
   });
 
+  const mutateQueue = actionMutation.mutate;
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return;
+      if (document.querySelector('[role="dialog"]')) return;
       if (e.key.toLowerCase() === 'c' && activeDocId) {
-        actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift });
+        mutateQueue({ action: 'CALL_NEXT', doctorId: activeDocId, shift });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeDocId, shift, actionMutation]);
+  }, [activeDocId, shift, mutateQueue]);
 
   const handlePatientFound = (p: LookedUpPatient | null) => {
     if (p) {
@@ -296,6 +303,22 @@ export default function ReceptionDeskPage() {
   return (
     <AppShell>
       <div className="space-y-5">
+        {isError && (
+          <Card surface="white" className="flex flex-wrap items-center justify-between gap-3 border-red-200 bg-red-50/60">
+            <div className="text-[13px] text-red-700">
+              <span className="font-semibold">Unable to load live queue:</span>{' '}
+              {error instanceof Error ? error.message : 'Please check your connection and try again.'}
+            </div>
+            <Button size="sm" variant="subtle" onClick={() => refetch()}>
+              Retry
+            </Button>
+          </Card>
+        )}
+        {isLoading && !data && (
+          <Card surface="white" className="py-6 text-center text-[14px] text-[#757575]">
+            Loading live OPD queue…
+          </Card>
+        )}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-[13px] text-[#757575] tabular-nums">

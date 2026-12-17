@@ -55,7 +55,7 @@ const patchSettingsSchema = z.discriminatedUnion('kind', [
 
 export async function GET() {
   try {
-    const { clinicId } = await requireTenantSession();
+    const { clinicId } = await requireTenantSession('SETTINGS', 'canRead');
     const [clinic, doctors, staff, modules, rolePermissions] = await Promise.all([
       db.clinic.findUniqueOrThrow({ where: { id: clinicId } }),
       db.doctor.findMany({ where: { clinicId }, orderBy: { createdAt: 'asc' } }),

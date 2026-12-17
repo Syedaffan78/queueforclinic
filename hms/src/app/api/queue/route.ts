@@ -37,7 +37,7 @@ const patchQueueSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('OPD_QUEUE', 'canRead');
+    const { clinicId, user } = await requireTenantSession('OPD_QUEUE', 'canRead');
     const doctorId = req.nextUrl.searchParams.get('doctorId') || undefined;
     const shift = req.nextUrl.searchParams.get('shift') || 'Morning';
 
@@ -95,9 +95,19 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
-    const avgMins = computeAvgMins(tokens, doctors[0]?.defaultMins ?? 10);
+    const targetDoc = doctorId ? doctors.find((d) => d.id === doctorId) : doctors[0];
+    const avgMins = computeAvgMins(tokens, targetDoc?.defaultMins ?? 10);
 
-    return NextResponse.json({ clinic, dateKey, shift, avgMins, doctors, tokens });
+    return NextResponse.json({
+      clinic,
+      dateKey,
+      shift,
+      avgMins,
+      doctors,
+      tokens,
+      currentUserId: user.id,
+      currentUserRole: user.role,
+    });
   } catch (err) {
     return apiError(err);
   }
@@ -179,7 +189,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('OPD_QUEUE', 'canUpdate');
+    const { clinicId, user } = await requireTenantSession('OPD_QUEUE', 'canUpdate');
     const parsed = patchQueueSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
@@ -193,6 +203,9 @@ export async function PATCH(req: NextRequest) {
     const dateKey = todayKey(clinic.timezone);
 
     if (d.action === 'TOGGLE_OPD_BOOKING' && typeof d.opdBookingOpen === 'boolean') {
+      if (user.role === 'DOCTOR') {
+        return NextResponse.json({ error: 'Only reception or clinic admin can toggle OPD booking.' }, { status: 403 });
+      }
       const updated = await db.clinic.update({
         where: { id: clinicId },
         data: { opdBookingOpen: d.opdBookingOpen },
@@ -203,6 +216,12 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (d.action === 'DOCTOR_STATE' && d.doctorId && d.doctorState) {
+      if (user.role === 'DOCTOR') {
+        const ownDoc = await db.doctor.findFirst({ where: { clinicId, userId: user.id }, select: { id: true } });
+        if (ownDoc && ownDoc.id !== d.doctorId) {
+          return NextResponse.json({ error: 'Doctors can only update their own OPD status.' }, { status: 403 });
+        }
+      }
       const updated = await db.doctor.updateMany({
         where: { id: d.doctorId, clinicId },
         data: { doctorState: d.doctorState },
@@ -212,6 +231,12 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (d.action === 'CALL_NEXT' && d.doctorId) {
+      if (user.role === 'DOCTOR') {
+        const ownDoc = await db.doctor.findFirst({ where: { clinicId, userId: user.id }, select: { id: true } });
+        if (ownDoc && ownDoc.id !== d.doctorId) {
+          return NextResponse.json({ error: 'Doctors can only call patients from their own queue.' }, { status: 403 });
+        }
+      }
       const shift = d.shift ?? 'Morning';
       const result = await db.$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`call:${clinicId}:${d.doctorId}:${dateKey}:${shift}`}))`;
@@ -236,36 +261,48 @@ export async function PATCH(req: NextRequest) {
 
     if (d.action === 'MARK_DONE' && d.tokenId) {
       const updated = await db.queueToken.updateMany({
-        where: { id: d.tokenId, clinicId },
+        where: { id: d.tokenId, clinicId, status: { in: ['SERVING', 'WAITING'] } },
         data: { status: 'DONE', doneAt: new Date() },
       });
+      if (updated.count === 0) {
+        return NextResponse.json({ error: 'Token cannot be marked done from its current state.' }, { status: 409 });
+      }
       emitClinicEvent(clinicId, 'queue_updated');
       return NextResponse.json({ updated });
     }
 
     if (d.action === 'SKIP' && d.tokenId) {
       const updated = await db.queueToken.updateMany({
-        where: { id: d.tokenId, clinicId },
+        where: { id: d.tokenId, clinicId, status: { in: ['WAITING', 'SERVING'] } },
         data: { status: 'SKIPPED' },
       });
+      if (updated.count === 0) {
+        return NextResponse.json({ error: 'Token cannot be skipped from its current state.' }, { status: 409 });
+      }
       emitClinicEvent(clinicId, 'queue_updated');
       return NextResponse.json({ updated });
     }
 
     if (d.action === 'RECALL' && d.tokenId) {
       const updated = await db.queueToken.updateMany({
-        where: { id: d.tokenId, clinicId },
+        where: { id: d.tokenId, clinicId, status: 'SKIPPED' },
         data: { status: 'WAITING' },
       });
+      if (updated.count === 0) {
+        return NextResponse.json({ error: 'Only skipped tokens can be recalled.' }, { status: 409 });
+      }
       emitClinicEvent(clinicId, 'queue_updated');
       return NextResponse.json({ updated });
     }
 
     if (d.action === 'CANCEL' && d.tokenId) {
       const updated = await db.queueToken.updateMany({
-        where: { id: d.tokenId, clinicId },
+        where: { id: d.tokenId, clinicId, status: { in: ['WAITING', 'SKIPPED'] } },
         data: { status: 'CANCELLED' },
       });
+      if (updated.count === 0) {
+        return NextResponse.json({ error: 'Only waiting or skipped tokens can be cancelled.' }, { status: 409 });
+      }
       emitClinicEvent(clinicId, 'queue_updated');
       return NextResponse.json({ updated });
     }

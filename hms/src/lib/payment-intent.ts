@@ -72,13 +72,15 @@ export async function getSettledBookingByTokenId(
 
 /**
  * Idempotently settles a PaymentIntent and issues at most ONE QueueToken + Invoice.
+ * Lock, token allocation, and intent confirmation execute inside ONE database transaction.
  */
 export async function settlePaymentIntentIdempotent(params: {
   intentId: string;
   utr: string;
   baseUrl: string;
+  verifiedByGateway?: boolean;
 }): Promise<{ alreadySettled: boolean; booking: SettledBookingPayload }> {
-  const { intentId, utr, baseUrl } = params;
+  const { intentId, utr, baseUrl, verifiedByGateway = false } = params;
   const cleanUtr = utr.trim();
 
   const existing = await db.paymentIntent.findUnique({ where: { id: intentId } });
@@ -89,49 +91,53 @@ export async function settlePaymentIntentIdempotent(params: {
     if (booking) return { alreadySettled: true, booking };
   }
 
-  // Acquire advisory lock per intent so concurrent webhook + manual confirm cannot double-issue
-  const locked = await db.$transaction(async (tx) => {
+  // Acquire advisory lock per intent and perform allocation + confirmation atomically
+  const txOutcome = await db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`intent:${intentId}`}))`;
     const fresh = await tx.paymentIntent.findUnique({ where: { id: intentId } });
     if (!fresh) throw new QueueError('Payment session not found', 404);
     if (fresh.status === 'CONFIRMED' && fresh.queueTokenId) {
-      return { alreadySettled: true as const, intent: fresh };
+      return { alreadySettled: true as const, intent: fresh, result: null };
     }
     if (fresh.status === 'EXPIRED' || fresh.expiresAt.getTime() < Date.now()) {
       await tx.paymentIntent.update({ where: { id: fresh.id }, data: { status: 'EXPIRED' } });
       throw new QueueError('Payment session expired. Please start a new booking.', 410);
     }
-    return { alreadySettled: false as const, intent: fresh };
+
+    const result = await allocateTokenTx({
+      tx,
+      clinicId: fresh.clinicId,
+      doctorId: fresh.doctorId,
+      patientName: fresh.patientName,
+      patientPhone: fresh.patientPhone,
+      shift: fresh.shift,
+      source: 'QR',
+      createInvoice: true,
+      paymentMethod: fresh.paymentMethod,
+      paymentStatus: verifiedByGateway ? 'PAID' : 'UNPAID',
+      paymentRef: cleanUtr || fresh.providerRef,
+    });
+
+    await tx.paymentIntent.update({
+      where: { id: fresh.id },
+      data: {
+        status: 'CONFIRMED',
+        utr: cleanUtr || fresh.providerRef,
+        queueTokenId: result.token.id,
+        confirmedAt: new Date(),
+      },
+    });
+
+    return { alreadySettled: false as const, intent: fresh, result };
   });
 
-  if (locked.alreadySettled && locked.intent.queueTokenId) {
-    const booking = await getSettledBookingByTokenId(locked.intent.queueTokenId, baseUrl);
+  if (txOutcome.alreadySettled && txOutcome.intent.queueTokenId) {
+    const booking = await getSettledBookingByTokenId(txOutcome.intent.queueTokenId, baseUrl);
     if (booking) return { alreadySettled: true, booking };
   }
 
-  const intent = locked.intent;
-  const result = await allocateTokenTx({
-    clinicId: intent.clinicId,
-    doctorId: intent.doctorId,
-    patientName: intent.patientName,
-    patientPhone: intent.patientPhone,
-    shift: intent.shift,
-    source: 'QR',
-    createInvoice: true,
-    paymentMethod: intent.paymentMethod,
-    paymentStatus: 'PAID',
-    paymentRef: cleanUtr || intent.providerRef,
-  });
-
-  await db.paymentIntent.update({
-    where: { id: intent.id },
-    data: {
-      status: 'CONFIRMED',
-      utr: cleanUtr || intent.providerRef,
-      queueTokenId: result.token.id,
-      confirmedAt: new Date(),
-    },
-  });
+  const { intent, result } = txOutcome;
+  if (!result) throw new QueueError('Unable to settle payment session', 500);
 
   emitClinicEvent(intent.clinicId, 'queue_updated');
   emitClinicEvent(intent.clinicId, 'payment_confirmed');

@@ -4,14 +4,30 @@ import { db } from '@/lib/db';
 import { apiError } from '@/lib/http';
 import { settlePaymentIntentIdempotent } from '@/lib/payment-intent';
 
+function timingSafeStringEqual(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 function verifyHmacSha256(raw: string, signature: string | null, secret: string): boolean {
   if (!signature) return false;
   const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex');
-  try {
-    return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
-  } catch {
-    return false;
+  return timingSafeStringEqual(expected, signature);
+}
+
+const seenWebhookEvents = new Set<string>();
+const MAX_SEEN_EVENTS = 5_000;
+
+function recordWebhookEventId(eventId: string): boolean {
+  if (seenWebhookEvents.has(eventId)) return false;
+  if (seenWebhookEvents.size >= MAX_SEEN_EVENTS) {
+    const first = seenWebhookEvents.values().next().value;
+    if (first) seenWebhookEvents.delete(first);
   }
+  seenWebhookEvents.add(eventId);
+  return true;
 }
 
 /**
@@ -24,23 +40,41 @@ export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.text();
     const rzpSig = req.headers.get('x-razorpay-signature');
+    const rzpEventId = req.headers.get('x-razorpay-event-id');
     const customSecret = req.headers.get('x-payment-secret');
 
     const rzpSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
     const paySecret = process.env.PAYMENT_WEBHOOK_SECRET;
 
-    let authorized = false;
+    let authSource: 'razorpay' | 'bridge' | null = null;
     if (rzpSecret && rzpSig && verifyHmacSha256(rawBody, rzpSig, rzpSecret)) {
-      authorized = true;
-    } else if (paySecret && customSecret && customSecret === paySecret) {
-      authorized = true;
+      authSource = 'razorpay';
+    } else if (paySecret && customSecret && timingSafeStringEqual(customSecret, paySecret)) {
+      authSource = 'bridge';
     }
 
-    if (!authorized) {
+    if (!authSource) {
       return NextResponse.json({ error: 'Invalid or missing webhook signature' }, { status: 401 });
     }
 
-    const body = JSON.parse(rawBody) as Record<string, unknown>;
+    if (rzpEventId && !recordWebhookEventId(rzpEventId)) {
+      return NextResponse.json({ ok: true, duplicate: true });
+    }
+
+    let body: Record<string, unknown>;
+    try {
+      body = JSON.parse(rawBody) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+    }
+
+    // For Razorpay webhooks, only settle on captured/paid events
+    if (authSource === 'razorpay') {
+      const event = typeof body.event === 'string' ? body.event : '';
+      if (event !== 'payment.captured' && event !== 'order.paid') {
+        return NextResponse.json({ ok: true, ignored: event || 'unknown_event' });
+      }
+    }
 
     // Extract providerRef & UTR from either Razorpay payload or direct UPI bridge payload
     let providerRef = typeof body.providerRef === 'string' ? body.providerRef.trim() : '';
@@ -51,6 +85,9 @@ export async function POST(req: NextRequest) {
       | Record<string, unknown>
       | undefined;
     if (paymentEntity) {
+      if (authSource === 'razorpay' && paymentEntity.status && paymentEntity.status !== 'captured') {
+        return NextResponse.json({ ok: true, ignored: `payment_status_${String(paymentEntity.status)}` });
+      }
       const notes = paymentEntity.notes as Record<string, unknown> | undefined;
       if (!providerRef && typeof notes?.providerRef === 'string') {
         providerRef = notes.providerRef.trim();
@@ -76,10 +113,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'PaymentIntent not found' }, { status: 404 });
     }
 
+    // Verify captured amount & currency against the expected PaymentIntent amount
+    if (authSource === 'razorpay' && paymentEntity) {
+      const expectedPaise = intent.amount * 100;
+      const paidPaise = Number(paymentEntity.amount);
+      const currency = String(paymentEntity.currency || '').toUpperCase();
+      if (paidPaise !== expectedPaise || currency !== 'INR') {
+        return NextResponse.json({ error: 'Payment amount or currency mismatch' }, { status: 400 });
+      }
+    } else if (authSource === 'bridge' && body.amount !== undefined) {
+      if (Number(body.amount) !== intent.amount) {
+        return NextResponse.json({ error: 'Payment amount mismatch' }, { status: 400 });
+      }
+    }
+
     const settled = await settlePaymentIntentIdempotent({
       intentId: intent.id,
       utr: utr || providerRef,
       baseUrl: req.nextUrl.origin,
+      verifiedByGateway: true,
     });
 
     return NextResponse.json({

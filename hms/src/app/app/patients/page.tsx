@@ -15,6 +15,7 @@ import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { isValidPhone10 } from '@/lib/domain';
+import { fetchJson } from '@/lib/fetch-json';
 
 interface PatientRow {
   id: string;
@@ -36,9 +37,9 @@ export default function PatientsPage() {
   const [formError, setFormError] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery<{ patients: PatientRow[] }>({
+  const { data, isLoading, isError, error, refetch } = useQuery<{ patients: PatientRow[] }>({
     queryKey: ['patients', q],
-    queryFn: async () => (await fetch(`/api/patients?q=${encodeURIComponent(q)}`)).json(),
+    queryFn: () => fetchJson<{ patients: PatientRow[] }>(`/api/patients?q=${encodeURIComponent(q)}`),
   });
 
   const savePatient = useMutation({
@@ -134,7 +135,16 @@ export default function PatientsPage() {
         </div>
 
         <Card surface="white">
-          {isLoading ? (
+          {isError ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 py-6">
+              <p className="text-[14px] text-red-700">
+                {error instanceof Error ? error.message : 'Failed to load patients.'}
+              </p>
+              <Button size="sm" variant="subtle" onClick={() => refetch()}>
+                Retry
+              </Button>
+            </div>
+          ) : isLoading ? (
             <p className="py-8 text-center text-[14px] text-[#757575]">Loading patients…</p>
           ) : (data?.patients ?? []).length === 0 ? (
             <EmptyState

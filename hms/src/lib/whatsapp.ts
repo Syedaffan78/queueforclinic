@@ -71,26 +71,58 @@ export function fmtWait(mins: number): string {
   return `about ${m} min`;
 }
 
+const DEFAULT_INVOICE_SIG_TTL_SEC = 7 * 24 * 3600; // 7 days
+
 function getSigningSecret(): string {
-  return process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || 'queueflow-invoice-secret';
+  const secret =
+    process.env.INVOICE_SIGNING_SECRET ||
+    process.env.AUTH_SECRET ||
+    process.env.NEXTAUTH_SECRET;
+  if (secret && secret.trim().length > 0) return secret;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('INVOICE_SIGNING_SECRET or AUTH_SECRET must be configured in production');
+  }
+  return 'dev-only-invoice-signing-secret';
 }
 
-export function signInvoicePublicAccess(invoiceId: string): string {
-  return crypto
+export function signInvoicePublicAccess(
+  invoiceId: string,
+  ttlSec: number = DEFAULT_INVOICE_SIG_TTL_SEC
+): string {
+  const exp = Math.floor(Date.now() / 1000) + Math.max(60, ttlSec);
+  const expB36 = exp.toString(36);
+  const mac = crypto
     .createHmac('sha256', getSigningSecret())
-    .update(`inv:${invoiceId}`)
+    .update(`inv:${invoiceId}:${exp}`)
     .digest('hex')
     .slice(0, 24);
+  return `${expB36}.${mac}`;
 }
 
 export function verifyInvoicePublicAccess(invoiceId: string, token: string): boolean {
   if (!token) return false;
-  const expected = signInvoicePublicAccess(invoiceId);
+  const dot = token.indexOf('.');
+  if (dot <= 0) return false;
+  const expB36 = token.slice(0, dot);
+  const mac = token.slice(dot + 1);
+  const exp = parseInt(expB36, 36);
+  if (!Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) return false;
+
+  let expected: string;
   try {
-    return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(token));
+    expected = crypto
+      .createHmac('sha256', getSigningSecret())
+      .update(`inv:${invoiceId}:${exp}`)
+      .digest('hex')
+      .slice(0, 24);
   } catch {
     return false;
   }
+
+  const expBuf = Buffer.from(expected);
+  const macBuf = Buffer.from(mac);
+  if (expBuf.length !== macBuf.length) return false;
+  return crypto.timingSafeEqual(expBuf, macBuf);
 }
 
 export function buildAppBaseUrl(fallbackOrigin?: string): string {

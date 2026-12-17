@@ -3,21 +3,39 @@ import { z } from 'zod';
 import { isValidPaymentRef } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 import { settlePaymentIntentIdempotent } from '@/lib/payment-intent';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const confirmSchema = z.object({
-  intentId: z.string().min(1),
+  intentId: z.string().min(1).max(80),
   paymentMethod: z.enum(['UPI', 'CARD']),
   paymentRef: z.string().trim().min(4).max(80),
 });
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req.headers);
+    const ipRl = checkRateLimit(`pay-confirm:ip:${ip}`, 15, 60_000);
+    if (!ipRl.ok) {
+      return NextResponse.json(
+        { error: 'Too many confirmation attempts. Please wait a moment.' },
+        { status: 429, headers: { 'Retry-After': String(ipRl.retryAfterSec) } }
+      );
+    }
+
     const parsed = confirmSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: 'Valid payment reference / UTR is required.' }, { status: 400 });
     }
 
     const { intentId, paymentMethod, paymentRef } = parsed.data;
+    const intentRl = checkRateLimit(`pay-confirm:intent:${intentId}`, 5, 60_000);
+    if (!intentRl.ok) {
+      return NextResponse.json(
+        { error: 'Too many confirmation attempts for this payment session.' },
+        { status: 429, headers: { 'Retry-After': String(intentRl.retryAfterSec) } }
+      );
+    }
+
     if (!isValidPaymentRef(paymentMethod, paymentRef)) {
       return NextResponse.json(
         {
@@ -30,10 +48,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Manual user-supplied UTR is recorded as UNPAID until reception verifies the UTR
     const result = await settlePaymentIntentIdempotent({
       intentId,
       utr: paymentRef,
       baseUrl: req.nextUrl.origin,
+      verifiedByGateway: false,
     });
 
     return NextResponse.json(result.booking, { status: result.alreadySettled ? 200 : 201 });

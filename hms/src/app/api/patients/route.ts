@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { db } from '@/lib/db';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
+import { nextClinicMrn } from '@/lib/queue';
 
 const createPatientSchema = z.object({
   name: z.string().min(1).max(80),
@@ -55,30 +56,38 @@ export async function POST(req: NextRequest) {
     const d = parsed.data;
     const cleanPhone = d.phone.replace(/\D/g, '').slice(-12);
 
-    const count = await db.patient.count({ where: { clinicId } });
-    const mrn = `MRN-${String(count + 1).padStart(5, '0')}`;
-
-    const patient = await db.patient.upsert({
-      where: { clinicId_phone: { clinicId, phone: cleanPhone } },
-      update: {
-        name: d.name,
-        gender: d.gender ?? undefined,
-        age: d.age ?? undefined,
-        bloodGroup: d.bloodGroup ?? undefined,
-        allergies: d.allergies ?? undefined,
-        preferredLang: d.preferredLang ?? undefined,
-      },
-      create: {
-        clinicId,
-        mrn,
-        name: d.name,
-        phone: cleanPhone,
-        gender: d.gender ?? '',
-        age: d.age,
-        bloodGroup: d.bloodGroup ?? '',
-        allergies: d.allergies ?? '',
-        preferredLang: d.preferredLang ?? 'en',
-      },
+    const patient = await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`queue:${clinicId}`}))`;
+      const existing = await tx.patient.findUnique({
+        where: { clinicId_phone: { clinicId, phone: cleanPhone } },
+      });
+      if (existing) {
+        return tx.patient.update({
+          where: { id: existing.id },
+          data: {
+            name: d.name,
+            gender: d.gender ?? undefined,
+            age: d.age ?? undefined,
+            bloodGroup: d.bloodGroup ?? undefined,
+            allergies: d.allergies ?? undefined,
+            preferredLang: d.preferredLang ?? undefined,
+          },
+        });
+      }
+      const mrn = await nextClinicMrn(tx, clinicId);
+      return tx.patient.create({
+        data: {
+          clinicId,
+          mrn,
+          name: d.name,
+          phone: cleanPhone,
+          gender: d.gender ?? '',
+          age: d.age,
+          bloodGroup: d.bloodGroup ?? '',
+          allergies: d.allergies ?? '',
+          preferredLang: d.preferredLang ?? 'en',
+        },
+      });
     });
 
     return NextResponse.json({ patient }, { status: 201 });
@@ -94,6 +103,17 @@ export async function DELETE(req: NextRequest) {
     if (!id) {
       return NextResponse.json({ error: 'Patient id is required' }, { status: 400 });
     }
+    const [invoiceCount, tokenCount] = await Promise.all([
+      db.invoice.count({ where: { clinicId, patientId: id } }),
+      db.queueToken.count({ where: { clinicId, patientId: id } }),
+    ]);
+    if (invoiceCount > 0 || tokenCount > 0) {
+      return NextResponse.json(
+        { error: 'Cannot delete patient with existing billing or OPD visit records.' },
+        { status: 409 }
+      );
+    }
+
     const deleted = await db.patient.deleteMany({
       where: { id, clinicId },
     });

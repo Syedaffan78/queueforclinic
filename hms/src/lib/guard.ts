@@ -14,9 +14,33 @@ export class AuthError extends Error {
 
 export async function requireSession(): Promise<SessionUser> {
   const session = await auth();
-  const user = session?.user as unknown as SessionUser | undefined;
-  if (!user?.id) throw new AuthError('Unauthorized', 401);
-  return user;
+  const tokenUser = session?.user as unknown as SessionUser | undefined;
+  if (!tokenUser?.id) throw new AuthError('Unauthorized', 401);
+
+  const dbUser = await db.user.findUnique({
+    where: { id: tokenUser.id },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      clinicId: true,
+      isActive: true,
+      clinic: { select: { slug: true } },
+    },
+  });
+  if (!dbUser || !dbUser.isActive) {
+    throw new AuthError('Account is inactive or no longer exists', 401);
+  }
+
+  return {
+    id: dbUser.id,
+    email: dbUser.email,
+    name: dbUser.name,
+    role: dbUser.role,
+    clinicId: dbUser.clinicId,
+    clinicSlug: dbUser.clinic?.slug ?? null,
+  };
 }
 
 export async function requireSuperAdmin(): Promise<SessionUser> {

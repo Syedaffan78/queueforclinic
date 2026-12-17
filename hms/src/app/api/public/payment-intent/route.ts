@@ -4,7 +4,7 @@ import { db } from '@/lib/db';
 import { isClinicPaused, isValidPhone10 } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 import { getSettledBookingByTokenId } from '@/lib/payment-intent';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const createIntentSchema = z.object({
   idempotencyKey: z.string().min(8).max(80),
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+    const ip = getClientIp(req.headers);
     const rl = checkRateLimit(`pay-intent:${ip}`, 20, 60_000);
     if (!rl.ok) {
       return NextResponse.json(
@@ -74,18 +74,6 @@ export async function POST(req: NextRequest) {
 
     const d = parsed.data;
 
-    // Idempotency check: return existing intent if same idempotencyKey is retried
-    const existing = await db.paymentIntent.findUnique({
-      where: { idempotencyKey: d.idempotencyKey },
-    });
-    if (existing) {
-      const booking =
-        existing.status === 'CONFIRMED' && existing.queueTokenId
-          ? await getSettledBookingByTokenId(existing.queueTokenId, req.nextUrl.origin)
-          : null;
-      return NextResponse.json({ intent: existing, booking }, { status: 200 });
-    }
-
     const clinic = await db.clinic.findUnique({
       where: { slug: d.slug },
       select: { id: true, name: true, status: true, renewsAt: true, graceDays: true, opdBookingOpen: true, upiId: true },
@@ -97,6 +85,34 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: 'OPD booking has not started yet. Please check back when the clinic opens OPD.' },
         { status: 403 }
+      );
+    }
+
+    // Scoped idempotency check: only return existing intent if clinicId & patientPhone match
+    const existing = await db.paymentIntent.findUnique({
+      where: { idempotencyKey: d.idempotencyKey },
+    });
+    if (existing) {
+      if (existing.clinicId !== clinic.id || existing.patientPhone !== d.patientPhone) {
+        return NextResponse.json({ error: 'Idempotency key conflict. Please retry checkout.' }, { status: 409 });
+      }
+      const booking =
+        existing.status === 'CONFIRMED' && existing.queueTokenId
+          ? await getSettledBookingByTokenId(existing.queueTokenId, req.nextUrl.origin)
+          : null;
+      return NextResponse.json(
+        {
+          intent: {
+            id: existing.id,
+            status: existing.status,
+            providerRef: existing.providerRef,
+            amount: existing.amount,
+            paymentMethod: existing.paymentMethod,
+            expiresAt: existing.expiresAt,
+          },
+          booking,
+        },
+        { status: 200 }
       );
     }
 

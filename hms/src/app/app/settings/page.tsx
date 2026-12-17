@@ -14,6 +14,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { isValidUpiId, MODULE_CATALOG, sanitizeDigits } from '@/lib/domain';
+import { fetchJson } from '@/lib/fetch-json';
 
 interface SettingsResponse {
   clinic: { name: string; slug: string; plan: string; upiId: string; phone: string; opdHours: string; maxDoctors: number };
@@ -42,9 +43,9 @@ export default function SettingsPage() {
   const [clinicForm, setClinicForm] = useState({ name: '', phone: '', upiId: '', opdHours: '' });
   const [profileSaved, setProfileSaved] = useState(false);
 
-  const { data } = useQuery<SettingsResponse>({
+  const { data, isLoading, isError, error, refetch } = useQuery<SettingsResponse>({
     queryKey: ['clinic-settings'],
-    queryFn: async () => (await fetch('/api/settings')).json(),
+    queryFn: () => fetchJson<SettingsResponse>('/api/settings', { cache: 'no-store' }),
   });
 
   useEffect(() => {
@@ -87,6 +88,21 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        {isError && (
+          <Card surface="white" className="flex flex-wrap items-center justify-between gap-3 border-red-200 bg-red-50/60">
+            <p className="text-[14px] text-red-700">
+              {error instanceof Error ? error.message : 'Unable to load clinic settings.'}
+            </p>
+            <Button size="sm" variant="subtle" onClick={() => refetch()}>
+              Retry
+            </Button>
+          </Card>
+        )}
+        {isLoading && !data && (
+          <Card surface="white" className="py-8 text-center text-[14px] text-[#757575]">
+            Loading clinic settings…
+          </Card>
+        )}
         <Tabs defaultValue="permissions">
           <TabsList>
             <TabsTrigger value="permissions">Role Permissions</TabsTrigger>

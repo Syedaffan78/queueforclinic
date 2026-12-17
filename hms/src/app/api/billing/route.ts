@@ -2,20 +2,24 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { PaymentMethod } from '@prisma/client';
 import { db } from '@/lib/db';
-import { formatInvoiceNo, todayKey } from '@/lib/domain';
+import { todayKey } from '@/lib/domain';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
+import { nextClinicInvoiceNo, QueueError } from '@/lib/queue';
 
 const createInvoiceSchema = z.object({
   patientId: z.string().min(1),
-  items: z.array(
-    z.object({
-      label: z.string().min(1),
-      qty: z.number().int().min(1).default(1),
-      rate: z.number().int().min(0),
-    })
-  ),
-  discount: z.number().int().min(0).default(0),
+  items: z
+    .array(
+      z.object({
+        label: z.string().trim().min(1).max(120),
+        qty: z.number().int().min(1).max(100).default(1),
+        rate: z.number().int().min(0).max(1_000_000),
+      })
+    )
+    .min(1)
+    .max(50),
+  discount: z.number().int().min(0).max(1_000_000).default(0),
   paymentMethod: z.nativeEnum(PaymentMethod).optional(),
   markPaid: z.boolean().optional(),
 });
@@ -79,20 +83,16 @@ export async function POST(req: NextRequest) {
     const isPaid = Boolean(d.markPaid && d.paymentMethod);
 
     const invoice = await db.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`inv:${clinicId}`}))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`queue:${clinicId}`}))`;
       const [clinic, patient] = await Promise.all([
         tx.clinic.findUniqueOrThrow({ where: { id: clinicId }, select: { name: true, timezone: true } }),
         tx.patient.findFirst({ where: { id: d.patientId, clinicId }, select: { id: true, mrn: true } }),
       ]);
       if (!patient) {
-        throw new Error('Patient not found in clinic');
+        throw new QueueError('Patient not found in clinic', 404);
       }
       const dateKey = todayKey(clinic.timezone);
-      const baseNo = formatInvoiceNo(clinic.name, dateKey, patient.mrn, 1);
-      const sameDayCount = await tx.invoice.count({
-        where: { clinicId, invoiceNo: { startsWith: baseNo } },
-      });
-      const invoiceNo = formatInvoiceNo(clinic.name, dateKey, patient.mrn, sameDayCount + 1);
+      const invoiceNo = await nextClinicInvoiceNo(tx, clinicId, clinic.name, dateKey, patient.mrn);
 
       return tx.invoice.create({
         data: {
@@ -118,18 +118,36 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('OPD_BILLING', 'canUpdate');
+    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canUpdate');
     const parsed = settleInvoiceSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
 
     const updated = await db.invoice.updateMany({
-      where: { id: parsed.data.invoiceId, clinicId },
+      where: { id: parsed.data.invoiceId, clinicId, status: { not: 'PAID' } },
       data: {
         status: 'PAID',
         paymentMethod: parsed.data.paymentMethod,
         paidAt: new Date(),
+      },
+    });
+
+    if (updated.count === 0) {
+      return NextResponse.json(
+        { error: 'Invoice not found or already marked as PAID.' },
+        { status: 409 }
+      );
+    }
+
+    await db.auditLog.create({
+      data: {
+        clinicId,
+        userId: user.id,
+        action: 'INVOICE_SETTLED',
+        entityType: 'Invoice',
+        entityId: parsed.data.invoiceId,
+        metadata: { paymentMethod: parsed.data.paymentMethod },
       },
     });
 

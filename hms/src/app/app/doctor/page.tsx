@@ -9,14 +9,18 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { padToken } from '@/lib/domain';
+import { fetchJson } from '@/lib/fetch-json';
 import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface DoctorQueueResponse {
   dateKey: string;
   shift: string;
-  doctors: Array<{ id: string; name: string; specialty: string; doctorState: string }>;
+  currentUserId?: string;
+  currentUserRole?: string;
+  doctors: Array<{ id: string; userId?: string | null; name: string; specialty: string; doctorState: string }>;
   tokens: Array<{
     id: string;
     tokenNumber: number;
@@ -37,16 +41,24 @@ const DOC_STATES = [
 export default function DoctorOpdConsolePage() {
   const qc = useQueryClient();
   const [shift, setShift] = useState<'Morning' | 'Evening'>('Morning');
+  const [selectedDoctorId, setSelectedDoctorId] = useState<string>('');
 
   useQueueStream({ queryKey: ['queue'] });
 
-  const { data } = useQuery<DoctorQueueResponse>({
+  const { data, isLoading, isError, error, refetch } = useQuery<DoctorQueueResponse>({
     queryKey: ['queue', shift],
-    queryFn: async () => (await fetch(`/api/queue?shift=${shift}`, { cache: 'no-store' })).json(),
+    queryFn: () => fetchJson<DoctorQueueResponse>(`/api/queue?shift=${shift}`, { cache: 'no-store' }),
     refetchInterval: 15_000,
   });
 
-  const doctor = data?.doctors?.[0];
+  const matchedDoctor = data?.currentUserId
+    ? data.doctors.find((d) => d.userId === data.currentUserId)
+    : undefined;
+  const doctor =
+    (selectedDoctorId ? data?.doctors.find((d) => d.id === selectedDoctorId) : undefined) ??
+    matchedDoctor ??
+    data?.doctors?.[0];
+  const canSwitchDoctor = (data?.doctors.length ?? 0) > 1 && (!matchedDoctor || data?.currentUserRole !== 'DOCTOR');
   const tokens = (data?.tokens ?? []).filter((t) => !doctor || t.doctorId === doctor.id);
   const serving = tokens.find((t) => t.status === 'SERVING');
   const waiting = tokens.filter((t) => t.status === 'WAITING');
@@ -114,6 +126,20 @@ export default function DoctorOpdConsolePage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {canSwitchDoctor && data?.doctors && (
+              <select
+                aria-label="Select doctor"
+                value={doctor?.id ?? ''}
+                onChange={(e) => setSelectedDoctorId(e.target.value)}
+                className="min-h-[44px] rounded-[10px] border border-black/[0.08] bg-white px-3 text-[16px] md:text-[13px] font-medium text-[#1d1d1f]"
+              >
+                {data.doctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <div className="flex rounded-[10px] border border-black/[0.08] bg-white p-1">
               {(['Morning', 'Evening'] as const).map((s) => (
                 <button
@@ -154,6 +180,23 @@ export default function DoctorOpdConsolePage() {
           </div>
         </div>
 
+        {isError ? (
+          <Card surface="white" className="flex flex-wrap items-center justify-between gap-3 border-red-200 bg-red-50/60">
+            <div className="text-[14px] text-red-700">
+              <span className="font-semibold">Unable to load doctor queue:</span>{' '}
+              {error instanceof Error ? error.message : 'Please try again.'}
+            </div>
+            <Button size="sm" variant="subtle" onClick={() => refetch()}>
+              Retry
+            </Button>
+          </Card>
+        ) : isLoading && !data ? (
+          <div className="space-y-4">
+            <Skeleton className="h-28 w-full rounded-[14px]" />
+            <Skeleton className="h-64 w-full rounded-[14px]" />
+          </div>
+        ) : (
+        <>
         <Card surface="white" className="flex flex-wrap items-center justify-between gap-4">
           {serving ? (
             <div>
@@ -253,6 +296,8 @@ export default function DoctorOpdConsolePage() {
             </Table>
           )}
         </Card>
+        </>
+        )}
       </div>
     </AppShell>
   );

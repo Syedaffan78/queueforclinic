@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import type { UserRole } from '@prisma/client';
 import { db } from '@/lib/db';
+import { checkRateLimit } from '@/lib/rate-limit';
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -21,7 +22,7 @@ export interface SessionUser {
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   trustHost: true,
-  session: { strategy: 'jwt' },
+  session: { strategy: 'jwt', maxAge: 12 * 3600 },
   pages: { signIn: '/login' },
   providers: [
     Credentials({
@@ -34,6 +35,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (!parsed.success) return null;
 
         const email = parsed.data.email.toLowerCase().trim();
+        const rl = checkRateLimit(`login:${email}`, 8, 15 * 60_000);
+        if (!rl.ok) return null;
+
         const user = await db.user.findUnique({
           where: { email },
           include: { clinic: { select: { id: true, slug: true } } },

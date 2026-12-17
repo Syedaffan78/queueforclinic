@@ -7,6 +7,14 @@ services:
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /health
+    disk:
+      name: whatsapp-auth
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
+      - key: NODE_ENV
+        value: production
+      - key: WA_AUTH_DIR
+        value: /var/data/whatsapp-auth
       - key: WHATSAPP_WEBHOOK_SECRET
         generateValue: true

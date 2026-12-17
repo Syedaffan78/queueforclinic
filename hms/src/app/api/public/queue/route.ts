@@ -5,7 +5,7 @@ import { computeAvgMins, isClinicPaused, isValidPaymentRef, isValidPhone10, toda
 import { emitClinicEvent } from '@/lib/events';
 import { apiError } from '@/lib/http';
 import { allocateTokenTx } from '@/lib/queue';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
 import { buildBookingWhatsAppPayload, dispatchWhatsAppBookingConfirmation } from '@/lib/whatsapp';
 
@@ -24,7 +24,8 @@ export async function GET(req: NextRequest) {
   try {
     const slug = req.nextUrl.searchParams.get('slug') || '';
     const doctorIdParam = req.nextUrl.searchParams.get('doctorId') || '';
-    const shift = req.nextUrl.searchParams.get('shift') || 'Morning';
+    const shiftParam = req.nextUrl.searchParams.get('shift') || 'Morning';
+    const shift = shiftParam === 'Evening' ? 'Evening' : 'Morning';
 
     const clinic = await db.clinic.findUnique({
       where: { slug },
@@ -117,7 +118,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+    const ip = getClientIp(req.headers);
     const rl = checkRateLimit(`pub-book:${ip}`, 15, 60_000);
     if (!rl.ok) {
       return NextResponse.json(
@@ -162,7 +163,8 @@ export async function POST(req: NextRequest) {
       source: 'QR',
       createInvoice: true,
       paymentMethod: parsed.data.paymentMethod,
-      paymentStatus: 'PAID',
+      // Self-attested UTR is recorded as UNPAID until verified by gateway webhook or reception
+      paymentStatus: 'UNPAID',
       paymentRef,
     });
 

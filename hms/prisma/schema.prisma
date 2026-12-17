@@ -225,7 +225,7 @@ model QueueToken {
 
   clinic  Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   doctor  Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
-  patient Patient  @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict)
   invoice Invoice?
 
   @@unique([clinicId, doctorId, dateKey, shift, tokenNumber])
@@ -252,13 +252,14 @@ model Invoice {
   createdAt     DateTime       @default(now())
 
   clinic     Clinic      @relation(fields: [clinicId], references: [id], onDelete: Cascade)
-  patient    Patient     @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  patient    Patient     @relation(fields: [patientId], references: [id], onDelete: Restrict)
   queueToken QueueToken? @relation(fields: [queueTokenId], references: [id], onDelete: SetNull)
 
   @@unique([clinicId, invoiceNo])
   @@index([clinicId, status])
   @@index([clinicId, paidAt])
   @@index([clinicId, paymentRef])
+  @@index([clinicId, createdAt])
 }
 
 model AuditLog {
@@ -297,4 +298,5 @@ model PaymentIntent {
 
   @@index([clinicId, status])
   @@index([providerRef])
+  @@index([status, expiresAt])
 }

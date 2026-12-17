@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { fetchJson } from '@/lib/fetch-json';
 
 interface BillingResponse {
   clinic: {
@@ -44,9 +45,9 @@ export default function BillingPage() {
     { label: 'OPD Procedure / Dressing', qty: 1, rate: 500 },
   ]);
 
-  const { data, isLoading } = useQuery<BillingResponse>({
+  const { data, isLoading, isError, error, refetch } = useQuery<BillingResponse>({
     queryKey: ['billing'],
-    queryFn: async () => (await fetch('/api/billing', { cache: 'no-store' })).json(),
+    queryFn: () => fetchJson<BillingResponse>('/api/billing', { cache: 'no-store' }),
   });
 
   const createInvoice = useMutation({
@@ -106,7 +107,16 @@ export default function BillingPage() {
         </div>
 
         <Card surface="white">
-          {isLoading ? (
+          {isError ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 py-6">
+              <p className="text-[14px] text-red-700">
+                {error instanceof Error ? error.message : 'Failed to load invoices.'}
+              </p>
+              <Button size="sm" variant="subtle" onClick={() => refetch()}>
+                Retry
+              </Button>
+            </div>
+          ) : isLoading ? (
             <p className="py-8 text-center text-[14px] text-[#757575]">Loading invoices…</p>
           ) : (data?.invoices ?? []).length === 0 ? (
             <EmptyState
