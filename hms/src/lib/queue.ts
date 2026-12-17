@@ -95,9 +95,6 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
     discount = 0,
   } = params;
 
-  // Serialize token/MRN/invoice numbering per clinic so concurrent desks & QR bookings never collide
-  await acquireTxLock(tx, `queue:${clinicId}`);
-
   const cleanRef = paymentRef.trim();
   const cleanPhone = normalizePhone10(patientPhone);
   if (!isValidPhone10(cleanPhone) && source !== 'WHATSAPP') {
@@ -105,42 +102,38 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
   }
   const phoneKey = cleanPhone || patientPhone.replace(/\D/g, '').slice(-12);
 
-  // Batch independent lookups in parallel to minimize remote DB round-trips
-  const [clinic, doctor, existingRef, existingPatient] = await Promise.all([
-    tx.clinic.findUnique({
-      where: { id: clinicId },
-      select: {
-        id: true,
-        slug: true,
-        name: true,
-        phone: true,
-        address: true,
-        tagline: true,
-        logoUrl: true,
-        brandColor: true,
-        countryCode: true,
-        timezone: true,
-        status: true,
-        renewsAt: true,
-        graceDays: true,
-        dailyTokenCap: true,
-        opdBookingOpen: true,
-        upiId: true,
+  // Acquire per-clinic advisory lock & fetch clinic/doctor/patient in minimal round-trips
+  await acquireTxLock(tx, `queue:${clinicId}`);
+
+  const clinic = await tx.clinic.findUnique({
+    where: { id: clinicId },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      phone: true,
+      address: true,
+      tagline: true,
+      logoUrl: true,
+      brandColor: true,
+      countryCode: true,
+      timezone: true,
+      status: true,
+      renewsAt: true,
+      graceDays: true,
+      dailyTokenCap: true,
+      opdBookingOpen: true,
+      upiId: true,
+      doctors: {
+        where: { id: doctorId, isActive: true },
+        take: 1,
       },
-    }),
-    tx.doctor.findFirst({
-      where: { id: doctorId, clinicId, isActive: true },
-    }),
-    cleanRef && (paymentMethod === 'UPI' || paymentMethod === 'CARD')
-      ? tx.invoice.findFirst({
-          where: { clinicId, paymentRef: cleanRef },
-          select: { id: true },
-        })
-      : Promise.resolve(null),
-    tx.patient.findUnique({
-      where: { clinicId_phone: { clinicId, phone: phoneKey } },
-    }),
-  ]);
+      patients: {
+        where: { phone: phoneKey },
+        take: 1,
+      },
+    },
+  });
 
   if (!clinic) throw new QueueError('Clinic not found', 404);
   if (isClinicPaused(clinic)) {
@@ -149,30 +142,41 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
   if ((source === 'QR' || source === 'WHATSAPP') && !clinic.opdBookingOpen) {
     throw new QueueError('OPD booking has not started yet. Please check back when the clinic opens OPD.', 403);
   }
-  if (existingRef) {
-    throw new QueueError('This payment reference / UTR has already been used for another booking.', 409);
-  }
+
+  const doctor = clinic.doctors[0];
   if (!doctor) throw new QueueError('Doctor not found in clinic', 404);
+
+  if (cleanRef && (paymentMethod === 'UPI' || paymentMethod === 'CARD')) {
+    const existingRef = await tx.invoice.findFirst({
+      where: { clinicId, paymentRef: cleanRef },
+      select: { id: true },
+    });
+    if (existingRef) {
+      throw new QueueError('This payment reference / UTR has already been used for another booking.', 409);
+    }
+  }
 
   const dateKey = todayKey(clinic.timezone);
 
-  const [todayCount, lastToken] = await Promise.all([
-    tx.queueToken.count({
-      where: { clinicId, dateKey, status: { not: 'CANCELLED' } },
-    }),
-    tx.queueToken.findFirst({
-      where: { clinicId, doctorId, dateKey, shift },
-      orderBy: { tokenNumber: 'desc' },
-      select: { tokenNumber: true },
-    }),
-  ]);
-  if (todayCount >= clinic.dailyTokenCap) {
+  // Single SQL query for todayCount, lastTokenNum, and lastMrn (replaces 3 sequential queries)
+  const [counters] = await tx.$queryRaw<
+    Array<{ todayCount: number; lastTokenNum: number; lastMrn: string | null }>
+  >`
+    SELECT
+      (SELECT COUNT(*)::int FROM "QueueToken" WHERE "clinicId" = ${clinicId} AND "dateKey" = ${dateKey} AND status <> 'CANCELLED') AS "todayCount",
+      (SELECT COALESCE(MAX("tokenNumber"), 0)::int FROM "QueueToken" WHERE "clinicId" = ${clinicId} AND "doctorId" = ${doctorId} AND "dateKey" = ${dateKey} AND shift = ${shift}) AS "lastTokenNum",
+      (SELECT mrn FROM "Patient" WHERE "clinicId" = ${clinicId} AND mrn LIKE 'MRN-%' ORDER BY mrn DESC LIMIT 1) AS "lastMrn"
+  `;
+
+  if ((counters?.todayCount ?? 0) >= clinic.dailyTokenCap) {
     throw new QueueError(`Daily token cap (${clinic.dailyTokenCap}) reached`, 429);
   }
 
-  let patient = existingPatient;
+  let patient = clinic.patients[0] ?? null;
   if (!patient) {
-    const mrn = await nextClinicMrn(tx, clinicId);
+    const lastNum = counters?.lastMrn ? parseInt(counters.lastMrn.replace(/^MRN-/, ''), 10) : 0;
+    const nextNum = Number.isFinite(lastNum) && lastNum > 0 ? lastNum + 1 : 1;
+    const mrn = `MRN-${String(nextNum).padStart(5, '0')}`;
     patient = await tx.patient.create({
       data: {
         clinicId,
@@ -205,7 +209,7 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
     });
   }
 
-  const nextNumber = (lastToken?.tokenNumber ?? 0) + 1;
+  const nextNumber = (counters?.lastTokenNum ?? 0) + 1;
 
   const token = await tx.queueToken.create({
     data: {
@@ -279,7 +283,10 @@ export async function allocateTokenTx(params: AllocateTokenParams) {
   const maxAttempts = 3;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
-      return await db.$transaction(async (innerTx) => allocateTokenInTx(innerTx, rest));
+      return await db.$transaction(
+        async (innerTx) => allocateTokenInTx(innerTx, rest),
+        { maxWait: 10_000, timeout: 15_000 }
+      );
     } catch (err) {
       const isUniqueCollision =
         err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002';

@@ -55,54 +55,109 @@ export async function requireTenantSession(
   moduleKey?: ModuleKey,
   action: PermissionAction = 'canRead'
 ): Promise<{ user: SessionUser; clinicId: string }> {
-  const user = await requireSession();
-  if (user.role === 'SUPER_ADMIN' || !user.clinicId) {
+  const session = await auth();
+  const tokenUser = session?.user as unknown as SessionUser | undefined;
+  if (!tokenUser?.id) throw new AuthError('Unauthorized', 401);
+
+  // Single-query fetch of user, clinic status, module enablement, and permissions
+  const dbUser = await db.user.findUnique({
+    where: { id: tokenUser.id },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      clinicId: true,
+      isActive: true,
+      clinic: {
+        select: {
+          id: true,
+          slug: true,
+          status: true,
+          renewsAt: true,
+          graceDays: true,
+          ...(moduleKey
+            ? {
+                modules: {
+                  where: { moduleKey },
+                  select: { enabled: true },
+                  take: 1,
+                },
+                rolePermissions: {
+                  where: { moduleKey },
+                  select: {
+                    role: true,
+                    canRead: true,
+                    canCreate: true,
+                    canUpdate: true,
+                    canDelete: true,
+                  },
+                },
+              }
+            : {}),
+        },
+      },
+      ...(moduleKey
+        ? {
+            userPermissions: {
+              where: { moduleKey },
+              select: {
+                canRead: true,
+                canCreate: true,
+                canUpdate: true,
+                canDelete: true,
+              },
+              take: 1,
+            },
+          }
+        : {}),
+    },
+  });
+
+  if (!dbUser || !dbUser.isActive) {
+    throw new AuthError('Account is inactive or no longer exists', 401);
+  }
+  if (dbUser.role === 'SUPER_ADMIN' || !dbUser.clinicId || !dbUser.clinic) {
     throw new AuthError('Tenant hospital session required', 403);
   }
 
-  const clinic = await db.clinic.findUnique({
-    where: { id: user.clinicId },
-    select: { id: true, status: true, renewsAt: true, graceDays: true },
-  });
-  if (!clinic) throw new AuthError('Clinic not found', 404);
+  const clinic = dbUser.clinic;
   if (isClinicPaused(clinic)) {
     throw new AuthError('Subscription paused or grace period expired', 402);
   }
 
   if (moduleKey) {
-    const mod = await db.clinicModule.findUnique({
-      where: { clinicId_moduleKey: { clinicId: clinic.id, moduleKey } },
-    });
+    const mod = clinic.modules?.[0];
     if (!mod || !mod.enabled) {
       throw new AuthError(`Module ${moduleKey} is not enabled for this clinic`, 403);
     }
 
-    if (user.role !== 'CLINIC_ADMIN') {
-      const userPerm = await db.userPermission.findUnique({
-        where: { userId_moduleKey: { userId: user.id, moduleKey } },
-      });
+    if (dbUser.role !== 'CLINIC_ADMIN') {
+      const userPerm = dbUser.userPermissions?.[0];
       if (userPerm) {
         if (!userPerm[action]) {
           throw new AuthError(`User lacks ${action} on ${moduleKey}`, 403);
         }
       } else {
-        const perm = await db.rolePermission.findUnique({
-          where: {
-            clinicId_role_moduleKey: {
-              clinicId: clinic.id,
-              role: user.role as UserRole,
-              moduleKey,
-            },
-          },
-        });
+        const perm = clinic.rolePermissions?.find((rp) => rp.role === dbUser.role);
         if (!perm || !perm[action]) {
-          throw new AuthError(`Role ${user.role} lacks ${action} on ${moduleKey}`, 403);
+          throw new AuthError(`Role ${dbUser.role} lacks ${action} on ${moduleKey}`, 403);
         }
       }
     }
   }
 
-  return { user, clinicId: clinic.id };
+  return {
+    user: {
+      id: dbUser.id,
+      email: dbUser.email,
+      name: dbUser.name,
+      role: dbUser.role,
+      clinicId: dbUser.clinicId,
+      clinicSlug: clinic.slug,
+    },
+    clinicId: clinic.id,
+  };
 }
 
 export async function getEffectivePermissions(clinicId: string, role: UserRole, userId?: string) {

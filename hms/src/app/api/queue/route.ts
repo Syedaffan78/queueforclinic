@@ -10,6 +10,9 @@ import { allocateTokenTx } from '@/lib/queue';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
 import { buildBookingWhatsAppPayload, dispatchWhatsAppBookingConfirmation } from '@/lib/whatsapp';
 
+export const preferredRegion = 'sin1';
+export const maxDuration = 30;
+
 const createTokenSchema = z.object({
   doctorId: z.string().min(1),
   patientName: z.string().min(1).max(80),
