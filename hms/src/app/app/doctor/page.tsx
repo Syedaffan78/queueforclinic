@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Play, Stethoscope } from 'lucide-react';
+import { CheckCircle2, PauseCircle, Play, RotateCcw, Stethoscope } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
@@ -81,7 +81,21 @@ export default function DoctorOpdConsolePage() {
       return res.json();
     },
     onError: (err: Error) => toast.error(err.message),
-    onSuccess: (_data, payload) => {
+    onSuccess: (res, payload) => {
+      if (payload.action === 'HOLD_AND_CALL_NEXT') {
+        if (res?.serving) {
+          toast.success(`Previous placed On Hold · Now serving #${padToken(res.serving.tokenNumber)}`);
+        } else {
+          toast.info('Current patient placed On Hold · No waiting patients left');
+        }
+      } else if (payload.action === 'CALL_SPECIFIC' && res?.serving) {
+        const held = Number(res.heldCount ?? 0);
+        toast.success(
+          held > 0
+            ? `Called #${padToken(res.serving.tokenNumber)} · ${held} preceding placed On Hold`
+            : `Now serving #${padToken(res.serving.tokenNumber)}`
+        );
+      }
       qc.setQueryData<DoctorQueueResponse>(['queue', shift], (old) => {
         if (!old) return old;
         if (payload.action === 'DOCTOR_STATE') {
@@ -92,20 +106,28 @@ export default function DoctorOpdConsolePage() {
             ),
           };
         }
-        if (payload.action === 'MARK_DONE') {
+        if (payload.action === 'MARK_DONE' || payload.action === 'SKIP') {
+          const nextStatus = payload.action === 'MARK_DONE' ? 'DONE' : 'SKIPPED';
           return {
             ...old,
-            tokens: old.tokens.map((t) => (t.id === payload.tokenId ? { ...t, status: 'DONE' } : t)),
+            tokens: old.tokens.map((t) => (t.id === payload.tokenId ? { ...t, status: nextStatus } : t)),
           };
         }
-        if (payload.action === 'CALL_NEXT') {
+        if (payload.action === 'RECALL') {
+          return {
+            ...old,
+            tokens: old.tokens.map((t) => (t.id === payload.tokenId ? { ...t, status: 'WAITING' } : t)),
+          };
+        }
+        if (payload.action === 'CALL_NEXT' || payload.action === 'HOLD_AND_CALL_NEXT') {
           const docId = payload.doctorId;
+          const prevNextStatus = payload.action === 'HOLD_AND_CALL_NEXT' ? 'SKIPPED' : 'DONE';
           let promoted = false;
           return {
             ...old,
             tokens: old.tokens.map((t) => {
               if (t.doctorId !== docId) return t;
-              if (t.status === 'SERVING') return { ...t, status: 'DONE' };
+              if (t.status === 'SERVING') return { ...t, status: prevNextStatus };
               if (!promoted && t.status === 'WAITING') {
                 promoted = true;
                 return { ...t, status: 'SERVING' };
@@ -114,9 +136,26 @@ export default function DoctorOpdConsolePage() {
             }),
           };
         }
+        if (payload.action === 'CALL_SPECIFIC') {
+          const target = old.tokens.find((t) => t.id === payload.tokenId);
+          if (!target) return old;
+          const holdPreceding = payload.holdPreceding !== false && target.status === 'WAITING';
+          return {
+            ...old,
+            tokens: old.tokens.map((t) => {
+              if (t.doctorId !== target.doctorId) return t;
+              if (t.id === target.id) return { ...t, status: 'SERVING' };
+              if (t.status === 'SERVING') return { ...t, status: 'DONE' };
+              if (holdPreceding && t.status === 'WAITING' && t.tokenNumber < target.tokenNumber) {
+                return { ...t, status: 'SKIPPED' };
+              }
+              return t;
+            }),
+          };
+        }
         return old;
       });
-      return qc.refetchQueries({ queryKey: ['queue'] });
+      return qc.invalidateQueries({ queryKey: ['queue'] });
     },
   });
 
@@ -234,10 +273,24 @@ export default function DoctorOpdConsolePage() {
           )}
 
           {canUpdateQueue && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {serving && doctor && (
+                <Button
+                  variant="subtle"
+                  className="text-amber-800 hover:bg-amber-50"
+                  disabled={actionMutation.isPending}
+                  onClick={() =>
+                    actionMutation.mutate({ action: 'HOLD_AND_CALL_NEXT', doctorId: doctor.id, shift })
+                  }
+                >
+                  <PauseCircle className="h-4 w-4" />
+                  Hold &amp; Next
+                </Button>
+              )}
               {serving && (
                 <Button
                   variant="subtle"
+                  disabled={actionMutation.isPending}
                   onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -274,6 +327,7 @@ export default function DoctorOpdConsolePage() {
                   <TableHead>Patient</TableHead>
                   <TableHead>Details</TableHead>
                   <TableHead>Status</TableHead>
+                  {canUpdateQueue && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -294,12 +348,76 @@ export default function DoctorOpdConsolePage() {
                             ? 'blue'
                             : t.status === 'DONE'
                             ? 'success'
+                            : t.status === 'SKIPPED'
+                            ? 'marigold'
                             : 'neutral'
                         }
                       >
-                        {t.status}
+                        {t.status === 'SKIPPED' ? 'ON HOLD' : t.status}
                       </Badge>
                     </TableCell>
+                    {canUpdateQueue && (
+                      <TableCell className="text-right space-x-1">
+                        {t.status === 'WAITING' && (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="subtle"
+                              title="Call now (puts earlier waiting tokens On Hold)"
+                              disabled={actionMutation.isPending}
+                              onClick={() =>
+                                actionMutation.mutate({
+                                  action: 'CALL_SPECIFIC',
+                                  tokenId: t.id,
+                                  holdPreceding: true,
+                                })
+                              }
+                            >
+                              <Play className="h-3 w-3" />
+                              Call
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              title="Put On Hold"
+                              disabled={actionMutation.isPending}
+                              onClick={() => actionMutation.mutate({ action: 'SKIP', tokenId: t.id })}
+                            >
+                              <PauseCircle className="h-3.5 w-3.5" />
+                            </Button>
+                          </>
+                        )}
+                        {t.status === 'SKIPPED' && (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="subtle"
+                              title="Call patient directly now"
+                              disabled={actionMutation.isPending}
+                              onClick={() =>
+                                actionMutation.mutate({
+                                  action: 'CALL_SPECIFIC',
+                                  tokenId: t.id,
+                                  holdPreceding: false,
+                                })
+                              }
+                            >
+                              <Play className="h-3 w-3" />
+                              Call
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              title="Return to Waiting Queue"
+                              disabled={actionMutation.isPending}
+                              onClick={() => actionMutation.mutate({ action: 'RECALL', tokenId: t.id })}
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </Button>
+                          </>
+                        )}
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

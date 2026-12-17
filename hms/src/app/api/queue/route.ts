@@ -27,12 +27,23 @@ const createTokenSchema = z.object({
 });
 
 const patchQueueSchema = z.object({
-  action: z.enum(['CALL_NEXT', 'MARK_DONE', 'SKIP', 'CANCEL', 'RECALL', 'DOCTOR_STATE', 'TOGGLE_OPD_BOOKING']),
+  action: z.enum([
+    'CALL_NEXT',
+    'HOLD_AND_CALL_NEXT',
+    'CALL_SPECIFIC',
+    'MARK_DONE',
+    'SKIP',
+    'CANCEL',
+    'RECALL',
+    'DOCTOR_STATE',
+    'TOGGLE_OPD_BOOKING',
+  ]),
   tokenId: z.string().optional(),
   doctorId: z.string().optional(),
   shift: z.enum(['Morning', 'Evening']).optional(),
   doctorState: z.enum(['in', 'break', 'paused', 'away', 'out']).optional(),
   opdBookingOpen: z.boolean().optional(),
+  holdPreceding: z.boolean().optional(),
 });
 
 export async function GET(req: NextRequest) {
@@ -257,6 +268,96 @@ export async function PATCH(req: NextRequest) {
       });
       emitClinicEvent(clinicId, 'queue_updated');
       return NextResponse.json({ serving: result });
+    }
+
+    if (d.action === 'HOLD_AND_CALL_NEXT' && d.doctorId) {
+      if (user.role === 'DOCTOR') {
+        const ownDoc = await db.doctor.findFirst({ where: { clinicId, userId: user.id }, select: { id: true } });
+        if (ownDoc && ownDoc.id !== d.doctorId) {
+          return NextResponse.json({ error: 'Doctors can only manage their own queue.' }, { status: 403 });
+        }
+      }
+      const shift = d.shift ?? 'Morning';
+      const result = await db.$transaction(async (tx) => {
+        await acquireTxLock(tx, `call:${clinicId}:${d.doctorId}:${dateKey}:${shift}`);
+        const held = await tx.queueToken.updateMany({
+          where: { clinicId, doctorId: d.doctorId, dateKey, shift, status: 'SERVING' },
+          data: { status: 'SKIPPED' },
+        });
+        const next = await tx.queueToken.findFirst({
+          where: { clinicId, doctorId: d.doctorId, dateKey, shift, status: 'WAITING' },
+          orderBy: { tokenNumber: 'asc' },
+        });
+        if (!next) return { heldCount: held.count, serving: null };
+        const serving = await tx.queueToken.update({
+          where: { id: next.id },
+          data: { status: 'SERVING', calledAt: new Date() },
+          include: { patient: true, doctor: true },
+        });
+        return { heldCount: held.count, serving };
+      });
+      emitClinicEvent(clinicId, 'queue_updated');
+      return NextResponse.json(result);
+    }
+
+    if (d.action === 'CALL_SPECIFIC' && d.tokenId) {
+      const target = await db.queueToken.findFirst({
+        where: { id: d.tokenId, clinicId },
+        select: { id: true, doctorId: true, dateKey: true, shift: true, tokenNumber: true, status: true },
+      });
+      if (!target) {
+        return NextResponse.json({ error: 'Token not found.' }, { status: 404 });
+      }
+      if (target.status !== 'WAITING' && target.status !== 'SKIPPED') {
+        return NextResponse.json({ error: 'Only waiting or on-hold tokens can be called.' }, { status: 409 });
+      }
+      if (user.role === 'DOCTOR') {
+        const ownDoc = await db.doctor.findFirst({ where: { clinicId, userId: user.id }, select: { id: true } });
+        if (ownDoc && ownDoc.id !== target.doctorId) {
+          return NextResponse.json({ error: 'Doctors can only call patients from their own queue.' }, { status: 403 });
+        }
+      }
+
+      const shouldHoldPreceding = d.holdPreceding !== false && target.status === 'WAITING';
+      const result = await db.$transaction(async (tx) => {
+        await acquireTxLock(tx, `call:${clinicId}:${target.doctorId}:${target.dateKey}:${target.shift}`);
+        // Complete any currently serving patient before bringing the selected patient in
+        await tx.queueToken.updateMany({
+          where: {
+            clinicId,
+            doctorId: target.doctorId,
+            dateKey: target.dateKey,
+            shift: target.shift,
+            status: 'SERVING',
+          },
+          data: { status: 'DONE', doneAt: new Date() },
+        });
+
+        let heldCount = 0;
+        if (shouldHoldPreceding) {
+          const held = await tx.queueToken.updateMany({
+            where: {
+              clinicId,
+              doctorId: target.doctorId,
+              dateKey: target.dateKey,
+              shift: target.shift,
+              status: 'WAITING',
+              tokenNumber: { lt: target.tokenNumber },
+            },
+            data: { status: 'SKIPPED' },
+          });
+          heldCount = held.count;
+        }
+
+        const serving = await tx.queueToken.update({
+          where: { id: target.id },
+          data: { status: 'SERVING', calledAt: new Date() },
+          include: { patient: true, doctor: true },
+        });
+        return { serving, heldCount };
+      });
+      emitClinicEvent(clinicId, 'queue_updated');
+      return NextResponse.json(result);
     }
 
     if (d.action === 'MARK_DONE' && d.tokenId) {

@@ -98,27 +98,50 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
   // Serialize token/MRN/invoice numbering per clinic so concurrent desks & QR bookings never collide
   await acquireTxLock(tx, `queue:${clinicId}`);
 
-  const clinic = await tx.clinic.findUnique({
-    where: { id: clinicId },
-    select: {
-      id: true,
-      slug: true,
-      name: true,
-      phone: true,
-      address: true,
-      tagline: true,
-      logoUrl: true,
-      brandColor: true,
-      countryCode: true,
-      timezone: true,
-      status: true,
-      renewsAt: true,
-      graceDays: true,
-      dailyTokenCap: true,
-      opdBookingOpen: true,
-      upiId: true,
-    },
-  });
+  const cleanRef = paymentRef.trim();
+  const cleanPhone = normalizePhone10(patientPhone);
+  if (!isValidPhone10(cleanPhone) && source !== 'WHATSAPP') {
+    throw new QueueError('Valid 10-digit mobile number is required', 400);
+  }
+  const phoneKey = cleanPhone || patientPhone.replace(/\D/g, '').slice(-12);
+
+  // Batch independent lookups in parallel to minimize remote DB round-trips
+  const [clinic, doctor, existingRef, existingPatient] = await Promise.all([
+    tx.clinic.findUnique({
+      where: { id: clinicId },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        phone: true,
+        address: true,
+        tagline: true,
+        logoUrl: true,
+        brandColor: true,
+        countryCode: true,
+        timezone: true,
+        status: true,
+        renewsAt: true,
+        graceDays: true,
+        dailyTokenCap: true,
+        opdBookingOpen: true,
+        upiId: true,
+      },
+    }),
+    tx.doctor.findFirst({
+      where: { id: doctorId, clinicId, isActive: true },
+    }),
+    cleanRef && (paymentMethod === 'UPI' || paymentMethod === 'CARD')
+      ? tx.invoice.findFirst({
+          where: { clinicId, paymentRef: cleanRef },
+          select: { id: true },
+        })
+      : Promise.resolve(null),
+    tx.patient.findUnique({
+      where: { clinicId_phone: { clinicId, phone: phoneKey } },
+    }),
+  ]);
+
   if (!clinic) throw new QueueError('Clinic not found', 404);
   if (isClinicPaused(clinic)) {
     throw new QueueError('Clinic subscription is paused', 402);
@@ -126,40 +149,28 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
   if ((source === 'QR' || source === 'WHATSAPP') && !clinic.opdBookingOpen) {
     throw new QueueError('OPD booking has not started yet. Please check back when the clinic opens OPD.', 403);
   }
-
-  const cleanRef = paymentRef.trim();
-  if (cleanRef && (paymentMethod === 'UPI' || paymentMethod === 'CARD')) {
-    const existingRef = await tx.invoice.findFirst({
-      where: { clinicId, paymentRef: cleanRef },
-      select: { id: true },
-    });
-    if (existingRef) {
-      throw new QueueError('This payment reference / UTR has already been used for another booking.', 409);
-    }
+  if (existingRef) {
+    throw new QueueError('This payment reference / UTR has already been used for another booking.', 409);
   }
-
-  const doctor = await tx.doctor.findFirst({
-    where: { id: doctorId, clinicId, isActive: true },
-  });
   if (!doctor) throw new QueueError('Doctor not found in clinic', 404);
 
   const dateKey = todayKey(clinic.timezone);
 
-  const todayCount = await tx.queueToken.count({
-    where: { clinicId, dateKey, status: { not: 'CANCELLED' } },
-  });
+  const [todayCount, lastToken] = await Promise.all([
+    tx.queueToken.count({
+      where: { clinicId, dateKey, status: { not: 'CANCELLED' } },
+    }),
+    tx.queueToken.findFirst({
+      where: { clinicId, doctorId, dateKey, shift },
+      orderBy: { tokenNumber: 'desc' },
+      select: { tokenNumber: true },
+    }),
+  ]);
   if (todayCount >= clinic.dailyTokenCap) {
     throw new QueueError(`Daily token cap (${clinic.dailyTokenCap}) reached`, 429);
   }
 
-  const cleanPhone = normalizePhone10(patientPhone);
-  if (!isValidPhone10(cleanPhone) && source !== 'WHATSAPP') {
-    throw new QueueError('Valid 10-digit mobile number is required', 400);
-  }
-  const phoneKey = cleanPhone || patientPhone.replace(/\D/g, '').slice(-12);
-  let patient = await tx.patient.findUnique({
-    where: { clinicId_phone: { clinicId, phone: phoneKey } },
-  });
+  let patient = existingPatient;
   if (!patient) {
     const mrn = await nextClinicMrn(tx, clinicId);
     patient = await tx.patient.create({
@@ -194,11 +205,6 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
     });
   }
 
-  const lastToken = await tx.queueToken.findFirst({
-    where: { clinicId, doctorId, dateKey, shift },
-    orderBy: { tokenNumber: 'desc' },
-    select: { tokenNumber: true },
-  });
   const nextNumber = (lastToken?.tokenNumber ?? 0) + 1;
 
   const token = await tx.queueToken.create({

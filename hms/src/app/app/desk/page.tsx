@@ -10,11 +10,13 @@ import {
   ChevronUp,
   Clock,
   FileText,
+  Loader2,
   MessageCircle,
+  PauseCircle,
   Play,
   RotateCcw,
-  SkipForward,
   Users,
+  X,
   Zap,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -30,6 +32,7 @@ import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DEFAULT_SHIFT_TIMINGS, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
+import { useBookingQueue } from '@/lib/use-booking-queue';
 import { usePermissions } from '@/lib/use-permissions';
 import { useQueueStream } from '@/lib/use-queue-stream';
 
@@ -92,7 +95,7 @@ export default function ReceptionDeskPage() {
   const qc = useQueryClient();
   const [doctorId, setDoctorId] = useState('');
   const [shift, setShift] = useState<'Morning' | 'Evening'>('Morning');
-  const [queueFilter, setQueueFilter] = useState<'ACTIVE' | 'DONE'>('ACTIVE');
+  const [queueFilter, setQueueFilter] = useState<'ACTIVE' | 'ON_HOLD' | 'DONE'>('ACTIVE');
   const [timingsOpen, setTimingsOpen] = useState(false);
   const [showMoreFields, setShowMoreFields] = useState(false);
 
@@ -140,53 +143,16 @@ export default function ReceptionDeskPage() {
   const docTokens = (data?.tokens ?? []).filter((t) => t.doctorId === activeDocId);
   const serving = docTokens.find((t) => t.status === 'SERVING');
   const waiting = docTokens.filter((t) => t.status === 'WAITING');
+  const onHold = docTokens.filter((t) => t.status === 'SKIPPED');
   const visibleTokens =
     queueFilter === 'ACTIVE'
       ? docTokens.filter((t) => t.status === 'SERVING' || t.status === 'WAITING' || t.status === 'SKIPPED')
+      : queueFilter === 'ON_HOLD'
+      ? onHold
       : docTokens.filter((t) => t.status === 'DONE').slice(-20).reverse();
 
-  const bookMutation = useMutation({
-    mutationFn: async () => {
-      setFormError('');
-      if (!isValidPhone10(patientPhone)) {
-        throw new Error('Please enter a valid 10-digit mobile number.');
-      }
-      if (patientName.trim().length < 2) {
-        throw new Error('Patient name must be at least 2 characters.');
-      }
-      const parsedAge = age ? Number(age) : null;
-      if (parsedAge !== null && (!Number.isInteger(parsedAge) || parsedAge < 0 || parsedAge > 120)) {
-        throw new Error('Age must be a whole number between 0 and 120.');
-      }
-      const parsedDiscount = Number(discount) || 0;
-      if (parsedDiscount < 0) {
-        throw new Error('Discount cannot be negative.');
-      }
-      const res = await fetch('/api/queue', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          doctorId: activeDocId,
-          patientName,
-          patientPhone,
-          gender,
-          age: age ? Number(age) : null,
-          bloodGroup,
-          allergies,
-          notes,
-          shift,
-          paymentMethod,
-          paymentStatus,
-          discount: Number(discount) || 0,
-        }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(typeof err?.error === 'string' ? err.error : 'Could not issue token');
-      }
-      return res.json();
-    },
-    onSuccess: (res) => {
+  const bookingQueue = useBookingQueue({
+    onSuccess: (res, job) => {
       const waUrl = res.whatsapp?.whatsappUrl ?? '';
       const autoSent = Boolean(res.whatsapp?.autoSent);
       setLastIssued({
@@ -197,23 +163,87 @@ export default function ReceptionDeskPage() {
         whatsappUrl: waUrl,
         autoSent,
       });
-      setPatientName('');
-      setPatientPhone('');
-      setGender('');
-      setAge('');
-      setBloodGroup('');
-      setAllergies('');
-      setNotes('');
-      setDiscount('0');
-      setShowMoreFields(false);
+      // Immediately append issued token into cache so UI updates without waiting for full refetch
+      qc.setQueryData<QueueResponse>(['queue', job.payload.shift], (old) => {
+        if (!old) return old;
+        if (old.tokens.some((t) => t.id === res.token.id)) return old;
+        return {
+          ...old,
+          tokens: [
+            ...old.tokens,
+            {
+              ...res.token,
+              invoice: res.invoice ?? null,
+            },
+          ],
+        };
+      });
       toast.success(`Token #${padToken(res.token.tokenNumber)} issued for ${res.token.patient.name}`);
-      return qc.refetchQueries({ queryKey: ['queue'] });
     },
-    onError: (err: Error) => {
-      setFormError(err.message);
-      toast.error(err.message);
+    onError: (err, job) => {
+      toast.error(`${job.payload.patientName}: ${err.message}`);
+    },
+    onDrain: () => {
+      void qc.invalidateQueries({ queryKey: ['queue'] });
     },
   });
+
+  const activePendingJobs = bookingQueue.jobs.filter(
+    (j) => (j.status === 'queued' || j.status === 'processing') && j.payload.doctorId === activeDocId && j.payload.shift === shift
+  );
+
+  const handleEnqueueBooking = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    if (!activeDocId) {
+      setFormError('Select a doctor before issuing a token.');
+      return;
+    }
+    if (!isValidPhone10(patientPhone)) {
+      setFormError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (patientName.trim().length < 2) {
+      setFormError('Patient name must be at least 2 characters.');
+      return;
+    }
+    const parsedAge = age ? Number(age) : null;
+    if (parsedAge !== null && (!Number.isInteger(parsedAge) || parsedAge < 0 || parsedAge > 120)) {
+      setFormError('Age must be a whole number between 0 and 120.');
+      return;
+    }
+    const parsedDiscount = Number(discount) || 0;
+    if (parsedDiscount < 0) {
+      setFormError('Discount cannot be negative.');
+      return;
+    }
+
+    bookingQueue.enqueue({
+      doctorId: activeDocId,
+      patientName: patientName.trim(),
+      patientPhone,
+      gender,
+      age: parsedAge,
+      bloodGroup,
+      allergies,
+      notes,
+      shift,
+      paymentMethod,
+      paymentStatus,
+      discount: parsedDiscount,
+    });
+
+    // Clear immediately so receptionist can keep adding patients without waiting
+    setPatientName('');
+    setPatientPhone('');
+    setGender('');
+    setAge('');
+    setBloodGroup('');
+    setAllergies('');
+    setNotes('');
+    setDiscount('0');
+    setShowMoreFields(false);
+  };
 
   const actionMutation = useMutation({
     mutationFn: async (payload: Record<string, unknown>) => {
@@ -222,10 +252,27 @@ export default function ReceptionDeskPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(typeof body?.error === 'string' ? body.error : 'Could not update queue');
+      }
       return res.json();
     },
-    onSuccess: (_data, payload) => {
+    onSuccess: (res, payload) => {
+      if (payload.action === 'HOLD_AND_CALL_NEXT') {
+        if (res?.serving) {
+          toast.success(`Previous placed On Hold · Now serving #${padToken(res.serving.tokenNumber)}`);
+        } else {
+          toast.info('Current patient placed On Hold · No waiting patients left');
+        }
+      } else if (payload.action === 'CALL_SPECIFIC' && res?.serving) {
+        const held = Number(res.heldCount ?? 0);
+        toast.success(
+          held > 0
+            ? `Called #${padToken(res.serving.tokenNumber)} · ${held} preceding placed On Hold`
+            : `Now serving #${padToken(res.serving.tokenNumber)}`
+        );
+      }
       qc.setQueryData<QueueResponse>(['queue', shift], (old) => {
         if (!old) return old;
         if (payload.action === 'DOCTOR_STATE') {
@@ -249,14 +296,15 @@ export default function ReceptionDeskPage() {
             tokens: old.tokens.map((t) => (t.id === payload.tokenId ? { ...t, status: 'WAITING' } : t)),
           };
         }
-        if (payload.action === 'CALL_NEXT') {
+        if (payload.action === 'CALL_NEXT' || payload.action === 'HOLD_AND_CALL_NEXT') {
           const docId = payload.doctorId;
+          const prevNextStatus = payload.action === 'HOLD_AND_CALL_NEXT' ? 'SKIPPED' : 'DONE';
           let promoted = false;
           return {
             ...old,
             tokens: old.tokens.map((t) => {
               if (t.doctorId !== docId) return t;
-              if (t.status === 'SERVING') return { ...t, status: 'DONE' };
+              if (t.status === 'SERVING') return { ...t, status: prevNextStatus };
               if (!promoted && t.status === 'WAITING') {
                 promoted = true;
                 return { ...t, status: 'SERVING' };
@@ -265,10 +313,28 @@ export default function ReceptionDeskPage() {
             }),
           };
         }
+        if (payload.action === 'CALL_SPECIFIC') {
+          const target = old.tokens.find((t) => t.id === payload.tokenId);
+          if (!target) return old;
+          const holdPreceding = payload.holdPreceding !== false && target.status === 'WAITING';
+          return {
+            ...old,
+            tokens: old.tokens.map((t) => {
+              if (t.doctorId !== target.doctorId) return t;
+              if (t.id === target.id) return { ...t, status: 'SERVING' };
+              if (t.status === 'SERVING') return { ...t, status: 'DONE' };
+              if (holdPreceding && t.status === 'WAITING' && t.tokenNumber < target.tokenNumber) {
+                return { ...t, status: 'SKIPPED' };
+              }
+              return t;
+            }),
+          };
+        }
         return old;
       });
-      return qc.refetchQueries({ queryKey: ['queue'] });
+      return qc.invalidateQueries({ queryKey: ['queue'] });
     },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const timingsMutation = useMutation({
@@ -442,13 +508,7 @@ export default function ReceptionDeskPage() {
             </div>
           </div>
 
-          <form
-            className="space-y-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              bookMutation.mutate();
-            }}
-          >
+          <form className="space-y-3" onSubmit={handleEnqueueBooking}>
             <div className="grid gap-2.5 sm:grid-cols-12 items-start">
               <div className="sm:col-span-3">
                 <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} />
@@ -481,8 +541,8 @@ export default function ReceptionDeskPage() {
                 ))}
               </div>
               <div className="sm:col-span-3">
-                <Button type="submit" className="w-full" disabled={bookMutation.isPending}>
-                  {bookMutation.isPending ? 'Issuing…' : `Book + ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
+                <Button type="submit" className="w-full">
+                  {`Book + ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
                 </Button>
               </div>
             </div>
@@ -507,6 +567,42 @@ export default function ReceptionDeskPage() {
             )}
 
             {formError && <p className="text-[12px] text-[#b64400]">{formError}</p>}
+
+            {bookingQueue.jobs.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-2.5 text-[12px]">
+                {bookingQueue.pendingCount > 0 && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0075de]/10 px-2.5 py-1 font-medium text-[#0075de]">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    Syncing {bookingQueue.pendingCount} {bookingQueue.pendingCount === 1 ? 'patient' : 'patients'} in background — keep adding
+                  </span>
+                )}
+                {bookingQueue.jobs
+                  .filter((j) => j.status === 'failed')
+                  .map((j) => (
+                    <span
+                      key={j.id}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 font-medium text-red-700 border border-red-200"
+                    >
+                      {j.payload.patientName}: {j.error}
+                      <button
+                        type="button"
+                        onClick={() => bookingQueue.retry(j.id)}
+                        className="underline hover:text-red-900"
+                      >
+                        Retry
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Dismiss failed booking"
+                        onClick={() => bookingQueue.dismiss(j.id)}
+                        className="text-red-500 hover:text-red-800"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+              </div>
+            )}
           </form>
         </Card>
         )}
@@ -579,22 +675,39 @@ export default function ReceptionDeskPage() {
               </div>
             )}
             {canManageActiveDoc && (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  className="flex-1"
-                  disabled={!activeDocId || waiting.length === 0 || actionMutation.isPending}
-                  onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift })}
-                >
-                  <Play className="h-4 w-4" />
-                  {serving ? 'Done & Call Next (C)' : 'Call Next (C)'}
-                </Button>
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    className="flex-1"
+                    disabled={!activeDocId || waiting.length === 0 || actionMutation.isPending}
+                    onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift })}
+                  >
+                    <Play className="h-4 w-4" />
+                    {serving ? 'Done & Call Next (C)' : 'Call Next (C)'}
+                  </Button>
+                  {serving && (
+                    <Button
+                      variant="subtle"
+                      aria-label="Complete current patient"
+                      title="Mark Done"
+                      onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
                 {serving && (
                   <Button
                     variant="subtle"
-                    aria-label="Complete current patient"
-                    onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
+                    size="sm"
+                    className="w-full text-amber-800 hover:bg-amber-50"
+                    disabled={actionMutation.isPending}
+                    onClick={() =>
+                      actionMutation.mutate({ action: 'HOLD_AND_CALL_NEXT', doctorId: activeDocId, shift })
+                    }
                   >
-                    <CheckCircle2 className="h-4 w-4" />
+                    <PauseCircle className="h-3.5 w-3.5" />
+                    Not Arrived? Hold &amp; Call Next
                   </Button>
                 )}
               </div>
@@ -604,7 +717,11 @@ export default function ReceptionDeskPage() {
           <Card surface="white" className="lg:col-span-8">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-[16px] font-semibold">
-                {queueFilter === 'ACTIVE' ? `Active Queue (${waiting.length} waiting)` : 'Completed Today'}
+                {queueFilter === 'ACTIVE'
+                  ? `Active Queue (${waiting.length} waiting${onHold.length ? ` · ${onHold.length} on hold` : ''})`
+                  : queueFilter === 'ON_HOLD'
+                  ? `On Hold (${onHold.length})`
+                  : 'Completed Today'}
               </h2>
               <div className="flex rounded-[8px] border border-black/[0.08] bg-[#f6f5f4] p-0.5 text-[12px]">
                 <button
@@ -614,6 +731,14 @@ export default function ReceptionDeskPage() {
                   }`}
                 >
                   Active
+                </button>
+                <button
+                  onClick={() => setQueueFilter('ON_HOLD')}
+                  className={`rounded-[6px] px-2.5 py-1 font-medium ${
+                    queueFilter === 'ON_HOLD' ? 'bg-white text-[#111111] shadow-sm' : 'text-[#615d59]'
+                  }`}
+                >
+                  On Hold{onHold.length > 0 ? ` (${onHold.length})` : ''}
                 </button>
                 <button
                   onClick={() => setQueueFilter('DONE')}
@@ -626,13 +751,21 @@ export default function ReceptionDeskPage() {
               </div>
             </div>
 
-            {visibleTokens.length === 0 ? (
+            {visibleTokens.length === 0 && (queueFilter !== 'ACTIVE' || activePendingJobs.length === 0) ? (
               <EmptyState
                 icon={Users}
                 illustration="reception"
-                title={queueFilter === 'ACTIVE' ? 'Queue is clear' : 'No completed tokens yet'}
+                title={
+                  queueFilter === 'ACTIVE'
+                    ? 'Queue is clear'
+                    : queueFilter === 'ON_HOLD'
+                    ? 'No patients on hold'
+                    : 'No completed tokens yet'
+                }
                 description={
-                  canCreateQueue
+                  queueFilter === 'ON_HOLD'
+                    ? 'Patients who have not arrived yet will appear here so you can call them once they arrive.'
+                    : canCreateQueue
                     ? 'Enter phone and name above to issue a walk-in token in 1 click.'
                     : 'Waiting tokens issued by reception or online booking will appear here.'
                 }
@@ -679,7 +812,7 @@ export default function ReceptionDeskPage() {
                                 : 'neutral'
                             }
                           >
-                            {t.status}
+                            {t.status === 'SKIPPED' ? 'ON HOLD' : t.status}
                           </Badge>
                         </TableCell>
                         <TableCell>
@@ -699,24 +832,62 @@ export default function ReceptionDeskPage() {
                         </TableCell>
                         <TableCell className="text-right space-x-1">
                           {canManageActiveDoc && t.status === 'WAITING' && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              title="Skip"
-                              onClick={() => actionMutation.mutate({ action: 'SKIP', tokenId: t.id })}
-                            >
-                              <SkipForward className="h-3.5 w-3.5" />
-                            </Button>
+                            <>
+                              <Button
+                                size="sm"
+                                variant="subtle"
+                                title="Call now (puts earlier waiting tokens On Hold)"
+                                disabled={actionMutation.isPending}
+                                onClick={() =>
+                                  actionMutation.mutate({
+                                    action: 'CALL_SPECIFIC',
+                                    tokenId: t.id,
+                                    holdPreceding: true,
+                                  })
+                                }
+                              >
+                                <Play className="h-3 w-3" />
+                                Call
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                title="Put On Hold"
+                                disabled={actionMutation.isPending}
+                                onClick={() => actionMutation.mutate({ action: 'SKIP', tokenId: t.id })}
+                              >
+                                <PauseCircle className="h-3.5 w-3.5" />
+                              </Button>
+                            </>
                           )}
                           {canManageActiveDoc && t.status === 'SKIPPED' && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              title="Recall"
-                              onClick={() => actionMutation.mutate({ action: 'RECALL', tokenId: t.id })}
-                            >
-                              <RotateCcw className="h-3.5 w-3.5" />
-                            </Button>
+                            <>
+                              <Button
+                                size="sm"
+                                variant="subtle"
+                                title="Call patient directly now"
+                                disabled={actionMutation.isPending}
+                                onClick={() =>
+                                  actionMutation.mutate({
+                                    action: 'CALL_SPECIFIC',
+                                    tokenId: t.id,
+                                    holdPreceding: false,
+                                  })
+                                }
+                              >
+                                <Play className="h-3 w-3" />
+                                Call
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                title="Return to Waiting Queue"
+                                disabled={actionMutation.isPending}
+                                onClick={() => actionMutation.mutate({ action: 'RECALL', tokenId: t.id })}
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              </Button>
+                            </>
                           )}
                           <a
                             href={waHref}
@@ -731,6 +902,30 @@ export default function ReceptionDeskPage() {
                       </TableRow>
                     );
                   })}
+                  {queueFilter === 'ACTIVE' &&
+                    activePendingJobs.map((job) => (
+                      <TableRow key={job.id} className="bg-[#0075de]/[0.03] opacity-80">
+                        <TableCell className="font-mono text-[12px] text-[#0075de]">
+                          <span className="inline-flex items-center gap-1">
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                            Queueing
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-medium">{job.payload.patientName}</div>
+                          <div className="text-[11px] text-[#707070]">
+                            {job.payload.patientPhone} · Desk
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="neutral">SYNCING</Badge>
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-[12px] text-[#707070]">{job.payload.paymentMethod}</span>
+                        </TableCell>
+                        <TableCell className="text-right text-[11px] text-[#707070]">Issuing…</TableCell>
+                      </TableRow>
+                    ))}
                 </TableBody>
               </Table>
             )}
