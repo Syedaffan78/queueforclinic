@@ -1,20 +1,50 @@
 services:
   - type: web
-    name: queueflow-whatsapp-bridge
+    name: queueflow-hms
     runtime: node
-    rootDir: whatsapp-bridge
-    plan: starter
-    buildCommand: npm install
-    startCommand: npm start
-    healthCheckPath: /health
-    disk:
-      name: whatsapp-auth
-      mountPath: /var/data
-      sizeGB: 1
+    rootDir: hms
+    plan: free
+    buildCommand: npm ci && npx prisma generate && npm run build
+    startCommand: npm run start
+    healthCheckPath: /
     envVars:
       - key: NODE_ENV
         value: production
-      - key: WA_AUTH_DIR
-        value: /var/data/whatsapp-auth
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: INVOICE_SIGNING_SECRET
+        generateValue: true
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: PAYMENT_WEBHOOK_SECRET
+        sync: false
+      - key: WHATSAPP_WEBHOOK_URL
+        sync: false
+      - key: WHATSAPP_WEBHOOK_SECRET
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+
+  - type: web
+    name: queueflow-whatsapp-bridge
+    runtime: node
+    rootDir: whatsapp-bridge
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
       - key: WHATSAPP_WEBHOOK_SECRET
         generateValue: true
