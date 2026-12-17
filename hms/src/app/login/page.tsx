@@ -18,9 +18,11 @@ export default function LoginPage() {
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [redirecting, setRedirecting] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setError('');
 
     const cleanEmail = email.trim().toLowerCase();
@@ -34,27 +36,32 @@ export default function LoginPage() {
     }
 
     setLoading(true);
-    const res = await signIn('credentials', {
-      email: cleanEmail,
-      password,
-      redirect: false,
-    });
-    setLoading(false);
+    try {
+      const res = await signIn('credentials', {
+        email: cleanEmail,
+        password,
+        redirect: false,
+      });
 
-    if (res?.error) {
-      setError(
-        res.error === 'Configuration'
-          ? 'Server connection error. Ensure database is reachable.'
-          : 'Invalid email or password.'
-      );
-      return;
-    }
+      if (res?.error) {
+        setError(
+          res.error === 'Configuration'
+            ? 'Server connection error. Ensure database is reachable.'
+            : 'Invalid email or password.'
+        );
+        setLoading(false);
+        return;
+      }
 
-    const me = await fetch('/api/permissions/me').then((r) => r.json()).catch(() => null);
-    if (me?.user?.role === 'SUPER_ADMIN') {
-      router.push('/superadmin');
-    } else {
-      router.push('/app/dashboard');
+      setRedirecting(true);
+      const me = await fetch('/api/permissions/me').then((r) => r.json()).catch(() => null);
+      const target = me?.user?.role === 'SUPER_ADMIN' ? '/superadmin' : '/app/dashboard';
+      router.replace(target);
+      router.refresh();
+    } catch {
+      setError('Unable to sign in right now. Please try again.');
+      setLoading(false);
+      setRedirecting(false);
     }
   }
 
@@ -160,7 +167,7 @@ export default function LoginPage() {
             className="h-11 w-full text-[14px] font-semibold"
             disabled={loading}
           >
-            {loading ? 'Signing in…' : 'Continue'}
+            {redirecting ? 'Opening workspace…' : loading ? 'Signing in…' : 'Continue'}
             <AnimatedIcon icon={ArrowRight} motion="hover-nudge" className="h-4 w-4" />
           </Button>
         </form>

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Play, Stethoscope } from 'lucide-react';
+import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { padToken } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
+import { usePermissions } from '@/lib/use-permissions';
 import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface DoctorQueueResponse {
@@ -40,6 +42,8 @@ const DOC_STATES = [
 
 export default function DoctorOpdConsolePage() {
   const qc = useQueryClient();
+  const { can } = usePermissions();
+  const canUpdateQueue = can('OPD_QUEUE', 'canUpdate');
   const [shift, setShift] = useState<'Morning' | 'Evening'>('Morning');
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>('');
 
@@ -70,9 +74,13 @@ export default function DoctorOpdConsolePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(typeof body?.error === 'string' ? body.error : 'Could not update queue');
+      }
       return res.json();
     },
+    onError: (err: Error) => toast.error(err.message),
     onSuccess: (_data, payload) => {
       qc.setQueryData<DoctorQueueResponse>(['queue', shift], (old) => {
         if (!old) return old;
@@ -154,7 +162,7 @@ export default function DoctorOpdConsolePage() {
               ))}
             </div>
 
-            {doctor && (
+            {doctor && canUpdateQueue && (
               <div className="flex items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
                 {DOC_STATES.map((st) => (
                   <button
@@ -225,26 +233,28 @@ export default function DoctorOpdConsolePage() {
             </div>
           )}
 
-          <div className="flex items-center gap-2">
-            {serving && (
-              <Button
-                variant="subtle"
-                onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                Complete Current
-              </Button>
-            )}
-            {doctor && (
-              <Button
-                disabled={waiting.length === 0 || actionMutation.isPending}
-                onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: doctor.id, shift })}
-              >
-                <Play className="h-4 w-4" />
-                {serving ? `Done & Call Next (${waiting.length})` : `Call Next (${waiting.length})`}
-              </Button>
-            )}
-          </div>
+          {canUpdateQueue && (
+            <div className="flex items-center gap-2">
+              {serving && (
+                <Button
+                  variant="subtle"
+                  onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  Complete Current
+                </Button>
+              )}
+              {doctor && (
+                <Button
+                  disabled={waiting.length === 0 || actionMutation.isPending}
+                  onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: doctor.id, shift })}
+                >
+                  <Play className="h-4 w-4" />
+                  {serving ? `Done & Call Next (${waiting.length})` : `Call Next (${waiting.length})`}
+                </Button>
+              )}
+            </div>
+          )}
         </Card>
 
         <Card surface="white">

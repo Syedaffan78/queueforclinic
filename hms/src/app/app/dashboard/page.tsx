@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { MODULE_CATALOG } from '@/lib/domain';
+import { usePermissions } from '@/lib/use-permissions';
 
 interface DashboardResponse {
   user: { name: string; role: string };
@@ -30,10 +31,21 @@ export default function RoleDashboardPage() {
     refetchInterval: 8000,
   });
 
-  const allowed = new Set(
-    (data?.permissions ?? []).filter((p) => p.canRead).map((p) => p.moduleKey)
-  );
-  const shortcuts = MODULE_CATALOG.filter((m) => m.v1Implemented && allowed.has(m.key));
+  const { isDoctor, canAccessPage } = usePermissions();
+
+  const shortcuts = MODULE_CATALOG.filter((m) => m.v1Implemented)
+    .map((m) => {
+      if (m.key === 'OPD_QUEUE' && isDoctor) {
+        return {
+          ...m,
+          label: 'Doctor OPD Console',
+          description: 'Your live consultation queue, doctor status, and next-patient calling.',
+          href: '/app/doctor',
+        };
+      }
+      return m;
+    })
+    .filter((m) => canAccessPage(m.href));
 
   return (
     <AppShell>

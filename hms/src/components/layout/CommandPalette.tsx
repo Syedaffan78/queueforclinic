@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
+import { usePermissions } from '@/lib/use-permissions';
 
 interface PaletteItem {
   label: string;
@@ -32,15 +33,10 @@ const ITEMS: Array<PaletteItem & { icon: typeof Activity }> = [
   { label: 'Hospital Branding & Shifts', href: '/app/settings', moduleKey: 'SETTINGS', icon: Settings },
 ];
 
-export function CommandPalette({
-  allowedModules,
-  isSuperAdmin = false,
-}: {
-  allowedModules: string[];
-  isSuperAdmin?: boolean;
-}) {
+export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const { isSuperAdmin, canAccessPage } = usePermissions();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -64,7 +60,7 @@ export function CommandPalette({
 
   const visible = isSuperAdmin
     ? [{ label: 'Super Admin Console', href: '/superadmin', icon: Shield }]
-    : ITEMS.filter((i) => !i.moduleKey || allowedModules.includes(i.moduleKey));
+    : ITEMS.filter((i) => canAccessPage(i.href));
 
   return (
     <div

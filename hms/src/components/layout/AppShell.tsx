@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { signOut } from 'next-auth/react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   Activity,
@@ -30,20 +30,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { CommandPalette } from '@/components/layout/CommandPalette';
+import { usePermissions, type MePermissionsResponse } from '@/lib/use-permissions';
 import { cn } from '@/lib/utils';
-
-interface MeResponse {
-  user: { name: string; email: string; role: string; clinicId: string | null; clinicSlug: string | null };
-  clinic: {
-    name: string;
-    slug: string;
-    plan: string;
-    logoUrl?: string;
-    brandColor?: string;
-    opdBookingOpen?: boolean;
-  } | null;
-  permissions: Array<{ moduleKey: string; canRead: boolean }>;
-}
 
 const NAV_LINKS = [
   { href: '/app/dashboard', label: 'Workspace', moduleKey: null, icon: LayoutGrid },
@@ -62,23 +50,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false);
   const [opdPromptOpen, setOpdPromptOpen] = useState(false);
 
-  const { data } = useQuery<MeResponse>({
-    queryKey: ['me-permissions'],
-    queryFn: async () => {
-      const res = await fetch('/api/permissions/me');
-      if (!res.ok) throw new Error('Unauthorized');
-      return res.json();
-    },
-  });
+  const { data, isSuperAdmin, isDoctor, can, canAccessPage } = usePermissions();
 
-  const allowedModules = (data?.permissions ?? [])
-    .filter((p) => p.canRead)
-    .map((p) => p.moduleKey);
-
-  const isSuperAdmin = data?.user.role === 'SUPER_ADMIN';
-  const canToggleOpd = !isSuperAdmin && allowedModules.includes('OPD_QUEUE');
+  const canViewOpdStatus = !isSuperAdmin && can('OPD_QUEUE', 'canRead');
+  const canToggleOpd = !isSuperAdmin && !isDoctor && can('OPD_QUEUE', 'canUpdate');
   const opdBookingOpen = data?.clinic?.opdBookingOpen ?? true;
-  const visibleLinks = NAV_LINKS.filter((l) => !l.moduleKey || allowedModules.includes(l.moduleKey));
+  const visibleLinks = NAV_LINKS.filter((l) => canAccessPage(l.href));
 
   const toggleOpdMutation = useMutation({
     mutationFn: async (nextOpen: boolean) => {
@@ -87,11 +64,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'TOGGLE_OPD_BOOKING', opdBookingOpen: nextOpen }),
       });
-      if (!res.ok) throw new Error('Failed to update OPD booking status');
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(
+          typeof body?.error === 'string'
+            ? body.error
+            : 'Could not update OPD booking status'
+        );
+      }
       return res.json();
     },
     onSuccess: (_res, nextOpen) => {
-      qc.setQueryData<MeResponse>(['me-permissions'], (old) =>
+      qc.setQueryData<MePermissionsResponse>(['me-permissions'], (old) =>
         old && old.clinic ? { ...old, clinic: { ...old.clinic, opdBookingOpen: nextOpen } } : old
       );
       qc.invalidateQueries({ queryKey: ['me-permissions'] });
@@ -99,7 +83,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setOpdPromptOpen(false);
       toast.success(nextOpen ? 'OPD Booking is now LIVE for patients' : 'OPD Booking paused');
     },
-    onError: () => toast.error('Could not update OPD booking status'),
+    onError: (err: Error) => toast.error(err.message || 'Could not update OPD booking status'),
   });
 
   useEffect(() => {
@@ -146,7 +130,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]">
-      <CommandPalette allowedModules={allowedModules} isSuperAdmin={isSuperAdmin} />
+      <CommandPalette />
 
       {/* Desktop Left Sidebar */}
       <aside
@@ -252,7 +236,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Sidebar Footer: OPD Toggle, User & Sign Out */}
         <div className="border-t border-black/[0.06] p-3 space-y-2.5">
-          {canToggleOpd && (
+          {canViewOpdStatus && (
             <div
               className={cn(
                 'flex items-center justify-between rounded-[9px] border px-3 py-2 transition-colors',
@@ -261,7 +245,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   : 'border-amber-500/30 bg-amber-500/10',
                 collapsed && 'justify-center px-1.5'
               )}
-              title={opdBookingOpen ? 'OPD Booking is Open' : 'OPD Booking is Paused'}
+              title={
+                canToggleOpd
+                  ? opdBookingOpen
+                    ? 'OPD Booking is Open'
+                    : 'OPD Booking is Paused'
+                  : `OPD Booking is ${opdBookingOpen ? 'Open' : 'Paused'} (managed by Reception / Admin)`
+              }
             >
               {!collapsed && (
                 <div className="min-w-0">
@@ -278,12 +268,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </div>
                 </div>
               )}
-              <Switch
-                aria-label="Toggle OPD Booking"
-                checked={opdBookingOpen}
-                disabled={toggleOpdMutation.isPending}
-                onCheckedChange={(checked) => toggleOpdMutation.mutate(checked)}
-              />
+              {canToggleOpd ? (
+                <Switch
+                  aria-label="Toggle OPD Booking"
+                  checked={opdBookingOpen}
+                  disabled={toggleOpdMutation.isPending}
+                  onCheckedChange={(checked) => toggleOpdMutation.mutate(checked)}
+                />
+              ) : (
+                <span
+                  aria-label={opdBookingOpen ? 'OPD Booking Live' : 'OPD Booking Paused'}
+                  className={cn(
+                    'h-2.5 w-2.5 shrink-0 rounded-full',
+                    opdBookingOpen ? 'bg-emerald-500' : 'bg-amber-500'
+                  )}
+                />
+              )}
             </div>
           )}
 

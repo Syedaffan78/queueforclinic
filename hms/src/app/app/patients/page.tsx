@@ -16,6 +16,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { isValidPhone10 } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
+import { usePermissions } from '@/lib/use-permissions';
 
 interface PatientRow {
   id: string;
@@ -28,6 +29,9 @@ interface PatientRow {
 
 export default function PatientsPage() {
   const qc = useQueryClient();
+  const { can } = usePermissions();
+  const canCreatePatient = can('PATIENT_MASTER', 'canCreate');
+  const canDeletePatient = can('PATIENT_MASTER', 'canDelete');
   const [q, setQ] = useState('');
   const [openNew, setOpenNew] = useState(false);
   const [phone, setPhone] = useState('');
@@ -127,10 +131,12 @@ export default function PatientsPage() {
                 onChange={(e) => setQ(e.target.value)}
               />
             </div>
-            <Button onClick={() => setOpenNew(true)}>
-              <AnimatedIcon icon={Plus} className="h-4 w-4" />
-              Register Patient
-            </Button>
+            {canCreatePatient && (
+              <Button onClick={() => setOpenNew(true)}>
+                <AnimatedIcon icon={Plus} className="h-4 w-4" />
+                Register Patient
+              </Button>
+            )}
           </div>
         </div>
 
@@ -157,8 +163,8 @@ export default function PatientsPage() {
                   ? `No patient matched "${q}". Try another 10-digit phone number or register a new patient.`
                   : 'Register your first patient or issue an OPD token — records are automatically linked by 10-digit mobile number.'
               }
-              actionLabel="Register Patient"
-              onAction={() => setOpenNew(true)}
+              actionLabel={canCreatePatient ? 'Register Patient' : undefined}
+              onAction={canCreatePatient ? () => setOpenNew(true) : undefined}
             />
           ) : (
             <Table>
@@ -168,7 +174,7 @@ export default function PatientsPage() {
                   <TableHead>Patient</TableHead>
                   <TableHead>Mobile</TableHead>
                   <TableHead className="text-right">History</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  {canDeletePatient && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -186,20 +192,22 @@ export default function PatientsPage() {
                             <Badge variant="neutral">{p._count.invoices} {p._count.invoices === 1 ? 'bill' : 'bills'}</Badge>
                           </div>
                         </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="subtle"
-                            size="sm"
-                            aria-label={`Delete ${p.name}`}
-                            onClick={() => setConfirmDeleteId(isConfirming ? null : p.id)}
-                            className="h-8 px-2.5 text-[var(--color-vermillion)] hover:bg-[#e32d14]/10"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </TableCell>
+                        {canDeletePatient && (
+                          <TableCell className="text-right">
+                            <Button
+                              type="button"
+                              variant="subtle"
+                              size="sm"
+                              aria-label={`Delete ${p.name}`}
+                              onClick={() => setConfirmDeleteId(isConfirming ? null : p.id)}
+                              className="h-8 px-2.5 text-[var(--color-vermillion)] hover:bg-[#e32d14]/10"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </TableCell>
+                        )}
                       </TableRow>
-                      {isConfirming && (
+                      {canDeletePatient && isConfirming && (
                         <TableRow className="animate-reveal-mask bg-[#e32d14]/5">
                           <TableCell colSpan={5} className="py-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">

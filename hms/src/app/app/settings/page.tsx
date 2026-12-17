@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Plus } from 'lucide-react';
+import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
@@ -15,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { isValidUpiId, MODULE_CATALOG, sanitizeDigits } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
+import { usePermissions } from '@/lib/use-permissions';
 
 interface SettingsResponse {
   clinic: { name: string; slug: string; plan: string; upiId: string; phone: string; opdHours: string; maxDoctors: number };
@@ -35,6 +37,7 @@ const ROLES = ['DOCTOR', 'RECEPTIONIST'] as const;
 
 export default function SettingsPage() {
   const qc = useQueryClient();
+  const { isClinicAdmin } = usePermissions();
   const [selectedRole, setSelectedRole] = useState<string>('RECEPTIONIST');
   const [docDialog, setDocDialog] = useState(false);
   const [staffDialog, setStaffDialog] = useState(false);
@@ -66,14 +69,19 @@ export default function SettingsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(typeof body?.error === 'string' ? body.error : 'Could not update settings');
+      }
       return res.json();
     },
     onSuccess: () => {
       setDocDialog(false);
       setStaffDialog(false);
       qc.invalidateQueries({ queryKey: ['clinic-settings'] });
+      qc.invalidateQueries({ queryKey: ['me-permissions'] });
     },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const enabledModules = new Set((data?.modules ?? []).filter((m) => m.enabled).map((m) => m.moduleKey));
@@ -101,6 +109,11 @@ export default function SettingsPage() {
         {isLoading && !data && (
           <Card surface="white" className="py-8 text-center text-[14px] text-[#757575]">
             Loading clinic settings…
+          </Card>
+        )}
+        {!isClinicAdmin && (
+          <Card surface="white" className="border-amber-200 bg-amber-50/60 py-3 text-[13px] text-amber-900">
+            Read-only view — only a Clinic Admin can modify permissions, doctors, staff, or clinic profile.
           </Card>
         )}
         <Tabs defaultValue="permissions">
@@ -175,6 +188,7 @@ export default function SettingsPage() {
                             <Switch
                               aria-label={`${mod.label} ${field.replace('can', '')}`}
                               checked={perm[field]}
+                              disabled={!isClinicAdmin || patch.isPending}
                               onCheckedChange={() => toggle(field)}
                             />
                           </TableCell>
@@ -192,10 +206,12 @@ export default function SettingsPage() {
             <Card surface="white" className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-[20px] font-semibold">Doctors</h2>
-                <Button size="sm" onClick={() => setDocDialog(true)}>
-                  <AnimatedIcon icon={Plus} className="h-4 w-4" />
-                  Add Doctor
-                </Button>
+                {isClinicAdmin && (
+                  <Button size="sm" onClick={() => setDocDialog(true)}>
+                    <AnimatedIcon icon={Plus} className="h-4 w-4" />
+                    Add Doctor
+                  </Button>
+                )}
               </div>
               <Table>
                 <TableHeader>
@@ -223,10 +239,12 @@ export default function SettingsPage() {
             <Card surface="white" className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-[20px] font-semibold">Staff Accounts</h2>
-                <Button size="sm" onClick={() => setStaffDialog(true)}>
-                  <AnimatedIcon icon={Plus} className="h-4 w-4" />
-                  Add Staff
-                </Button>
+                {isClinicAdmin && (
+                  <Button size="sm" onClick={() => setStaffDialog(true)}>
+                    <AnimatedIcon icon={Plus} className="h-4 w-4" />
+                    Add Staff
+                  </Button>
+                )}
               </div>
               <Table>
                 <TableHeader>
@@ -302,16 +320,18 @@ export default function SettingsPage() {
                   <label htmlFor="clinic-hours" className="mb-1 block text-[12px] font-medium text-[#615d59]">OPD Hours</label>
                   <Input id="clinic-hours" value={clinicForm.opdHours} onChange={(e) => setClinicForm({ ...clinicForm, opdHours: e.target.value })} />
                 </div>
-                <div className="flex items-center gap-3 pt-1">
-                  <Button type="submit" disabled={patch.isPending}>
-                    {patch.isPending ? 'Saving…' : 'Save Profile'}
-                  </Button>
-                  {profileSaved && (
-                    <span className="inline-flex items-center gap-1 text-[13px] font-medium text-emerald-700">
-                      <Check className="h-4 w-4" /> Saved
-                    </span>
-                  )}
-                </div>
+                {isClinicAdmin && (
+                  <div className="flex items-center gap-3 pt-1">
+                    <Button type="submit" disabled={patch.isPending}>
+                      {patch.isPending ? 'Saving…' : 'Save Profile'}
+                    </Button>
+                    {profileSaved && (
+                      <span className="inline-flex items-center gap-1 text-[13px] font-medium text-emerald-700">
+                        <Check className="h-4 w-4" /> Saved
+                      </span>
+                    )}
+                  </div>
+                )}
               </form>
             </Card>
           </TabsContent>

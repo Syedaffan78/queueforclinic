@@ -30,6 +30,7 @@ import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DEFAULT_SHIFT_TIMINGS, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
+import { usePermissions } from '@/lib/use-permissions';
 import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface QueueResponse {
@@ -44,8 +45,11 @@ interface QueueResponse {
   dateKey: string;
   shift: string;
   avgMins: number;
+  currentUserId?: string;
+  currentUserRole?: string;
   doctors: Array<{
     id: string;
+    userId?: string | null;
     name: string;
     specialty: string;
     consultationFee: number;
@@ -121,8 +125,18 @@ export default function ReceptionDeskPage() {
     }
   }, [data?.clinic?.shiftTimings, timingsOpen]);
 
-  const activeDocId = doctorId || data?.doctors[0]?.id || '';
+  const { can, isDoctor } = usePermissions();
+  const canCreateQueue = can('OPD_QUEUE', 'canCreate');
+  const canUpdateQueue = can('OPD_QUEUE', 'canUpdate');
+  const canUpdateTimings = can('SETTINGS', 'canUpdate');
+
+  const matchedDoctor = data?.currentUserId
+    ? data.doctors.find((d) => d.userId === data.currentUserId)
+    : undefined;
+  const canSwitchDoctor = (data?.doctors.length ?? 0) > 1 && (!matchedDoctor || !isDoctor);
+  const activeDocId = (!canSwitchDoctor && matchedDoctor ? matchedDoctor.id : doctorId) || matchedDoctor?.id || data?.doctors[0]?.id || '';
   const activeDoc = data?.doctors.find((d) => d.id === activeDocId);
+  const canManageActiveDoc = canUpdateQueue && (!isDoctor || !matchedDoctor || matchedDoctor.id === activeDocId);
   const docTokens = (data?.tokens ?? []).filter((t) => t.doctorId === activeDocId);
   const serving = docTokens.find((t) => t.status === 'SERVING');
   const waiting = docTokens.filter((t) => t.status === 'WAITING');
@@ -282,13 +296,13 @@ export default function ReceptionDeskPage() {
       if (!target) return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return;
       if (document.querySelector('[role="dialog"]')) return;
-      if (e.key.toLowerCase() === 'c' && activeDocId) {
+      if (e.key.toLowerCase() === 'c' && activeDocId && canManageActiveDoc) {
         mutateQueue({ action: 'CALL_NEXT', doctorId: activeDocId, shift });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeDocId, shift, mutateQueue]);
+  }, [activeDocId, shift, mutateQueue, canManageActiveDoc]);
 
   const handlePatientFound = (p: LookedUpPatient | null) => {
     if (p) {
@@ -341,10 +355,12 @@ export default function ReceptionDeskPage() {
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             )}
-            <Button size="sm" variant="subtle" onClick={() => setTimingsOpen(true)}>
-              <Clock className="h-3.5 w-3.5" />
-              Shift Timings
-            </Button>
+            {canUpdateTimings && (
+              <Button size="sm" variant="subtle" onClick={() => setTimingsOpen(true)}>
+                <Clock className="h-3.5 w-3.5" />
+                Shift Timings
+              </Button>
+            )}
           </div>
         </div>
 
@@ -363,7 +379,7 @@ export default function ReceptionDeskPage() {
             ))}
           </div>
 
-          {(data?.doctors.length ?? 0) > 1 && (
+          {canSwitchDoctor && (
             <select
               className="h-9 rounded-[10px] border border-black/[0.1] bg-white px-3 text-[13px] font-medium"
               value={activeDocId}
@@ -377,7 +393,7 @@ export default function ReceptionDeskPage() {
             </select>
           )}
 
-          {activeDoc && (
+          {activeDoc && canManageActiveDoc && (
             <div className="flex items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
               <span className="px-2 text-[11px] font-medium text-[#707070]">{activeDoc.name}:</span>
               {DOC_STATES.map((st) => (
@@ -404,6 +420,7 @@ export default function ReceptionDeskPage() {
         </div>
 
         {/* 1-Click Inline Walk-in + Cash/UPI Invoice Bar */}
+        {canCreateQueue && (
         <Card surface="white" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -492,6 +509,7 @@ export default function ReceptionDeskPage() {
             {formError && <p className="text-[12px] text-[#b64400]">{formError}</p>}
           </form>
         </Card>
+        )}
 
         {lastIssued && (
           <Card surface="white" className="border-l-4 border-l-[#0f766e] bg-[#f0fdf4]/60">
@@ -560,25 +578,27 @@ export default function ReceptionDeskPage() {
                 No patient inside. Click Call Next to start.
               </div>
             )}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                className="flex-1"
-                disabled={!activeDocId || waiting.length === 0 || actionMutation.isPending}
-                onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift })}
-              >
-                <Play className="h-4 w-4" />
-                {serving ? 'Done & Call Next (C)' : 'Call Next (C)'}
-              </Button>
-              {serving && (
+            {canManageActiveDoc && (
+              <div className="flex flex-wrap gap-2">
                 <Button
-                  variant="subtle"
-                  aria-label="Complete current patient"
-                  onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
+                  className="flex-1"
+                  disabled={!activeDocId || waiting.length === 0 || actionMutation.isPending}
+                  onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift })}
                 >
-                  <CheckCircle2 className="h-4 w-4" />
+                  <Play className="h-4 w-4" />
+                  {serving ? 'Done & Call Next (C)' : 'Call Next (C)'}
                 </Button>
-              )}
-            </div>
+                {serving && (
+                  <Button
+                    variant="subtle"
+                    aria-label="Complete current patient"
+                    onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            )}
           </Card>
 
           <Card surface="white" className="lg:col-span-8">
@@ -611,7 +631,11 @@ export default function ReceptionDeskPage() {
                 icon={Users}
                 illustration="reception"
                 title={queueFilter === 'ACTIVE' ? 'Queue is clear' : 'No completed tokens yet'}
-                description="Enter phone and name above to issue a walk-in token in 1 click."
+                description={
+                  canCreateQueue
+                    ? 'Enter phone and name above to issue a walk-in token in 1 click.'
+                    : 'Waiting tokens issued by reception or online booking will appear here.'
+                }
               />
             ) : (
               <Table>
@@ -674,7 +698,7 @@ export default function ReceptionDeskPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-right space-x-1">
-                          {t.status === 'WAITING' && (
+                          {canManageActiveDoc && t.status === 'WAITING' && (
                             <Button
                               size="sm"
                               variant="ghost"
@@ -684,7 +708,7 @@ export default function ReceptionDeskPage() {
                               <SkipForward className="h-3.5 w-3.5" />
                             </Button>
                           )}
-                          {t.status === 'SKIPPED' && (
+                          {canManageActiveDoc && t.status === 'SKIPPED' && (
                             <Button
                               size="sm"
                               variant="ghost"

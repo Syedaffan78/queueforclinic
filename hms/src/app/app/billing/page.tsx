@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, CreditCard, FileDown, MessageCircle, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
@@ -14,6 +15,7 @@ import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { fetchJson } from '@/lib/fetch-json';
+import { usePermissions } from '@/lib/use-permissions';
 
 interface BillingResponse {
   clinic: {
@@ -37,6 +39,9 @@ interface BillingResponse {
 
 export default function BillingPage() {
   const qc = useQueryClient();
+  const { can } = usePermissions();
+  const canCreateBilling = can('OPD_BILLING', 'canCreate');
+  const canUpdateBilling = can('OPD_BILLING', 'canUpdate');
   const [newOpen, setNewOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<LookedUpPatient | null>(null);
@@ -62,7 +67,10 @@ export default function BillingPage() {
           discount,
         }),
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(typeof body?.error === 'string' ? body.error : 'Could not create invoice');
+      }
       return res.json();
     },
     onSuccess: () => {
@@ -71,8 +79,10 @@ export default function BillingPage() {
       setSelectedPatient(null);
       setDiscount(0);
       setItems([{ label: 'OPD Procedure / Dressing', qty: 1, rate: 500 }]);
+      toast.success('Invoice created');
       return qc.refetchQueries({ queryKey: ['billing'] });
     },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const settle = useMutation({
@@ -82,10 +92,17 @@ export default function BillingPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (!res.ok) throw new Error(await res.text());
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(typeof body?.error === 'string' ? body.error : 'Could not settle invoice');
+      }
       return res.json();
     },
-    onSuccess: () => qc.refetchQueries({ queryKey: ['billing'] }),
+    onSuccess: () => {
+      toast.success('Invoice marked as paid');
+      return qc.refetchQueries({ queryKey: ['billing'] });
+    },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   return (
@@ -100,10 +117,12 @@ export default function BillingPage() {
               OPD Billing &amp; PDF Invoices
             </h1>
           </div>
-          <Button onClick={() => setNewOpen(true)}>
-            <AnimatedIcon icon={Plus} className="h-4 w-4" />
-            New Invoice
-          </Button>
+          {canCreateBilling && (
+            <Button onClick={() => setNewOpen(true)}>
+              <AnimatedIcon icon={Plus} className="h-4 w-4" />
+              New Invoice
+            </Button>
+          )}
         </div>
 
         <Card surface="white">
@@ -123,8 +142,8 @@ export default function BillingPage() {
               icon={CreditCard}
               title="No invoices generated yet"
               description="Invoices are automatically drafted when a Doctor completes an OPD consultation, or you can create a manual invoice."
-              actionLabel="New Invoice"
-              onAction={() => setNewOpen(true)}
+              actionLabel={canCreateBilling ? 'New Invoice' : undefined}
+              onAction={canCreateBilling ? () => setNewOpen(true) : undefined}
             />
           ) : (
             <>
@@ -163,7 +182,7 @@ export default function BillingPage() {
                           <AnimatedIcon icon={FileDown} className="h-3.5 w-3.5" />
                           PDF
                         </a>
-                        {inv.status !== 'PAID' && (
+                        {canUpdateBilling && inv.status !== 'PAID' && (
                           <>
                             <Button
                               size="sm"
@@ -246,7 +265,7 @@ export default function BillingPage() {
                                 <AnimatedIcon icon={FileDown} className="h-3.5 w-3.5" />
                                 PDF
                               </a>
-                              {inv.status !== 'PAID' && (
+                              {canUpdateBilling && inv.status !== 'PAID' && (
                                 <>
                                   <Button
                                     size="sm"
