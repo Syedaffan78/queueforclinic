@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { db } from '@/lib/db';
+import { acquireTxLock, db } from '@/lib/db';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { nextClinicMrn } from '@/lib/queue';
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     const cleanPhone = d.phone.replace(/\D/g, '').slice(-12);
 
     const patient = await db.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`queue:${clinicId}`}))`;
+      await acquireTxLock(tx, `queue:${clinicId}`);
       const existing = await tx.patient.findUnique({
         where: { clinicId_phone: { clinicId, phone: cleanPhone } },
       });

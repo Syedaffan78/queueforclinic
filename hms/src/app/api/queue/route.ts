@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { InvoiceStatus, PaymentMethod } from '@prisma/client';
-import { db } from '@/lib/db';
+import { acquireTxLock, db } from '@/lib/db';
 import { computeAvgMins, todayKey } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
 import { requireTenantSession } from '@/lib/guard';
@@ -239,7 +239,7 @@ export async function PATCH(req: NextRequest) {
       }
       const shift = d.shift ?? 'Morning';
       const result = await db.$transaction(async (tx) => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`call:${clinicId}:${d.doctorId}:${dateKey}:${shift}`}))`;
+        await acquireTxLock(tx, `call:${clinicId}:${d.doctorId}:${dateKey}:${shift}`);
         await tx.queueToken.updateMany({
           where: { clinicId, doctorId: d.doctorId, dateKey, shift, status: 'SERVING' },
           data: { status: 'DONE', doneAt: new Date() },

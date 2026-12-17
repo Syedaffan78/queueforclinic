@@ -1,5 +1,5 @@
 import { Prisma, type InvoiceStatus, type PaymentMethod, type TokenSource } from '@prisma/client';
-import { db } from '@/lib/db';
+import { acquireTxLock, db } from '@/lib/db';
 import { formatInvoiceNo, isClinicPaused, isValidPhone10, normalizePhone10, todayKey } from '@/lib/domain';
 
 export class QueueError extends Error {
@@ -96,7 +96,7 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
   } = params;
 
   // Serialize token/MRN/invoice numbering per clinic so concurrent desks & QR bookings never collide
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`queue:${clinicId}`}))`;
+  await acquireTxLock(tx, `queue:${clinicId}`);
 
   const clinic = await tx.clinic.findUnique({
     where: { id: clinicId },

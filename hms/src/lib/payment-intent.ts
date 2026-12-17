@@ -1,4 +1,4 @@
-import { db } from '@/lib/db';
+import { acquireTxLock, db } from '@/lib/db';
 import { emitClinicEvent } from '@/lib/events';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
 import { allocateTokenTx, QueueError } from '@/lib/queue';
@@ -93,7 +93,7 @@ export async function settlePaymentIntentIdempotent(params: {
 
   // Acquire advisory lock per intent and perform allocation + confirmation atomically
   const txOutcome = await db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`intent:${intentId}`}))`;
+    await acquireTxLock(tx, `intent:${intentId}`);
     const fresh = await tx.paymentIntent.findUnique({ where: { id: intentId } });
     if (!fresh) throw new QueueError('Payment session not found', 404);
     if (fresh.status === 'CONFIRMED' && fresh.queueTokenId) {

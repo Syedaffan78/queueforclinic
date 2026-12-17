@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { PaymentMethod } from '@prisma/client';
-import { db } from '@/lib/db';
+import { acquireTxLock, db } from '@/lib/db';
 import { todayKey } from '@/lib/domain';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
     const isPaid = Boolean(d.markPaid && d.paymentMethod);
 
     const invoice = await db.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`queue:${clinicId}`}))`;
+      await acquireTxLock(tx, `queue:${clinicId}`);
       const [clinic, patient] = await Promise.all([
         tx.clinic.findUniqueOrThrow({ where: { id: clinicId }, select: { name: true, timezone: true } }),
         tx.patient.findFirst({ where: { id: d.patientId, clinicId }, select: { id: true, mrn: true } }),
