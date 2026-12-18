@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { ModuleKey } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { formatOpdHoursFromShifts, isSafeLogoUrl } from '@/lib/domain';
+import { formatOpdHoursFromShifts, isSafeLogoUrl, MAX_LOGO_DATA_URI_LEN } from '@/lib/domain';
 import { sendWelcomeEmail } from '@/lib/email';
 import { verifyEmailDeliverable } from '@/lib/email-server';
 import { requireTenantSession } from '@/lib/guard';
@@ -18,7 +18,7 @@ const patchSettingsSchema = z.discriminatedUnion('kind', [
     tagline: z.string().optional(),
     logoUrl: z
       .string()
-      .max(2048)
+      .max(MAX_LOGO_DATA_URI_LEN)
       .refine((v) => isSafeLogoUrl(v, { allowEmpty: true, allowRelative: true }), 'Invalid or unsafe logo URL')
       .optional(),
     brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
@@ -41,9 +41,9 @@ const patchSettingsSchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal('ADD_STAFF'),
-    name: z.string().min(2).max(80),
-    email: z.string().email(),
-    password: z.string().min(6),
+    name: z.string().trim().min(2).max(80),
+    email: z.string().trim().email(),
+    password: z.string().min(8, 'Password must be at least 8 characters').max(100),
     role: z.enum(['DOCTOR', 'RECEPTIONIST']),
   }),
   z.object({
@@ -107,7 +107,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const { clinicId, user } = await requireTenantSession('SETTINGS', 'canUpdate');
-    if (user.role !== 'CLINIC_ADMIN') {
+    if (user.role !== 'CLINIC_ADMIN' && user.role !== 'DOCTOR') {
       return NextResponse.json({ error: 'Clinic Admin access required' }, { status: 403 });
     }
 

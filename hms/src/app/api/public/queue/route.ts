@@ -5,9 +5,13 @@ import { computeAvgMins, isClinicPaused, isValidPaymentRef, isValidPhone10, toda
 import { emitClinicEvent } from '@/lib/events';
 import { apiError } from '@/lib/http';
 import { allocateTokenTx } from '@/lib/queue';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
-import { buildBookingWhatsAppPayload, dispatchWhatsAppBookingConfirmation } from '@/lib/whatsapp';
+import {
+  buildBookingWhatsAppPayload,
+  dispatchWhatsAppBookingConfirmation,
+  resolvePublicBaseUrl,
+} from '@/lib/whatsapp';
 
 const publicBookSchema = z.object({
   slug: z.string().min(1),
@@ -110,6 +114,7 @@ export async function GET(req: NextRequest) {
       waitingCount,
       seenToday,
       avgWaitMin,
+      paymentTestMode: process.env.PAYMENT_TEST_MODE === 'true',
       tokens: tokens.map((t) => ({ t: t.tokenNumber, s: t.status })),
     });
   } catch (err) {
@@ -120,7 +125,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req.headers);
-    const rl = checkRateLimit(`pub-book:${ip}`, 15, 60_000);
+    const rl = await checkSharedRateLimit(`pub-book:${ip}`, 15, 60_000);
     if (!rl.ok) {
       return NextResponse.json(
         { error: 'Too many booking attempts. Please wait a moment and try again.' },
@@ -185,7 +190,7 @@ export async function POST(req: NextRequest) {
       invoiceNo: result.invoice?.invoiceNo,
       amountPaid: result.invoice?.total,
       paymentMethod: result.invoice?.paymentMethod ?? 'UPI',
-      baseUrl: req.nextUrl.origin,
+      baseUrl: resolvePublicBaseUrl(req.nextUrl.origin),
     };
 
     const whatsapp = buildBookingWhatsAppPayload(waInput);

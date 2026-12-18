@@ -17,6 +17,7 @@ import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { WhatsAppBridgeCard } from '@/components/whatsapp/WhatsAppBridgeCard';
 import {
   DEFAULT_SHIFT_TIMINGS,
   isValidEmail,
@@ -101,7 +102,28 @@ function makeReceptionist(preset: 'SENIOR_RECEPTIONIST' | 'FRONT_DESK' | 'BILLIN
 function readLogoFile(file: File, onDone: (dataUrl: string) => void) {
   const reader = new FileReader();
   reader.onload = () => {
-    if (typeof reader.result === 'string') onDone(reader.result);
+    const raw = typeof reader.result === 'string' ? reader.result : '';
+    if (!raw) return;
+    const img = new window.Image();
+    img.onload = () => {
+      const maxDim = 320;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        onDone(raw);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      const outMime = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+      onDone(canvas.toDataURL(outMime, 0.88));
+    };
+    img.onerror = () => onDone(raw);
+    img.src = raw;
   };
   reader.readAsDataURL(file);
 }
@@ -110,6 +132,7 @@ export default function SuperAdminPage() {
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+  const [slugEdited, setSlugEdited] = useState(false);
   const [customFeeMode, setCustomFeeMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [formError, setFormError] = useState('');
@@ -184,6 +207,7 @@ export default function SuperAdminPage() {
     },
     onSuccess: () => {
       setNewOpen(false);
+      setSlugEdited(false);
       setForm({
         name: '',
         slug: '',
@@ -257,6 +281,8 @@ export default function SuperAdminPage() {
             Add Hospital & Staff
           </Button>
         </div>
+
+        <WhatsAppBridgeCard clinicName="QueueFlow Platform" />
 
         <Card surface="white">
           {isLoading ? (
@@ -390,6 +416,22 @@ export default function SuperAdminPage() {
             onSubmit={(e) => {
               e.preventDefault();
               if (wizardStep < 3) return;
+              setFormError('');
+              for (let i = 0; i < receptionists.length; i++) {
+                const r = receptionists[i];
+                if (r.name.trim().length < 2) {
+                  setFormError(`Receptionist #${i + 1} name must be at least 2 characters.`);
+                  return;
+                }
+                if (!isValidEmail(r.email)) {
+                  setFormError(`Enter a valid login email for Receptionist #${i + 1}.`);
+                  return;
+                }
+                if (r.password.length < 8) {
+                  setFormError(`Receptionist #${i + 1} password must be at least 8 characters.`);
+                  return;
+                }
+              }
               createMutation.mutate();
             }}
           >
@@ -406,8 +448,12 @@ export default function SuperAdminPage() {
                         value={form.name}
                         onChange={(e) => {
                           const name = e.target.value;
-                          const autoSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-                          setForm((f) => ({ ...f, name, slug: f.slug ? f.slug : autoSlug }));
+                          const autoSlug = name
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, '-')
+                            .replace(/^-|-$/g, '')
+                            .slice(0, 40);
+                          setForm((f) => ({ ...f, name, slug: slugEdited ? f.slug : autoSlug }));
                         }}
                         required
                       />
@@ -419,9 +465,11 @@ export default function SuperAdminPage() {
                       <Input
                         placeholder="city-care"
                         value={form.slug}
-                        onChange={(e) =>
-                          setForm({ ...form, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })
-                        }
+                        onChange={(e) => {
+                          const next = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+                          setSlugEdited(next.length > 0);
+                          setForm({ ...form, slug: next });
+                        }}
                         required
                       />
                     </div>
@@ -694,10 +742,11 @@ export default function SuperAdminPage() {
                     </div>
                     <div>
                       <label className="mb-1 block text-[12px] font-medium text-[var(--color-charcoal)]">
-                        Doctor Password (min 6 chars) *
+                        Doctor Password (min 8 chars) *
                       </label>
                       <Input
                         type="password"
+                        minLength={8}
                         placeholder="••••••••"
                         value={form.doctorPassword}
                         onChange={(e) => setForm({ ...form, doctorPassword: e.target.value })}
@@ -778,10 +827,11 @@ export default function SuperAdminPage() {
                         </div>
                         <div>
                           <label className="mb-1 block text-[11px] font-medium text-[var(--color-stone)]">
-                            Password (min 6) *
+                            Password (min 8) *
                           </label>
                           <Input
                             type="password"
+                            minLength={8}
                             placeholder="••••••••"
                             value={rec.password}
                             onChange={(e) =>
@@ -937,12 +987,16 @@ export default function SuperAdminPage() {
                         setFormError('Doctor name must be at least 2 characters.');
                         return;
                       }
+                      if (form.doctorSpecialty.trim().length < 2) {
+                        setFormError('Enter or select a doctor specialty (at least 2 characters).');
+                        return;
+                      }
                       if (!isValidEmail(form.doctorEmail)) {
                         setFormError('Enter a valid doctor login email.');
                         return;
                       }
-                      if (form.doctorPassword.length < 6) {
-                        setFormError('Doctor password must be at least 6 characters.');
+                      if (form.doctorPassword.length < 8) {
+                        setFormError('Doctor password must be at least 8 characters.');
                         return;
                       }
                       setWizardStep(3);
@@ -1222,7 +1276,7 @@ export default function SuperAdminPage() {
                     </div>
                     <Button
                       size="sm"
-                      disabled={!newRec.name || !newRec.email || newRec.password.length < 6}
+                      disabled={!newRec.name || !newRec.email || newRec.password.length < 8}
                       onClick={() => {
                         patchMutation.mutate({
                           clinicId: selected.id,
@@ -1297,8 +1351,8 @@ export default function SuperAdminPage() {
               e.preventDefault();
               setResetError('');
               setResetSuccess('');
-              if (resetPass.length < 6) {
-                setResetError('Password must be at least 6 characters.');
+              if (resetPass.length < 8) {
+                setResetError('Password must be at least 8 characters.');
                 return;
               }
               if (resetPass !== resetConfirm) {
@@ -1322,18 +1376,18 @@ export default function SuperAdminPage() {
               <label className="mb-1 block text-[13px] font-medium">New Password</label>
               <Input
                 type="password"
-                minLength={6}
+                minLength={8}
                 required
                 value={resetPass}
                 onChange={(e) => setResetPass(e.target.value)}
-                placeholder="Minimum 6 characters"
+                placeholder="Minimum 8 characters"
               />
             </div>
             <div>
               <label className="mb-1 block text-[13px] font-medium">Confirm Password</label>
               <Input
                 type="password"
-                minLength={6}
+                minLength={8}
                 required
                 value={resetConfirm}
                 onChange={(e) => setResetConfirm(e.target.value)}

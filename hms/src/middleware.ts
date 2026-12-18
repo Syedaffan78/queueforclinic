@@ -30,12 +30,8 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL('/superadmin', req.url));
   }
 
-  if (pathname.startsWith('/app/settings') && role !== 'CLINIC_ADMIN') {
+  if (pathname.startsWith('/app/settings') && role !== 'CLINIC_ADMIN' && role !== 'DOCTOR') {
     return NextResponse.redirect(new URL('/app/dashboard', req.url));
-  }
-
-  if (pathname.startsWith('/app/desk') && role === 'DOCTOR') {
-    return NextResponse.redirect(new URL('/app/doctor', req.url));
   }
 
   if (pathname.startsWith('/app/doctor') && role === 'RECEPTIONIST') {

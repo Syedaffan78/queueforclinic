@@ -361,3 +361,23 @@ export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppPara
     return { ...payload, autoSent: false, provider: 'meta_cloud' };
   }
 }
+
+export function resolvePublicBaseUrl(fallbackOrigin: string): string {
+  const configured = (process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
+  if (configured && !configured.includes('localhost')) return configured;
+  return (fallbackOrigin || configured).replace(/\/+$/, '');
+}
+
+export function verifyMetaSignature(
+  rawBody: string,
+  signatureHeader: string | null,
+  secret: string | undefined = process.env.WHATSAPP_APP_SECRET
+): boolean {
+  if (!secret) return false;
+  if (!signatureHeader || !signatureHeader.startsWith('sha256=')) return false;
+  const expected = `sha256=${crypto.createHmac('sha256', secret).update(rawBody).digest('hex')}`;
+  const expBuf = Buffer.from(expected);
+  const sigBuf = Buffer.from(signatureHeader);
+  if (expBuf.length !== sigBuf.length) return false;
+  return crypto.timingSafeEqual(expBuf, sigBuf);
+}

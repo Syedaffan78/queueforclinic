@@ -8,7 +8,11 @@ import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { allocateTokenTx } from '@/lib/queue';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
-import { buildBookingWhatsAppPayload, dispatchWhatsAppBookingConfirmation } from '@/lib/whatsapp';
+import {
+  buildBookingWhatsAppPayload,
+  dispatchWhatsAppBookingConfirmation,
+  resolvePublicBaseUrl,
+} from '@/lib/whatsapp';
 
 export const preferredRegion = 'sin1';
 export const maxDuration = 30;
@@ -172,7 +176,7 @@ export async function POST(req: NextRequest) {
       invoiceNo: result.invoice?.invoiceNo,
       amountPaid: result.invoice?.total,
       paymentMethod: result.invoice?.paymentMethod ?? result.invoice?.status,
-      baseUrl: req.nextUrl.origin,
+      baseUrl: resolvePublicBaseUrl(req.nextUrl.origin),
     };
 
     const payload = buildBookingWhatsAppPayload(waInput);

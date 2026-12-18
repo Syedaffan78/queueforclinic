@@ -5,7 +5,8 @@ import { db } from '@/lib/db';
 import { isClinicPaused, isValidPhone10 } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 import { getSettledBookingByTokenId } from '@/lib/payment-intent';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
+import { resolvePublicBaseUrl } from '@/lib/whatsapp';
 
 const createIntentSchema = z.object({
   idempotencyKey: z.string().min(8).max(80),
@@ -20,7 +21,7 @@ const createIntentSchema = z.object({
 export async function GET(req: NextRequest) {
   try {
     const ip = getClientIp(req.headers);
-    const rl = checkRateLimit(`pay-intent-get:${ip}`, 60, 60_000);
+    const rl = await checkSharedRateLimit(`pay-intent-get:${ip}`, 60, 60_000);
     if (!rl.ok) {
       return NextResponse.json(
         { error: 'Too many status requests. Please wait a moment.' },
@@ -39,7 +40,10 @@ export async function GET(req: NextRequest) {
     }
 
     if (intent.status === 'CONFIRMED' && intent.queueTokenId) {
-      const booking = await getSettledBookingByTokenId(intent.queueTokenId, req.nextUrl.origin);
+      const booking = await getSettledBookingByTokenId(
+        intent.queueTokenId,
+        resolvePublicBaseUrl(req.nextUrl.origin)
+      );
       return NextResponse.json({
         intent: {
           id: intent.id,
@@ -69,7 +73,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req.headers);
-    const rl = checkRateLimit(`pay-intent:${ip}`, 20, 60_000);
+    const rl = await checkSharedRateLimit(`pay-intent:${ip}`, 20, 60_000);
     if (!rl.ok) {
       return NextResponse.json(
         { error: 'Too many checkout requests. Please wait a moment.' },
@@ -108,7 +112,7 @@ export async function POST(req: NextRequest) {
       }
       const booking =
         existing.status === 'CONFIRMED' && existing.queueTokenId
-          ? await getSettledBookingByTokenId(existing.queueTokenId, req.nextUrl.origin)
+          ? await getSettledBookingByTokenId(existing.queueTokenId, resolvePublicBaseUrl(req.nextUrl.origin))
           : null;
       return NextResponse.json(
         {

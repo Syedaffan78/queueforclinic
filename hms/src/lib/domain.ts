@@ -182,7 +182,7 @@ export function buildDefaultRolePermissions(clinicId: string) {
 
   for (const role of roles) {
     for (const mod of MODULE_CATALOG) {
-      if (role === 'CLINIC_ADMIN') {
+      if (role === 'CLINIC_ADMIN' || role === 'DOCTOR') {
         rows.push({
           clinicId,
           role,
@@ -191,16 +191,6 @@ export function buildDefaultRolePermissions(clinicId: string) {
           canCreate: true,
           canUpdate: true,
           canDelete: true,
-        });
-      } else if (role === 'DOCTOR') {
-        rows.push({
-          clinicId,
-          role,
-          moduleKey: mod.key,
-          canRead: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING'].includes(mod.key),
-          canCreate: false,
-          canUpdate: mod.key === 'OPD_QUEUE',
-          canDelete: false,
         });
       } else if (role === 'RECEPTIONIST') {
         const frontDesk = ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR'].includes(mod.key);
@@ -350,6 +340,8 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
   return false;
 }
 
+export const MAX_LOGO_DATA_URI_LEN = 700_000;
+
 /**
  * Validates that a clinic logo URL is safe for browser rendering and server-side PDF fetching
  * (blocks javascript:, SVG/HTML data URIs, credentials in URLs, and loopback/private/metadata SSRF hosts).
@@ -361,11 +353,11 @@ export function isSafeLogoUrl(
   const { allowEmpty = true, allowRelative = false } = opts;
   const v = String(raw || '').trim();
   if (!v) return allowEmpty;
-  if (v.length > 2048) return false;
 
   if (/^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(v)) {
-    return true;
+    return v.length <= MAX_LOGO_DATA_URI_LEN;
   }
+  if (v.length > 2048) return false;
   if (allowRelative && v.startsWith('/') && !v.startsWith('//')) {
     return true;
   }

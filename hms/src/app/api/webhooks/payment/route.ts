@@ -2,7 +2,13 @@ import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { apiError } from '@/lib/http';
-import { settlePaymentIntentIdempotent } from '@/lib/payment-intent';
+import {
+  claimWebhookEvent,
+  deriveWebhookEventKey,
+  releaseWebhookEvent,
+  settlePaymentIntentIdempotent,
+} from '@/lib/payment-intent';
+import { resolvePublicBaseUrl } from '@/lib/whatsapp';
 
 function timingSafeStringEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
@@ -15,19 +21,6 @@ function verifyHmacSha256(raw: string, signature: string | null, secret: string)
   if (!signature) return false;
   const expected = crypto.createHmac('sha256', secret).update(raw).digest('hex');
   return timingSafeStringEqual(expected, signature);
-}
-
-const seenWebhookEvents = new Set<string>();
-const MAX_SEEN_EVENTS = 5_000;
-
-function recordWebhookEventId(eventId: string): boolean {
-  if (seenWebhookEvents.has(eventId)) return false;
-  if (seenWebhookEvents.size >= MAX_SEEN_EVENTS) {
-    const first = seenWebhookEvents.values().next().value;
-    if (first) seenWebhookEvents.delete(first);
-  }
-  seenWebhookEvents.add(eventId);
-  return true;
 }
 
 /**
@@ -57,15 +50,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid or missing webhook signature' }, { status: 401 });
     }
 
-    if (rzpEventId && !recordWebhookEventId(rzpEventId)) {
-      return NextResponse.json({ ok: true, duplicate: true });
-    }
-
     let body: Record<string, unknown>;
     try {
       body = JSON.parse(rawBody) as Record<string, unknown>;
     } catch {
       return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+    }
+
+    const eventKey = deriveWebhookEventKey({
+      source: authSource,
+      headerEventId: authSource === 'razorpay' ? rzpEventId : req.headers.get('x-webhook-event-id'),
+      bodyEventId: body.eventId,
+      rawBody,
+    });
+    if (!(await claimWebhookEvent(eventKey, authSource))) {
+      return NextResponse.json({ ok: true, duplicate: true });
     }
 
     // For Razorpay webhooks, only settle on captured/paid events
@@ -127,12 +126,18 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const settled = await settlePaymentIntentIdempotent({
-      intentId: intent.id,
-      utr: utr || providerRef,
-      baseUrl: req.nextUrl.origin,
-      verifiedByGateway: true,
-    });
+    let settled;
+    try {
+      settled = await settlePaymentIntentIdempotent({
+        intentId: intent.id,
+        utr: utr || providerRef,
+        baseUrl: resolvePublicBaseUrl(req.nextUrl.origin),
+        verifiedByGateway: true,
+      });
+    } catch (settleErr) {
+      await releaseWebhookEvent(eventKey);
+      throw settleErr;
+    }
 
     return NextResponse.json({
       ok: true,

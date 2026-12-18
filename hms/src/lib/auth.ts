@@ -4,11 +4,11 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import type { UserRole } from '@prisma/client';
 import { db } from '@/lib/db';
-import { checkRateLimit } from '@/lib/rate-limit';
+import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
 
 const loginSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(4),
+  password: z.string().min(8),
 });
 
 export interface SessionUser {
@@ -30,12 +30,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         email: { label: 'Email', type: 'email' },
         password: { label: 'Password', type: 'password' },
       },
-      async authorize(raw) {
+      async authorize(raw, req) {
         const parsed = loginSchema.safeParse(raw);
         if (!parsed.success) return null;
 
         const email = parsed.data.email.toLowerCase().trim();
-        const rl = checkRateLimit(`login:${email}`, 8, 15 * 60_000);
+        const ip = req?.headers ? getClientIp(req.headers) : 'local';
+        const rl = await checkSharedRateLimit(`login:${email}:${ip}`, 8, 15 * 60_000);
         if (!rl.ok) return null;
 
         const user = await db.user.findUnique({

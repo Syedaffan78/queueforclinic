@@ -1,7 +1,14 @@
+import crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { dateKeyFor, isSafeLogoUrl } from '@/lib/domain';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
-import { signInvoicePublicAccess, verifyInvoicePublicAccess } from '@/lib/whatsapp';
+import { claimWebhookEvent, deriveWebhookEventKey } from '@/lib/payment-intent';
+import { checkRateLimit, checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
+import {
+  resolvePublicBaseUrl,
+  signInvoicePublicAccess,
+  verifyInvoicePublicAccess,
+  verifyMetaSignature,
+} from '@/lib/whatsapp';
 
 describe('invoice public access signing', () => {
   it('verifies a freshly signed token and rejects tampering or wrong invoiceId', () => {
@@ -41,6 +48,8 @@ describe('SSRF & logo URL safety', () => {
   it('allows public HTTPS URLs and safe raster data URIs', () => {
     expect(isSafeLogoUrl('https://cdn.example.com/logo.png')).toBe(true);
     expect(isSafeLogoUrl('data:image/png;base64,iVBORw0KGgo=')).toBe(true);
+    const realisticLogoDataUri = `data:image/png;base64,${'A'.repeat(24_000)}`;
+    expect(isSafeLogoUrl(realisticLogoDataUri)).toBe(true);
     expect(isSafeLogoUrl('/illustrations/doctors-empty.png', { allowRelative: true })).toBe(true);
     expect(isSafeLogoUrl('', { allowEmpty: true })).toBe(true);
   });
@@ -64,5 +73,73 @@ describe('SSRF & logo URL safety', () => {
     const lateNightUtc = new Date('2026-12-17T20:00:00.000Z');
     expect(dateKeyFor(lateNightUtc, 'Asia/Kolkata')).toBe('2026-12-18');
     expect(dateKeyFor(lateNightUtc, 'UTC')).toBe('2026-12-17');
+  });
+});
+
+describe('hardened auth, webhook & WhatsApp security', () => {
+  it('enforces shared rate limits across instances and isolates login lockouts by IP', async () => {
+    const sharedRows = new Map<string, { count: number; resetAtMs: number }>();
+    const fakePgIncrement = async (key: string, nowMs: number, windowMs: number) => {
+      const cur = sharedRows.get(key);
+      if (!cur || cur.resetAtMs <= nowMs) {
+        const next = { count: 1, resetAtMs: nowMs + windowMs };
+        sharedRows.set(key, next);
+        return next;
+      }
+      cur.count += 1;
+      return cur;
+    };
+
+    const email = 'dr.sharma@sharma.hms';
+    const attackerKey = `login:${email}:203.0.113.66`;
+    const doctorKey = `login:${email}:198.51.100.12`;
+
+    expect((await checkSharedRateLimit(attackerKey, 2, 60_000, fakePgIncrement)).ok).toBe(true);
+    expect((await checkSharedRateLimit(attackerKey, 2, 60_000, fakePgIncrement)).ok).toBe(true);
+    expect((await checkSharedRateLimit(attackerKey, 2, 60_000, fakePgIncrement)).ok).toBe(false);
+    // Legitimate doctor on a different IP is not locked out
+    expect((await checkSharedRateLimit(doctorKey, 2, 60_000, fakePgIncrement)).ok).toBe(true);
+  });
+
+  it('fails closed on WhatsApp Meta webhook signature when secret is missing', () => {
+    const payload = JSON.stringify({ object: 'whatsapp_business_account' });
+    expect(verifyMetaSignature(payload, null, '')).toBe(false);
+    expect(verifyMetaSignature(payload, 'sha256=deadbeef', undefined)).toBe(false);
+
+    const secret = 'wa_test_secret_12345';
+    const validSig = `sha256=${crypto.createHmac('sha256', secret).update(payload).digest('hex')}`;
+    expect(verifyMetaSignature(payload, validSig, secret)).toBe(true);
+    expect(verifyMetaSignature(payload, `${validSig}0`, secret)).toBe(false);
+  });
+
+  it('deduplicates Razorpay and UPI bridge webhook events persistently', async () => {
+    const claimed = new Set<string>();
+    const insertOnce = async (id: string) => {
+      if (claimed.has(id)) return false;
+      claimed.add(id);
+      return true;
+    };
+
+    const rzpKey = deriveWebhookEventKey({
+      source: 'razorpay',
+      headerEventId: 'evt_abc123',
+      rawBody: '{"event":"payment.captured"}',
+    });
+    expect(await claimWebhookEvent(rzpKey, 'razorpay', insertOnce)).toBe(true);
+    expect(await claimWebhookEvent(rzpKey, 'razorpay', insertOnce)).toBe(false);
+
+    const bridgeBody = '{"providerRef":"QF123","utr":"435219876543"}';
+    const bridgeKey = deriveWebhookEventKey({ source: 'bridge', rawBody: bridgeBody });
+    expect(await claimWebhookEvent(bridgeKey, 'bridge', insertOnce)).toBe(true);
+    expect(await claimWebhookEvent(bridgeKey, 'bridge', insertOnce)).toBe(false);
+  });
+
+  it('prefers public HTTPS URL over localhost for phone-ready WhatsApp links', () => {
+    const prev = process.env.NEXT_PUBLIC_APP_URL;
+    process.env.NEXT_PUBLIC_APP_URL = 'https://preview.trycloudflare.com/';
+    expect(resolvePublicBaseUrl('http://localhost:3000')).toBe('https://preview.trycloudflare.com');
+    process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000';
+    expect(resolvePublicBaseUrl('https://clinic.example.com')).toBe('https://clinic.example.com');
+    process.env.NEXT_PUBLIC_APP_URL = prev;
   });
 });

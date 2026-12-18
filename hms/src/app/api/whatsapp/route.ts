@@ -4,19 +4,8 @@ import { db } from '@/lib/db';
 import { padToken } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
 import { allocateTokenTx } from '@/lib/queue';
-import { checkRateLimit } from '@/lib/rate-limit';
-import { fmtWait, parseInboundWhatsApp } from '@/lib/whatsapp';
-
-function verifyMetaSignature(rawBody: string, signatureHeader: string | null): boolean {
-  const secret = process.env.WHATSAPP_APP_SECRET;
-  if (!secret) return process.env.NODE_ENV !== 'production';
-  if (!signatureHeader || !signatureHeader.startsWith('sha256=')) return false;
-  const expected = `sha256=${crypto.createHmac('sha256', secret).update(rawBody).digest('hex')}`;
-  const expBuf = Buffer.from(expected);
-  const sigBuf = Buffer.from(signatureHeader);
-  if (expBuf.length !== sigBuf.length) return false;
-  return crypto.timingSafeEqual(expBuf, sigBuf);
-}
+import { checkSharedRateLimit } from '@/lib/rate-limit';
+import { fmtWait, parseInboundWhatsApp, verifyMetaSignature } from '@/lib/whatsapp';
 
 export async function GET(req: NextRequest) {
   const mode = req.nextUrl.searchParams.get('hub.mode');
@@ -54,7 +43,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, ignored: true });
     }
 
-    const rl = checkRateLimit(`wa:${inbound.waId}`, 5, 10 * 60_000);
+    const rl = await checkSharedRateLimit(`wa:${inbound.waId}`, 5, 10 * 60_000);
     if (!rl.ok) {
       return NextResponse.json(
         { ok: false, error: 'Too many WhatsApp booking requests' },

@@ -8,6 +8,7 @@ import {
   DEFAULT_SHIFT_TIMINGS,
   formatOpdHoursFromShifts,
   isSafeLogoUrl,
+  MAX_LOGO_DATA_URI_LEN,
   MODULE_CATALOG,
   PLAN_ENTITLEMENTS,
 } from '@/lib/domain';
@@ -25,22 +26,22 @@ const permissionItemSchema = z.object({
 });
 
 const receptionistInputSchema = z.object({
-  name: z.string().min(2).max(80),
-  email: z.string().email(),
-  password: z.string().min(6),
+  name: z.string().trim().min(2, 'Receptionist name must be at least 2 characters').max(80),
+  email: z.string().trim().email('Enter a valid receptionist email'),
+  password: z.string().min(8, 'Receptionist password must be at least 8 characters').max(100),
   permissions: z.array(permissionItemSchema).optional(),
 });
 
 const createClinicSchema = z.object({
-  name: z.string().min(2).max(80),
-  slug: z.string().min(2).max(40).regex(/^[a-z0-9-]+$/),
+  name: z.string().trim().min(2, 'Hospital name must be at least 2 characters').max(80),
+  slug: z.string().trim().min(2).max(40).regex(/^[a-z0-9-]+$/, 'Invalid URL slug'),
   plan: z.nativeEnum(PlanTier),
   phone: z.string().optional(),
   address: z.string().optional(),
   tagline: z.string().optional(),
   logoUrl: z
     .string()
-    .max(2048)
+    .max(MAX_LOGO_DATA_URI_LEN, 'Logo image is too large (max 500 KB)')
     .refine((v) => isSafeLogoUrl(v, { allowEmpty: true, allowRelative: true }), 'Invalid or unsafe logo URL')
     .optional(),
   brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
@@ -52,15 +53,20 @@ const createClinicSchema = z.object({
       Evening: z.object({ start: z.string(), end: z.string(), enabled: z.boolean() }),
     })
     .optional(),
-  adminEmail: z.string().email().optional(),
-  adminPassword: z.string().min(6).optional(),
-  doctorName: z.string().min(2).max(80),
-  doctorSpecialty: z.string().min(2).max(80).optional(),
+  adminEmail: z.string().trim().email().optional(),
+  adminPassword: z.string().min(8, 'Admin password must be at least 8 characters').max(100).optional(),
+  doctorName: z.string().trim().min(2, 'Doctor name must be at least 2 characters').max(80),
+  doctorSpecialty: z
+    .string()
+    .trim()
+    .transform((v) => (v.length === 0 ? undefined : v))
+    .pipe(z.string().min(2, 'Doctor specialty must be at least 2 characters').max(80).optional())
+    .optional(),
   doctorFee: z.number().int().min(0).max(50000).optional(),
   doctorDefaultMins: z.number().int().min(2).max(60).optional(),
-  doctorEmail: z.string().email(),
-  doctorPassword: z.string().min(6),
-  receptionists: z.array(receptionistInputSchema).min(1),
+  doctorEmail: z.string().trim().email('Enter a valid doctor email'),
+  doctorPassword: z.string().min(8, 'Doctor password must be at least 8 characters').max(100),
+  receptionists: z.array(receptionistInputSchema).min(1, 'At least one receptionist is required'),
 });
 
 const patchClinicSchema = z.object({
@@ -82,7 +88,7 @@ const patchClinicSchema = z.object({
       tagline: z.string().optional(),
       logoUrl: z
         .string()
-        .max(2048)
+        .max(MAX_LOGO_DATA_URI_LEN, 'Logo image is too large (max 500 KB)')
         .refine((v) => isSafeLogoUrl(v, { allowEmpty: true, allowRelative: true }), 'Invalid or unsafe logo URL')
         .optional(),
       brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
@@ -105,16 +111,23 @@ const patchClinicSchema = z.object({
   resetPassword: z
     .object({
       userId: z.string().min(1),
-      newPassword: z.string().min(6, 'Password must be at least 6 characters').max(100),
+      newPassword: z.string().min(8, 'Password must be at least 8 characters').max(100),
     })
     .optional(),
   updateUserEmail: z
     .object({
       userId: z.string().min(1),
-      newEmail: z.string().email('Enter a valid email address'),
+      newEmail: z.string().trim().email('Enter a valid email address'),
     })
     .optional(),
 });
+
+function formatZodIssue(err: z.ZodError): string {
+  const issue = err.issues[0];
+  if (!issue) return 'Invalid hospital or staff details.';
+  const field = issue.path.length ? `${issue.path.join('.')}: ` : '';
+  return `${field}${issue.message}`;
+}
 
 export async function GET() {
   try {
@@ -158,7 +171,7 @@ export async function POST(req: NextRequest) {
     const admin = await requireSuperAdmin();
     const parsed = createClinicSchema.safeParse(await req.json());
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json({ error: formatZodIssue(parsed.error) }, { status: 400 });
     }
 
     const d = parsed.data;
@@ -329,7 +342,7 @@ export async function PATCH(req: NextRequest) {
     const admin = await requireSuperAdmin();
     const parsed = patchClinicSchema.safeParse(await req.json());
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json({ error: formatZodIssue(parsed.error) }, { status: 400 });
     }
 
     const d = parsed.data;

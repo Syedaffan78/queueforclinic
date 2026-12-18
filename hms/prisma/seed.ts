@@ -75,11 +75,11 @@ async function seedClinic(opts: {
     });
   }
 
-  const pwHash = await bcrypt.hash('Demo@1234', 10);
+  const pwHash = await bcrypt.hash(process.env.SEED_PASSWORD || 'Demo@1234', 10);
 
   await prisma.user.upsert({
     where: { email: opts.adminEmail },
-    update: {},
+    update: { passwordHash: pwHash },
     create: {
       email: opts.adminEmail,
       name: `${opts.name} Admin`,
@@ -92,7 +92,7 @@ async function seedClinic(opts: {
   for (const rec of opts.receptionists) {
     const recUser = await prisma.user.upsert({
       where: { email: rec.email },
-      update: {},
+      update: { passwordHash: pwHash },
       create: {
         email: rec.email,
         name: rec.name,
@@ -116,7 +116,7 @@ async function seedClinic(opts: {
   for (const d of opts.doctors) {
     const docUser = await prisma.user.upsert({
       where: { email: d.email },
-      update: {},
+      update: { passwordHash: pwHash },
       create: {
         email: d.email,
         name: d.name,
@@ -145,10 +145,10 @@ async function seedClinic(opts: {
 }
 
 async function main() {
-  const superHash = await bcrypt.hash('SuperAdmin@1234', 10);
+  const superHash = await bcrypt.hash(process.env.SEED_PASSWORD || 'SuperAdmin@1234', 10);
   await prisma.user.upsert({
     where: { email: 'superadmin@queueflow.hms' },
-    update: {},
+    update: { passwordHash: superHash },
     create: {
       email: 'superadmin@queueflow.hms',
       name: 'Platform Super Admin',

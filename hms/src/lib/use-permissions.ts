@@ -42,7 +42,7 @@ export function usePermissions() {
 
   const role = query.data?.user?.role ?? '';
   const isSuperAdmin = role === 'SUPER_ADMIN';
-  const isClinicAdmin = role === 'CLINIC_ADMIN';
+  const isClinicAdmin = role === 'CLINIC_ADMIN' || role === 'DOCTOR'; // Doctor = Admin
   const isDoctor = role === 'DOCTOR';
   const isReceptionist = role === 'RECEPTIONIST';
 
@@ -57,14 +57,10 @@ export function usePermissions() {
   const canAccessPage = (href: string): boolean => {
     if (isSuperAdmin) return href.startsWith('/superadmin');
     if (href === '/app/dashboard') return true;
-    if (href === '/app/desk') return !isDoctor && can('OPD_QUEUE', 'canRead');
+    if (href === '/app/desk') return can('OPD_QUEUE', 'canRead');
     if (href === '/app/doctor') return (isClinicAdmin || isDoctor) && can('OPD_QUEUE', 'canRead');
     if (href === '/app/patients') return can('PATIENT_MASTER', 'canRead');
-    if (href === '/app/billing') {
-      if (!can('OPD_BILLING', 'canRead')) return false;
-      if (isDoctor) return can('OPD_BILLING', 'canCreate') || can('OPD_BILLING', 'canUpdate');
-      return true;
-    }
+if (href === '/app/billing') return can('OPD_BILLING', 'canRead');
     if (href === '/app/analytics') return can('OPD_QUEUE', 'canRead');
     if (href === '/app/settings') return isClinicAdmin && can('SETTINGS', 'canRead');
     return false;

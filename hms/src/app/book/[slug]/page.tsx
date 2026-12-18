@@ -66,6 +66,7 @@ interface PublicQueue {
   waitingCount: number;
   seenToday: number;
   avgWaitMin: number;
+  paymentTestMode?: boolean;
 }
 
 interface BookingResult {
@@ -282,6 +283,30 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
     createIntentMutation.mutate();
   }
 
+  const simulateWebhookMutation = useMutation({
+    mutationFn: async (gateway: 'razorpay' | 'upi_bridge') => {
+      if (!intent?.id) throw new Error('Start a payment session first.');
+      setFormError('');
+      const res = await fetch('/api/public/payment-intent/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ intentId: intent.id, gateway }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(typeof body?.error === 'string' ? body.error : 'Test payment webhook failed');
+      }
+      return body;
+    },
+    onSuccess: () => {
+      toast.success('Signed payment webhook simulated — confirming token…');
+    },
+    onError: (err: Error) => {
+      setFormError(err.message);
+      toast.error(err.message);
+    },
+  });
+
   if (isError) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--color-paper-warmth)] px-4 py-8 text-center">
@@ -425,6 +450,9 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                 <p className="mt-2 text-[14px] text-[var(--color-graphite)]">
                   {booked.doctorName} · {booked.shift} Shift · {booked.dateKey}
                 </p>
+                <p className="mt-1.5 text-[12px] font-medium text-emerald-700">
+                  No cap, your spot is locked in — skip the waiting room chaos.
+                </p>
               </div>
 
               {booked.invoiceNo && (
@@ -458,7 +486,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
 
               <div className="grid gap-2.5 pt-1">
                 <Link
-                  href={booked.trackUrl}
+                  href={booked.trackUrl.replace(/^https?:\/\/[^/]+/, '') || booked.trackUrl}
                   className={buttonVariants({ size: 'lg', className: 'w-full' })}
                   style={{ backgroundColor: brandColor }}
                 >
@@ -672,6 +700,42 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse-soft" />
               Listening for automatic payment confirmation…
             </div>
+
+            {data?.paymentTestMode && (
+              <div className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] p-3.5 text-left space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-semibold text-amber-950">
+                    Sandbox Payment Tester
+                  </span>
+                  <Badge variant="marigold">Test Mode</Badge>
+                </div>
+                <p className="text-[12px] text-amber-900">
+                  Simulate an instant gateway webhook (marks bill PAID &amp; auto-sends WhatsApp) or prefill a sample UTR to test manual desk verification.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={simulateWebhookMutation.isPending}
+                    onClick={() => simulateWebhookMutation.mutate('razorpay')}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {simulateWebhookMutation.isPending ? 'Simulating Paid…' : `Simulate Instant Paid (₹${fee})`}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="subtle"
+                    onClick={() => {
+                      setPaymentRef(paymentMethod === 'UPI' ? '435219876543' : 'AUTH9201');
+                      toast.success('Sample reference filled — click Confirm below to test manual verification.');
+                    }}
+                  >
+                    Fill Sample {paymentMethod === 'UPI' ? '12-Digit UTR' : 'Card Ref'}
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {paymentMethod === 'UPI' ? (
               <div className="space-y-4 text-center">

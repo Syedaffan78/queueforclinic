@@ -15,6 +15,7 @@ import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { WhatsAppBridgeCard } from '@/components/whatsapp/WhatsAppBridgeCard';
 import { isValidUpiId, MODULE_CATALOG, sanitizeDigits } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { usePermissions } from '@/lib/use-permissions';
@@ -128,6 +129,7 @@ export default function SettingsPage() {
             <TabsTrigger value="doctors">Doctors ({data?.doctors.length ?? 0}/{data?.clinic.maxDoctors ?? 1})</TabsTrigger>
             <TabsTrigger value="staff">Staff ({data?.staff.length ?? 0})</TabsTrigger>
             <TabsTrigger value="clinic">Profile</TabsTrigger>
+            {isClinicAdmin && <TabsTrigger value="whatsapp">WhatsApp Live</TabsTrigger>}
           </TabsList>
 
           {/* Tab 1: Frappe-style Role Permissions */}
@@ -341,6 +343,12 @@ export default function SettingsPage() {
               </form>
             </Card>
           </TabsContent>
+
+          {isClinicAdmin && (
+            <TabsContent value="whatsapp">
+              <WhatsAppBridgeCard clinicName={data?.clinic.name} />
+            </TabsContent>
+          )}
         </Tabs>
 
         <Dialog open={docDialog} onOpenChange={setDocDialog}>
@@ -368,7 +376,7 @@ export default function SettingsPage() {
             <div className="space-y-3">
               <Input placeholder="Full Name" value={staffForm.name} onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })} />
               <Input placeholder="Email" type="email" value={staffForm.email} onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })} />
-              <Input placeholder="Password" type="password" value={staffForm.password} onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} />
+              <Input placeholder="Password (min 8 chars)" type="password" minLength={8} value={staffForm.password} onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} />
               <select
                 value={staffForm.role}
                 onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}

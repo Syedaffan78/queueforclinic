@@ -1,3 +1,17 @@
+import { db } from '@/lib/db';
+
+export interface RateLimitResult {
+  ok: boolean;
+  remaining: number;
+  retryAfterSec: number;
+}
+
+export type SharedWindowIncrement = (
+  key: string,
+  nowMs: number,
+  windowMs: number
+) => Promise<{ count: number; resetAtMs: number }>;
+
 interface Bucket {
   timestamps: number[];
   expiresAt: number;
@@ -6,6 +20,8 @@ interface Bucket {
 const store = new Map<string, Bucket>();
 const MAX_BUCKETS = 10_000;
 let lastSweepAt = 0;
+let tableReady: Promise<void> | null = null;
+let lastDbSweepAt = 0;
 
 function sweepExpired(now: number) {
   if (now - lastSweepAt < 60_000 && store.size < MAX_BUCKETS) return;
@@ -38,13 +54,13 @@ export function getClientIp(headers: Headers): string {
 }
 
 /**
- * Bounded in-memory sliding-window rate limiter for public & auth endpoints.
+ * Bounded in-memory sliding-window rate limiter (local fallback & sync unit tests).
  */
 export function checkRateLimit(
   key: string,
   limit: number,
   windowMs: number
-): { ok: boolean; remaining: number; retryAfterSec: number } {
+): RateLimitResult {
   const now = Date.now();
   sweepExpired(now);
   const cutoff = now - windowMs;
@@ -66,4 +82,76 @@ export function checkRateLimit(
     remaining: Math.max(0, limit - bucket.timestamps.length),
     retryAfterSec: 0,
   };
+}
+
+function ensureRateLimitTable(): Promise<void> {
+  if (!tableReady) {
+    tableReady = db
+      .$executeRawUnsafe(
+        `CREATE TABLE IF NOT EXISTS "RateLimitBucket" ("key" TEXT PRIMARY KEY, "count" INTEGER NOT NULL DEFAULT 1, "resetAt" TIMESTAMPTZ NOT NULL)`
+      )
+      .then(() => undefined)
+      .catch((err) => {
+        tableReady = null;
+        throw err;
+      });
+  }
+  return tableReady;
+}
+
+const pgWindowIncrement: SharedWindowIncrement = async (key, nowMs, windowMs) => {
+  await ensureRateLimitTable();
+  if (nowMs - lastDbSweepAt > 60_000) {
+    lastDbSweepAt = nowMs;
+    void db.$executeRaw`DELETE FROM "RateLimitBucket" WHERE "resetAt" <= NOW()`.catch(() => undefined);
+  }
+  const rows = await db.$queryRaw<Array<{ count: number; resetAtMs: number }>>`
+    INSERT INTO "RateLimitBucket" ("key", "count", "resetAt")
+    VALUES (${key}, 1, to_timestamp((${nowMs}::bigint + ${windowMs}::bigint) / 1000.0))
+    ON CONFLICT ("key") DO UPDATE
+      SET "count" = CASE
+        WHEN "RateLimitBucket"."resetAt" <= to_timestamp(${nowMs}::bigint / 1000.0) THEN 1
+        ELSE "RateLimitBucket"."count" + 1
+      END,
+      "resetAt" = CASE
+        WHEN "RateLimitBucket"."resetAt" <= to_timestamp(${nowMs}::bigint / 1000.0)
+          THEN to_timestamp((${nowMs}::bigint + ${windowMs}::bigint) / 1000.0)
+        ELSE "RateLimitBucket"."resetAt"
+      END
+    RETURNING "count"::int AS "count", (EXTRACT(EPOCH FROM "resetAt") * 1000)::double precision AS "resetAtMs"
+  `;
+  return rows[0] ?? { count: 1, resetAtMs: nowMs + windowMs };
+};
+
+/**
+ * Shared PostgreSQL-backed rate limiter across serverless/multi-instance deployments.
+ * Falls back to per-instance memory only if DATABASE_URL is unavailable.
+ */
+export async function checkSharedRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+  increment: SharedWindowIncrement = pgWindowIncrement
+): Promise<RateLimitResult> {
+  if (!process.env.DATABASE_URL && increment === pgWindowIncrement) {
+    return checkRateLimit(key, limit, windowMs);
+  }
+  const now = Date.now();
+  try {
+    const { count, resetAtMs } = await increment(key, now, windowMs);
+    if (count > limit) {
+      return {
+        ok: false,
+        remaining: 0,
+        retryAfterSec: Math.max(1, Math.ceil((resetAtMs - now) / 1000)),
+      };
+    }
+    return {
+      ok: true,
+      remaining: Math.max(0, limit - count),
+      retryAfterSec: 0,
+    };
+  } catch {
+    return checkRateLimit(key, limit, windowMs);
+  }
 }

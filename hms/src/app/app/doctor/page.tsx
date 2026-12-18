@@ -248,10 +248,10 @@ export default function DoctorOpdConsolePage() {
           {serving ? (
             <div>
               <span className="text-[12px] font-semibold uppercase tracking-wider text-[#0075de]">
-                Currently Inside
+                Inside now
               </span>
               <div className="mt-1 flex items-baseline gap-3">
-                <span className="text-[36px] font-bold tabular-nums text-[#111111]">
+                <span className="text-[64px] leading-none font-bold tabular-nums text-[#111111]">
                   #{padToken(serving.tokenNumber)}
                 </span>
                 <span className="text-[18px] font-semibold">{serving.patient.name}</span>
@@ -284,7 +284,7 @@ export default function DoctorOpdConsolePage() {
                   }
                 >
                   <PauseCircle className="h-4 w-4" />
-                  Hold &amp; Next
+                  Not here? Hold
                 </Button>
               )}
               {serving && (
@@ -294,7 +294,7 @@ export default function DoctorOpdConsolePage() {
                   onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  Complete Current
+                  Done
                 </Button>
               )}
               {doctor && (
@@ -303,7 +303,7 @@ export default function DoctorOpdConsolePage() {
                   onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: doctor.id, shift })}
                 >
                   <Play className="h-4 w-4" />
-                  {serving ? `Done & Call Next (${waiting.length})` : `Call Next (${waiting.length})`}
+                  {serving ? `Done, call next · ${waiting.length} waiting` : `Call next · ${waiting.length} waiting`}
                 </Button>
               )}
             </div>
@@ -311,12 +311,12 @@ export default function DoctorOpdConsolePage() {
         </Card>
 
         <Card surface="white">
-          <h2 className="mb-3 text-[16px] font-semibold">Waiting &amp; Completed Today</h2>
+          <h2 className="mb-3 text-[16px] font-semibold">Today</h2>
           {tokens.length === 0 ? (
             <EmptyState
               icon={Stethoscope}
               illustration="doctor"
-              title="No OPD tokens for this shift yet"
+              title="No patients yet"
               description="Tokens booked at reception or online will appear here in real time."
             />
           ) : (

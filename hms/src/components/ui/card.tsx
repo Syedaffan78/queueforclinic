@@ -9,7 +9,7 @@ export function Card({
   surface?: 'white' | 'warm' | 'sky' | 'marigold' | 'coral' | 'midnight' | 'blue-wash';
 }) {
   const styles = {
-    white: 'bg-[#ffffff] border border-black/[0.08] text-[#111111]',
+    white: 'bg-white/85 border border-white/70 text-[#111111]',
     warm: 'bg-[#f6f5f4] border border-black/[0.08] text-[#111111]',
     sky: 'bg-[#e6f3fe] border border-[#0075de]/15 text-[#111111]',
     marigold: 'bg-[#ffb110] text-[#000000]',
@@ -20,7 +20,7 @@ export function Card({
 
   return (
     <div
-      className={cn('rounded-[12px] p-6 shadow-none', styles, className)}
+      className={cn('rounded-[24px] p-5 sm:p-6 shadow-[0_8px_30px_rgba(60,40,20,0.06)] backdrop-blur', styles, className)}
       {...props}
     />
   );
