@@ -36,13 +36,14 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         const email = parsed.data.email.toLowerCase().trim();
         const ip = req?.headers ? getClientIp(req.headers) : 'local';
-        const rl = await checkSharedRateLimit(`login:${email}:${ip}`, 8, 15 * 60_000);
+        const [rl, user] = await Promise.all([
+          checkSharedRateLimit(`login:${email}:${ip}`, 8, 15 * 60_000),
+          db.user.findUnique({
+            where: { email },
+            include: { clinic: { select: { id: true, slug: true } } },
+          }),
+        ]);
         if (!rl.ok) return null;
-
-        const user = await db.user.findUnique({
-          where: { email },
-          include: { clinic: { select: { id: true, slug: true } } },
-        });
 
         if (!user || !user.isActive) return null;
         const ok = await bcrypt.compare(parsed.data.password, user.passwordHash);

@@ -1,9 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
 import { Button } from '@/components/ui/button';
@@ -12,13 +11,13 @@ import { Input } from '@/components/ui/input';
 import { isValidEmail } from '@/lib/domain';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
+  useEffect(() => { fetch('/api/health').catch(() => {}); }, []); // wake Neon while typing
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -56,8 +55,7 @@ export default function LoginPage() {
       setRedirecting(true);
       const me = await fetch('/api/permissions/me').then((r) => r.json()).catch(() => null);
       const target = me?.user?.role === 'SUPER_ADMIN' ? '/superadmin' : '/app/dashboard';
-      router.replace(target);
-      router.refresh();
+      window.location.assign(target); // hard nav: router.refresh() raced and bounced back to /login
     } catch {
       setError('Unable to sign in right now. Please try again.');
       setLoading(false);
