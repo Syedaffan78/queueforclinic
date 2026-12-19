@@ -59,36 +59,33 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
     }
 
-    const doctors = await db.doctor.findMany({
-      where: { clinicId: clinic.id, isActive: true },
-      select: {
-        id: true,
-        name: true,
-        specialty: true,
-        consultationFee: true,
-        defaultMins: true,
-        doctorState: true,
-        shifts: true,
-      },
-      orderBy: { createdAt: 'asc' },
-    });
-
-    const activeDoctor = doctors.find((d) => d.id === doctorIdParam) ?? doctors[0] ?? null;
     const rawDt = req.nextUrl.searchParams.get('dt') || '';
     const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(rawDt) ? rawDt : todayKey(clinic.timezone);
-
-    const tokens = activeDoctor
-      ? await db.queueToken.findMany({
-          where: { clinicId: clinic.id, doctorId: activeDoctor.id, dateKey, shift },
-          orderBy: { tokenNumber: 'asc' },
-          select: {
-            tokenNumber: true,
-            status: true,
-            calledAt: true,
-            doneAt: true,
-          },
-        })
-      : [];
+    // Parallel: doctors and tokens (when doctor known) in one round-trip batch
+    const [doctors, prefetchedTokens] = await Promise.all([
+      db.doctor.findMany({
+        where: { clinicId: clinic.id, isActive: true },
+        select: { id: true, name: true, specialty: true, consultationFee: true, defaultMins: true, doctorState: true, shifts: true },
+        orderBy: { createdAt: 'asc' },
+      }),
+      doctorIdParam
+        ? db.queueToken.findMany({
+            where: { clinicId: clinic.id, doctorId: doctorIdParam, dateKey, shift },
+            orderBy: { tokenNumber: 'asc' },
+            select: { tokenNumber: true, status: true, calledAt: true, doneAt: true },
+          })
+        : Promise.resolve(null),
+    ]);
+    const activeDoctor = doctors.find((d) => d.id === doctorIdParam) ?? doctors[0] ?? null;
+    const tokens = prefetchedTokens && activeDoctor?.id === doctorIdParam
+      ? prefetchedTokens
+      : activeDoctor
+        ? await db.queueToken.findMany({
+            where: { clinicId: clinic.id, doctorId: activeDoctor.id, dateKey, shift },
+            orderBy: { tokenNumber: 'asc' },
+            select: { tokenNumber: true, status: true, calledAt: true, doneAt: true },
+          })
+        : [];
 
     const serving = tokens.find((t) => t.status === 'SERVING');
     const waitingCount = tokens.filter((t) => t.status === 'WAITING').length;
