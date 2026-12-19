@@ -98,6 +98,14 @@ export default function ReceptionDeskPage() {
   const [shift, setShift] = useState<'Morning' | 'Evening'>('Morning');
   const [queueFilter, setQueueFilter] = useState<'ACTIVE' | 'ON_HOLD' | 'DONE'>('ACTIVE');
   const [timingsOpen, setTimingsOpen] = useState(false);
+  const [waSent, setWaSent] = useState<Record<string, boolean>>(() => {
+    try { return JSON.parse(localStorage.getItem('qfc-wa-sent') || '{}'); } catch { return {}; }
+  });
+  const markWaSent = (id: string) => setWaSent((prev) => {
+    const next = { ...prev, [id]: true };
+    try { localStorage.setItem('qfc-wa-sent', JSON.stringify(next)); } catch {}
+    return next;
+  });
   const [showMoreFields, setShowMoreFields] = useState(false);
 
   const [patientName, setPatientName] = useState('');
@@ -824,6 +832,9 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                           >
                             {t.status === 'SKIPPED' ? 'ON HOLD' : t.status}
                           </Badge>
+                          {(t.status === 'WAITING' || t.status === 'SERVING') && !waSent[t.id] && (
+                            <div className="mt-1"><Badge variant="marigold">WhatsApp not sent</Badge></div>
+                          )}
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
                           {t.invoice ? (
@@ -904,6 +915,7 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                             target="_blank"
                             rel="noreferrer"
                             title="WhatsApp"
+                            onClick={() => markWaSent(t.id)}
                             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#16a34a] px-4 text-[14px] font-semibold text-white"
                           >
                             <MessageCircle className="h-4 w-4" /> WhatsApp
