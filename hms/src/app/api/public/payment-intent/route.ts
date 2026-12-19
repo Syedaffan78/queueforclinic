@@ -2,17 +2,18 @@ import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/db';
-import { isClinicPaused, isValidPhone10 } from '@/lib/domain';
+import { isClinicPaused, isPaymentEnabled, isValidPhone10 } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 import { getSettledBookingByTokenId } from '@/lib/payment-intent';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
+import { resolvePublicBaseUrl } from '@/lib/whatsapp';
 
 const createIntentSchema = z.object({
   idempotencyKey: z.string().min(8).max(80),
   slug: z.string().min(1),
   doctorId: z.string().min(1),
   patientName: z.string().trim().min(2).max(80),
-  patientPhone: z.string().refine(isValidPhone10, 'Enter a valid 10-digit mobile number'),
+  patientPhone: z.string().refine(isValidPhone10, 'Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9)'),
   shift: z.enum(['Morning', 'Evening']).default('Morning'),
   paymentMethod: z.enum(['UPI', 'CARD']).default('UPI'),
 });
@@ -20,7 +21,7 @@ const createIntentSchema = z.object({
 export async function GET(req: NextRequest) {
   try {
     const ip = getClientIp(req.headers);
-    const rl = checkRateLimit(`pay-intent-get:${ip}`, 60, 60_000);
+    const rl = await checkSharedRateLimit(`pay-intent-get:${ip}`, 60, 60_000);
     if (!rl.ok) {
       return NextResponse.json(
         { error: 'Too many status requests. Please wait a moment.' },
@@ -39,7 +40,10 @@ export async function GET(req: NextRequest) {
     }
 
     if (intent.status === 'CONFIRMED' && intent.queueTokenId) {
-      const booking = await getSettledBookingByTokenId(intent.queueTokenId, req.nextUrl.origin);
+      const booking = await getSettledBookingByTokenId(
+        intent.queueTokenId,
+        resolvePublicBaseUrl(req.nextUrl.origin)
+      );
       return NextResponse.json({
         intent: {
           id: intent.id,
@@ -69,7 +73,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req.headers);
-    const rl = checkRateLimit(`pay-intent:${ip}`, 20, 60_000);
+    const rl = await checkSharedRateLimit(`pay-intent:${ip}`, 20, 60_000);
     if (!rl.ok) {
       return NextResponse.json(
         { error: 'Too many checkout requests. Please wait a moment.' },
@@ -86,10 +90,13 @@ export async function POST(req: NextRequest) {
 
     const clinic = await db.clinic.findUnique({
       where: { slug: d.slug },
-      select: { id: true, name: true, status: true, renewsAt: true, graceDays: true, opdBookingOpen: true, upiId: true },
+      select: { id: true, name: true, status: true, renewsAt: true, graceDays: true, opdBookingOpen: true, upiId: true, plan: true, paymentGatewayEnabled: true },
     });
     if (!clinic || isClinicPaused(clinic)) {
       return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
+    }
+    if (!isPaymentEnabled(clinic)) {
+      return NextResponse.json({ error: 'Online payment is not enabled for this clinic. Please get your token and pay at the clinic.' }, { status: 403 });
     }
     if (!clinic.opdBookingOpen) {
       return NextResponse.json(
@@ -108,7 +115,7 @@ export async function POST(req: NextRequest) {
       }
       const booking =
         existing.status === 'CONFIRMED' && existing.queueTokenId
-          ? await getSettledBookingByTokenId(existing.queueTokenId, req.nextUrl.origin)
+          ? await getSettledBookingByTokenId(existing.queueTokenId, resolvePublicBaseUrl(req.nextUrl.origin))
           : null;
       return NextResponse.json(
         {

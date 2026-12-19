@@ -11,6 +11,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // pdfkit standard fonts break when bundled (runtime 'Load failed' on booking routes)
+  serverExternalPackages: ['@react-pdf/renderer', 'pdfkit'],
   async headers() {
     return [
       {

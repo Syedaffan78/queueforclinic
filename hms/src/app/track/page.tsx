@@ -46,7 +46,7 @@ export default function SelectHospitalTrackPage() {
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-notion-blue)] text-[12px] font-bold text-white">
               QF
             </span>
-            QueueFlow
+            QueueForClinic
           </Link>
           <Link href="/login" className={buttonVariants({ size: 'sm' })}>
             Staff Sign in
@@ -60,7 +60,7 @@ export default function SelectHospitalTrackPage() {
             Select Your Hospital
           </h1>
           <p className="text-[15px] text-[var(--color-graphite)]">
-            Choose a hospital to view its live OPD queue or book a token.
+            Choose a hospital to view its live OPD queue. To book a token, call the hospital reception.
           </p>
         </div>
 
@@ -137,12 +137,6 @@ export default function SelectHospitalTrackPage() {
                   >
                     Live Queue
                     <AnimatedIcon icon={ArrowRight} motion="hover-nudge" className="h-3.5 w-3.5" />
-                  </Link>
-                  <Link
-                    href={`/book/${c.slug}`}
-                    className={buttonVariants({ variant: 'subtle', size: 'sm', className: 'flex-1' })}
-                  >
-                    Book Token
                   </Link>
                 </div>
               </Card>

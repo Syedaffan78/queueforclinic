@@ -296,7 +296,7 @@ export default function SettingsPage() {
                   <Input id="clinic-name" value={clinicForm.name} onChange={(e) => setClinicForm({ ...clinicForm, name: e.target.value })} required />
                 </div>
                 <div>
-                  <label htmlFor="clinic-phone" className="mb-1 block text-[12px] font-medium text-[#615d59]">Contact Phone (10 digits)</label>
+                  <label htmlFor="clinic-phone" className="mb-1 block text-[12px] font-medium text-[#615d59]">WhatsApp Number (10 digits, starts 6-9)</label>
                   <Input
                     id="clinic-phone"
                     type="tel"
@@ -307,20 +307,6 @@ export default function SettingsPage() {
                     placeholder="9845077880"
                     className="tabular-nums"
                   />
-                </div>
-                <div>
-                  <label htmlFor="clinic-upi" className="mb-1 block text-[12px] font-medium text-[#615d59]">UPI ID (for Invoice &amp; Booking QR)</label>
-                  <Input
-                    id="clinic-upi"
-                    value={clinicForm.upiId}
-                    onChange={(e) => setClinicForm({ ...clinicForm, upiId: e.target.value.replace(/\s+/g, '') })}
-                    placeholder="hospital@upi"
-                  />
-                  {clinicForm.upiId && !isValidUpiId(clinicForm.upiId) && (
-                    <p className="mt-1 text-[11px] font-medium text-[var(--color-vermillion)]">
-                      Enter a valid UPI ID (e.g. hospital@okaxis)
-                    </p>
-                  )}
                 </div>
                 <div>
                   <label htmlFor="clinic-hours" className="mb-1 block text-[12px] font-medium text-[#615d59]">OPD Hours</label>
@@ -341,6 +327,7 @@ export default function SettingsPage() {
               </form>
             </Card>
           </TabsContent>
+
         </Tabs>
 
         <Dialog open={docDialog} onOpenChange={setDocDialog}>
@@ -368,7 +355,7 @@ export default function SettingsPage() {
             <div className="space-y-3">
               <Input placeholder="Full Name" value={staffForm.name} onChange={(e) => setStaffForm({ ...staffForm, name: e.target.value })} />
               <Input placeholder="Email" type="email" value={staffForm.email} onChange={(e) => setStaffForm({ ...staffForm, email: e.target.value })} />
-              <Input placeholder="Password" type="password" value={staffForm.password} onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} />
+              <Input placeholder="Password (min 8 chars)" type="password" minLength={8} value={staffForm.password} onChange={(e) => setStaffForm({ ...staffForm, password: e.target.value })} />
               <select
                 value={staffForm.role}
                 onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}

@@ -4,8 +4,8 @@ generator client {
 
 datasource db {
   provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  url       = env("DATABASE_URL_DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 enum PlanTier {
@@ -81,6 +81,9 @@ model Clinic {
   opdHours      String       @default("9:30 AM - 1:30 PM · 5:30 PM - 8:30 PM")
   shiftTimings  Json         @default("{\"Morning\":{\"start\":\"09:30\",\"end\":\"13:30\",\"enabled\":true},\"Evening\":{\"start\":\"17:30\",\"end\":\"20:30\",\"enabled\":true}}")
   upiId         String       @default("")
+  city          String       @default("")
+  paymentGatewayEnabled Boolean @default(false)
+  whatsappCloudApiEnabled Boolean @default(false)
   plan          PlanTier     @default(BASIC)
   status        ClinicStatus @default(ACTIVE)
   planStartedAt DateTime     @default(now())
@@ -130,6 +133,7 @@ model User {
   doctor          Doctor?
   userPermissions UserPermission[]
   auditLogs       AuditLog[]
+  passwordResetCode PasswordResetCode?
 
   @@index([clinicId])
 }
@@ -299,4 +303,33 @@ model PaymentIntent {
   @@index([clinicId, status])
   @@index([providerRef])
   @@index([status, expiresAt])
+}
+
+model RateLimitBucket {
+  key     String   @id
+  count   Int      @default(1)
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
+model WebhookEvent {
+  id        String   @id
+  source    String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model PasswordResetCode {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }

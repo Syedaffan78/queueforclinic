@@ -9,7 +9,7 @@ export function apiError(err: unknown) {
   }
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === 'P2002') {
-      return NextResponse.json({ error: 'A record with this unique value already exists.' }, { status: 409 });
+      return NextResponse.json({ error: 'That email is already used by another login. Use a different email.' }, { status: 409 });
     }
     if (err.code === 'P2025') {
       return NextResponse.json({ error: 'Requested record was not found.' }, { status: 404 });

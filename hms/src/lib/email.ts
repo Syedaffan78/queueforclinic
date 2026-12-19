@@ -1,7 +1,6 @@
 import { Resend } from 'resend';
 import type { PlanTier } from '@prisma/client';
 import { PLAN_ENTITLEMENTS } from '@/lib/domain';
-import { generateSubscriptionInvoicePdf } from '@/lib/subscription-pdf';
 
 export interface WelcomeEmailParams {
   to: string;
@@ -96,6 +95,7 @@ export async function sendWelcomeEmail(params: WelcomeEmailParams): Promise<{ se
 
     const attachments: Array<{ filename: string; content: Buffer }> = [];
     if (params.role === 'DOCTOR' && params.plan && params.renewsAt && !params.isEmailUpdate) {
+      const { generateSubscriptionInvoicePdf } = await import('@/lib/subscription-pdf');
       const pdf = await generateSubscriptionInvoicePdf({
         clinicName: params.hospitalName,
         clinicSlug: params.hospitalSlug,
@@ -125,5 +125,41 @@ export async function sendWelcomeEmail(params: WelcomeEmailParams): Promise<{ se
   } catch (err) {
     console.error('[resend-exception]', err);
     return { sent: false };
+  }
+}
+
+/**
+ * Sends a 6-digit password code via Resend. Never logs the code.
+ * Returns configured:false when RESEND_API_KEY is missing so callers can be honest.
+ */
+export async function sendPasswordCodeEmail(params: {
+  to: string;
+  recipientName: string;
+  code: string;
+}): Promise<{ sent: boolean; configured: boolean }> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return { sent: false, configured: false };
+  try {
+    const resend = new Resend(apiKey);
+    const from = process.env.RESEND_FROM_EMAIL || 'QueueForClinic <onboarding@resend.dev>';
+    const { error } = await resend.emails.send({
+      from,
+      to: params.to,
+      subject: 'Your QueueForClinic password code',
+      html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111111;">
+        <p>Hi ${escapeHtml(params.recipientName)},</p>
+        <p>Your QueueForClinic password code is:</p>
+        <p style="font-size:32px;font-weight:700;letter-spacing:6px;margin:16px 0;">${escapeHtml(params.code)}</p>
+        <p>It expires in 10 minutes. If you did not ask for this, ignore this email.</p>
+      </div>`,
+    });
+    if (error) {
+      console.error('[resend-password-code-error]', error.name ?? 'send failed');
+      return { sent: false, configured: true };
+    }
+    return { sent: true, configured: true };
+  } catch {
+    console.error('[resend-password-code-exception]');
+    return { sent: false, configured: true };
   }
 }

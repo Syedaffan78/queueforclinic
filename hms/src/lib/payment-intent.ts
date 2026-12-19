@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { acquireTxLock, db } from '@/lib/db';
 import { emitClinicEvent } from '@/lib/events';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
@@ -50,6 +51,7 @@ export async function getSettledBookingByTokenId(
     amountPaid: token.invoice?.total ?? 0,
     paymentMethod: token.invoice?.paymentMethod ?? 'UPI',
     baseUrl,
+    includeInvoice: true,
   });
 
   const hasAutoBridge = Boolean(process.env.WHATSAPP_WEBHOOK_URL || process.env.EVOLUTION_API_URL);
@@ -176,6 +178,7 @@ export async function settlePaymentIntentIdempotent(params: {
     amountPaid: result.invoice?.total,
     paymentMethod: result.invoice?.paymentMethod ?? intent.paymentMethod,
     baseUrl,
+    includeInvoice: true,
   };
 
   const whatsapp = buildBookingWhatsAppPayload(waInput);
@@ -213,4 +216,64 @@ export async function settlePaymentIntentIdempotent(params: {
       autoSent: hasAutoBridge,
     },
   };
+}
+
+let webhookTableReady: Promise<void> | null = null;
+let lastWebhookPruneAt = 0;
+
+function ensureWebhookEventTable(): Promise<void> {
+  if (!webhookTableReady) {
+    webhookTableReady = db
+      .$executeRawUnsafe(
+        `CREATE TABLE IF NOT EXISTS "WebhookEvent" ("id" TEXT PRIMARY KEY, "source" TEXT NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT NOW())`
+      )
+      .then(() => undefined)
+      .catch((err) => {
+        webhookTableReady = null;
+        throw err;
+      });
+  }
+  return webhookTableReady;
+}
+
+export function deriveWebhookEventKey(params: {
+  source: 'razorpay' | 'bridge';
+  headerEventId?: string | null;
+  bodyEventId?: unknown;
+  rawBody: string;
+}): string {
+  const explicit =
+    (typeof params.headerEventId === 'string' && params.headerEventId.trim()) ||
+    (typeof params.bodyEventId === 'string' && params.bodyEventId.trim()) ||
+    '';
+  if (explicit) return `${params.source}:${explicit}`;
+  const digest = crypto.createHash('sha256').update(params.rawBody).digest('hex');
+  return `${params.source}:sha256:${digest}`;
+}
+
+export async function claimWebhookEvent(
+  eventKey: string,
+  source: 'razorpay' | 'bridge',
+  insertOnce?: (id: string, src: string) => Promise<boolean>
+): Promise<boolean> {
+  if (insertOnce) return insertOnce(eventKey, source);
+  await ensureWebhookEventTable();
+  const now = Date.now();
+  if (now - lastWebhookPruneAt > 3600_000) {
+    lastWebhookPruneAt = now;
+    void db
+      .$executeRaw`DELETE FROM "WebhookEvent" WHERE "createdAt" < NOW() - INTERVAL '30 days'`
+      .catch(() => undefined);
+  }
+  const rows = await db.$queryRaw<Array<{ id: string }>>`
+    INSERT INTO "WebhookEvent" ("id", "source", "createdAt")
+    VALUES (${eventKey}, ${source}, NOW())
+    ON CONFLICT ("id") DO NOTHING
+    RETURNING "id"
+  `;
+  return rows.length > 0;
+}
+
+export async function releaseWebhookEvent(eventKey: string): Promise<void> {
+  await db.$executeRaw`DELETE FROM "WebhookEvent" WHERE "id" = ${eventKey}`.catch(() => undefined);
 }

@@ -10,24 +10,33 @@ export const PLAN_ENTITLEMENTS: Record<
   }
 > = {
   BASIC: {
-    priceMonthlyInr: 3999,
+    priceMonthlyInr: 2499,
     maxDoctors: 1,
     dailyTokenCap: 60,
     defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR', 'SETTINGS'],
   },
   PRO: {
-    priceMonthlyInr: 5999,
+    priceMonthlyInr: 4999,
     maxDoctors: 2,
     dailyTokenCap: 150,
     defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR', 'SETTINGS'],
   },
   ULTRA: {
-    priceMonthlyInr: 14999,
+    priceMonthlyInr: 8999,
     maxDoctors: 4,
     dailyTokenCap: 400,
     defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR', 'SETTINGS'],
   },
 };
+
+// Online payment + WhatsApp Cloud API are Ultra-only AND superadmin-toggle controlled.
+// Basic/Pro: patients pay at clinic, receptionist sends via wa.me.
+export const isPaymentEnabledPlan = (plan: PlanTier | string | null | undefined) => plan === 'ULTRA';
+export const isPaymentEnabled = (c: { plan?: string | null; paymentGatewayEnabled?: boolean | null } | null | undefined) =>
+  c?.plan === 'ULTRA' && c?.paymentGatewayEnabled === true;
+export const isCloudApiEnabled = (c: { plan?: string | null; whatsappCloudApiEnabled?: boolean | null } | null | undefined) =>
+  c?.plan === 'ULTRA' && c?.whatsappCloudApiEnabled === true;
+export const INDIAN_MOBILE_ERROR = 'Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9)';
 
 export const MODULE_CATALOG: Array<{
   key: ModuleKey;
@@ -182,7 +191,7 @@ export function buildDefaultRolePermissions(clinicId: string) {
 
   for (const role of roles) {
     for (const mod of MODULE_CATALOG) {
-      if (role === 'CLINIC_ADMIN') {
+      if (role === 'CLINIC_ADMIN' || role === 'DOCTOR') {
         rows.push({
           clinicId,
           role,
@@ -191,16 +200,6 @@ export function buildDefaultRolePermissions(clinicId: string) {
           canCreate: true,
           canUpdate: true,
           canDelete: true,
-        });
-      } else if (role === 'DOCTOR') {
-        rows.push({
-          clinicId,
-          role,
-          moduleKey: mod.key,
-          canRead: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING'].includes(mod.key),
-          canCreate: false,
-          canUpdate: mod.key === 'OPD_QUEUE',
-          canDelete: false,
         });
       } else if (role === 'RECEPTIONIST') {
         const frontDesk = ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR'].includes(mod.key);
@@ -259,7 +258,7 @@ export function normalizePhone10(raw: string): string {
 
 export function isValidPhone10(raw: string): boolean {
   const digits = normalizePhone10(raw);
-  return /^[0-9]{10}$/.test(digits) && !/^(\d)\1{9}$/.test(digits);
+  return /^[6-9][0-9]{9}$/.test(digits) && !/^(\d)\1{9}$/.test(digits);
 }
 
 export function isValidEmail(raw: string): boolean {
@@ -276,7 +275,9 @@ export function isValidSlug(raw: string): boolean {
 }
 
 export function sanitizeDigits(raw: string, maxLen = 10): string {
-  return String(raw || '').replace(/\D/g, '').slice(0, maxLen);
+  const digits = String(raw || '').replace(/\D/g, '');
+  // Strip +91 / leading 0 when pasting a full Indian number
+  return (digits.length > maxLen ? digits.slice(-maxLen) : digits).slice(0, maxLen);
 }
 
 export function isValidPaymentRef(method: 'UPI' | 'CARD' | 'CASH', raw: string): boolean {
@@ -350,6 +351,8 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
   return false;
 }
 
+export const MAX_LOGO_DATA_URI_LEN = 700_000;
+
 /**
  * Validates that a clinic logo URL is safe for browser rendering and server-side PDF fetching
  * (blocks javascript:, SVG/HTML data URIs, credentials in URLs, and loopback/private/metadata SSRF hosts).
@@ -361,11 +364,11 @@ export function isSafeLogoUrl(
   const { allowEmpty = true, allowRelative = false } = opts;
   const v = String(raw || '').trim();
   if (!v) return allowEmpty;
-  if (v.length > 2048) return false;
 
   if (/^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(v)) {
-    return true;
+    return v.length <= MAX_LOGO_DATA_URI_LEN;
   }
+  if (v.length > 2048) return false;
   if (allowRelative && v.startsWith('/') && !v.startsWith('//')) {
     return true;
   }

@@ -154,11 +154,6 @@ export default function BillingPage() {
             <>
               <div className="space-y-3 md:hidden">
                 {(data?.invoices ?? []).map((inv) => {
-                  const waUrl = `https://wa.me/${data?.clinic.countryCode ?? '91'}${inv.patient.phone}?text=${encodeURIComponent(
-                    `Receipt ${inv.invoiceNo} from ${data?.clinic.name}: ₹${inv.total} (${inv.status}).${
-                      inv.status === 'UNPAID' && data?.clinic.upiId ? ` Pay via UPI: ${data.clinic.upiId}` : ''
-                    }`
-                  )}`;
                   return (
                     <div key={inv.id} className="rounded-[12px] border border-black/[0.08] p-3.5 space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
@@ -205,15 +200,6 @@ export default function BillingPage() {
                             </Button>
                           </>
                         )}
-                        <a
-                          href={waUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          aria-label="Share on WhatsApp"
-                          className={buttonVariants({ size: 'sm', variant: 'subtle' })}
-                        >
-                          <AnimatedIcon icon={MessageCircle} className="h-3.5 w-3.5" />
-                        </a>
                       </div>
                     </div>
                   );
@@ -232,11 +218,6 @@ export default function BillingPage() {
                   </TableHeader>
                   <TableBody>
                     {(data?.invoices ?? []).map((inv) => {
-                      const waUrl = `https://wa.me/${data?.clinic.countryCode ?? '91'}${inv.patient.phone}?text=${encodeURIComponent(
-                        `Receipt ${inv.invoiceNo} from ${data?.clinic.name}: ₹${inv.total} (${inv.status}).${
-                          inv.status === 'UNPAID' && data?.clinic.upiId ? ` Pay via UPI: ${data.clinic.upiId}` : ''
-                        }`
-                      )}`;
                       return (
                         <TableRow key={inv.id}>
                           <TableCell>
@@ -288,15 +269,6 @@ export default function BillingPage() {
                                   </Button>
                                 </>
                               )}
-                              <a
-                                href={waUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                aria-label="Share on WhatsApp"
-                                className={buttonVariants({ size: 'sm', variant: 'subtle' })}
-                              >
-                                <AnimatedIcon icon={MessageCircle} className="h-3.5 w-3.5" />
-                              </a>
                             </div>
                           </TableCell>
                         </TableRow>

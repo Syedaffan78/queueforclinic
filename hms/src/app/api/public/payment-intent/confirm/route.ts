@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { isValidPaymentRef } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 import { settlePaymentIntentIdempotent } from '@/lib/payment-intent';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
+import { resolvePublicBaseUrl } from '@/lib/whatsapp';
 
 const confirmSchema = z.object({
   intentId: z.string().min(1).max(80),
@@ -14,7 +15,7 @@ const confirmSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req.headers);
-    const ipRl = checkRateLimit(`pay-confirm:ip:${ip}`, 15, 60_000);
+    const ipRl = await checkSharedRateLimit(`pay-confirm:ip:${ip}`, 15, 60_000);
     if (!ipRl.ok) {
       return NextResponse.json(
         { error: 'Too many confirmation attempts. Please wait a moment.' },
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { intentId, paymentMethod, paymentRef } = parsed.data;
-    const intentRl = checkRateLimit(`pay-confirm:intent:${intentId}`, 5, 60_000);
+    const intentRl = await checkSharedRateLimit(`pay-confirm:intent:${intentId}`, 5, 60_000);
     if (!intentRl.ok) {
       return NextResponse.json(
         { error: 'Too many confirmation attempts for this payment session.' },
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
     const result = await settlePaymentIntentIdempotent({
       intentId,
       utr: paymentRef,
-      baseUrl: req.nextUrl.origin,
+      baseUrl: resolvePublicBaseUrl(req.nextUrl.origin),
       verifiedByGateway: false,
     });
 

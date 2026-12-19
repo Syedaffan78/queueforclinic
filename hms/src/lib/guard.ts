@@ -132,7 +132,7 @@ export async function requireTenantSession(
       throw new AuthError(`Module ${moduleKey} is not enabled for this clinic`, 403);
     }
 
-    if (dbUser.role !== 'CLINIC_ADMIN') {
+    if (dbUser.role !== 'CLINIC_ADMIN' && dbUser.role !== 'DOCTOR') {
       const userPerm = dbUser.userPermissions?.[0];
       if (userPerm) {
         if (!userPerm[action]) {
@@ -176,10 +176,10 @@ export async function getEffectivePermissions(clinicId: string, role: UserRole, 
       const p = userPermMap.get(m.moduleKey) ?? rolePermMap.get(m.moduleKey);
       return {
         moduleKey: m.moduleKey,
-        canRead: role === 'CLINIC_ADMIN' ? true : Boolean(p?.canRead),
-        canCreate: role === 'CLINIC_ADMIN' ? true : Boolean(p?.canCreate),
-        canUpdate: role === 'CLINIC_ADMIN' ? true : Boolean(p?.canUpdate),
-        canDelete: role === 'CLINIC_ADMIN' ? true : Boolean(p?.canDelete),
+        canRead: role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canRead),
+        canCreate: role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canCreate),
+        canUpdate: role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canUpdate),
+        canDelete: role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canDelete),
       };
     });
 }

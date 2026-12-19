@@ -1,24 +1,25 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { signIn } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
 import { Button } from '@/components/ui/button';
 import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { Input } from '@/components/ui/input';
+import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { isValidEmail } from '@/lib/domain';
 
 export default function LoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
+  const [forgot, setForgot] = useState(false);
+  useEffect(() => { fetch('/api/health').catch(() => {}); }, []); // wake Neon while typing
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -30,8 +31,8 @@ export default function LoginPage() {
       setError('Enter a valid hospital staff email address.');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
       return;
     }
 
@@ -56,8 +57,7 @@ export default function LoginPage() {
       setRedirecting(true);
       const me = await fetch('/api/permissions/me').then((r) => r.json()).catch(() => null);
       const target = me?.user?.role === 'SUPER_ADMIN' ? '/superadmin' : '/app/dashboard';
-      router.replace(target);
-      router.refresh();
+      window.location.assign(target); // hard nav: router.refresh() raced and bounced back to /login
     } catch {
       setError('Unable to sign in right now. Please try again.');
       setLoading(false);
@@ -76,7 +76,7 @@ export default function LoginPage() {
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-notion-blue)] text-[12px] font-bold text-white">
             QF
           </span>
-          QueueFlow
+          QueueForClinic
         </Link>
         <Link
           href="/track"
@@ -91,13 +91,21 @@ export default function LoginPage() {
         <div className="mb-8 text-center">
           <ClinicMascot mood="wave" size="md" className="mx-auto mb-3" />
           <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-[var(--color-ink-black)]">
-            Sign in to QueueFlow
+            Sign in to QueueForClinic
           </h1>
           <p className="mt-1.5 text-[14px] text-[var(--color-graphite)]">
             Direct workspace sign-in for all hospitals &amp; Super Admin
           </p>
         </div>
 
+        {forgot ? (
+          <div className="space-y-4">
+            <ChangePasswordForm mode="forgot" onDone={() => setForgot(false)} />
+            <button type="button" onClick={() => setForgot(false)} className="w-full text-center text-[13px] font-medium text-[var(--color-graphite)] cursor-pointer">
+              ← Back to sign in
+            </button>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div className="space-y-1.5">
             <label
@@ -171,16 +179,21 @@ export default function LoginPage() {
             <AnimatedIcon icon={ArrowRight} motion="hover-nudge" className="h-4 w-4" />
           </Button>
         </form>
+        )}
 
-        <p className="mt-6 text-center text-[12px] text-[var(--color-stone)]">
-          Automatically routes you to your hospital&apos;s OPD workspace.
-          <br />
-          Forgot password? Ask your Super Admin to reset it.
-        </p>
+        {!forgot && (
+          <p className="mt-6 text-center text-[12px] text-[var(--color-stone)]">
+            Automatically routes you to your hospital&apos;s OPD workspace.
+            <br />
+            <button type="button" onClick={() => setForgot(true)} className="font-medium text-[var(--color-notion-blue)] cursor-pointer">
+              Forgot password? Get a code on email
+            </button>
+          </p>
+        )}
       </main>
 
       <footer className="text-center text-[12px] text-[var(--color-stone)]">
-        QueueFlow HMS · Multi-Hospital OPD
+        QueueForClinic · Multi-Hospital OPD
       </footer>
     </div>
   );

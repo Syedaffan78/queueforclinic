@@ -70,6 +70,9 @@ interface ClinicRow {
   logoUrl: string;
   brandColor: string;
   upiId: string;
+  city?: string;
+  paymentGatewayEnabled?: boolean;
+  whatsappCloudApiEnabled?: boolean;
   plan: 'BASIC' | 'PRO' | 'ULTRA';
   status: 'ACTIVE' | 'SUSPENDED';
   renewsAt: string;
@@ -101,7 +104,28 @@ function makeReceptionist(preset: 'SENIOR_RECEPTIONIST' | 'FRONT_DESK' | 'BILLIN
 function readLogoFile(file: File, onDone: (dataUrl: string) => void) {
   const reader = new FileReader();
   reader.onload = () => {
-    if (typeof reader.result === 'string') onDone(reader.result);
+    const raw = typeof reader.result === 'string' ? reader.result : '';
+    if (!raw) return;
+    const img = new window.Image();
+    img.onload = () => {
+      const maxDim = 320;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        onDone(raw);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      const outMime = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
+      onDone(canvas.toDataURL(outMime, 0.88));
+    };
+    img.onerror = () => onDone(raw);
+    img.src = raw;
   };
   reader.readAsDataURL(file);
 }
@@ -110,6 +134,7 @@ export default function SuperAdminPage() {
   const qc = useQueryClient();
   const [newOpen, setNewOpen] = useState(false);
   const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1);
+  const [slugEdited, setSlugEdited] = useState(false);
   const [customFeeMode, setCustomFeeMode] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [formError, setFormError] = useState('');
@@ -146,6 +171,31 @@ export default function SuperAdminPage() {
   ]);
 
   const [newRec, setNewRec] = useState<ReceptionistDraft>(makeReceptionist('FRONT_DESK'));
+  const [quick, setQuick] = useState({ name: '', city: '', address: '', doctorName: '', doctorSpecialty: 'General Physician', morningStart: '09:30', morningEnd: '13:00', eveningEnabled: true, eveningStart: '17:30', eveningEnd: '20:30', doctorFee: 500, doctorEmail: '', receptionistName: '', receptionistEmail: '', whatsappNumber: '', plan: 'BASIC' as 'BASIC' | 'PRO' | 'ULTRA' });
+  const [copyMessage, setCopyMessage] = useState('');
+  const quickMutation = useMutation({
+    mutationFn: async () => {
+      const { morningStart, morningEnd, eveningEnabled, eveningStart, eveningEnd, ...quickRest } = quick;
+      const payload = JSON.stringify({ ...quickRest, doctorFee: Number(quick.doctorFee) || 0, shiftTimings: { Morning: { start: morningStart, end: morningEnd, enabled: true }, Evening: { start: eveningStart, end: eveningEnd, enabled: eveningEnabled } } });
+      let lastErr: Error | null = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch('/api/superadmin/clinics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, signal: AbortSignal.timeout(45000) });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(typeof body?.error === 'string' ? body.error : 'Could not create clinic');
+          return body;
+        } catch (err) {
+          lastErr = err as Error;
+          const retryable = err instanceof TypeError || (err as Error)?.name === 'TimeoutError' || (err as Error)?.name === 'AbortError';
+          if (!retryable || attempt === 1) break;
+          await new Promise((r) => setTimeout(r, 1200));
+        }
+      }
+      throw new Error(lastErr instanceof TypeError || lastErr?.name === 'TimeoutError' ? 'Connection slow — clinic not created, tap Create again' : lastErr?.message || 'Could not create clinic');
+    },
+    onSuccess: (body) => { setCopyMessage(body.copyMessage || ''); qc.invalidateQueries({ queryKey: ['superadmin-clinics'] }); toast.success('Clinic ready — copy the message below'); },
+    onError: (err: Error) => toast.error(err.message),
+  });
 
   const { data, isLoading, error } = useQuery<{ clinics: ClinicRow[] }>({
     queryKey: ['superadmin-clinics'],
@@ -184,6 +234,7 @@ export default function SuperAdminPage() {
     },
     onSuccess: () => {
       setNewOpen(false);
+      setSlugEdited(false);
       setForm({
         name: '',
         slug: '',
@@ -257,6 +308,42 @@ export default function SuperAdminPage() {
             Add Hospital & Staff
           </Button>
         </div>
+
+        <Card surface="white" className="space-y-3 p-4">
+          <h2 className="text-[18px] font-semibold">Create clinic (superadmin only)</h2>
+          <p className="text-[13px] text-[#707070]">Fill hospital details, one submit creates Doctor/Admin + Receptionist logins and booking link. Basic/Pro: wa.me, no payment. Ultra toggles below per clinic.</p>
+          <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); if (quick.whatsappNumber && !isValidPhone10(quick.whatsappNumber)) { toast.error('Enter a valid Indian WhatsApp number (10 digits starting 6, 7, 8 or 9)'); return; } quickMutation.mutate(); }}>
+            <Input placeholder="Clinic name *" value={quick.name} onChange={(e) => setQuick({ ...quick, name: e.target.value })} required />
+            <Input placeholder="City" value={quick.city} onChange={(e) => setQuick({ ...quick, city: e.target.value })} />
+            <Input placeholder="Address" value={quick.address} onChange={(e) => setQuick({ ...quick, address: e.target.value })} />
+            <Input placeholder="Doctor name *" value={quick.doctorName} onChange={(e) => setQuick({ ...quick, doctorName: e.target.value })} required />
+            <Input placeholder="Speciality" value={quick.doctorSpecialty} onChange={(e) => setQuick({ ...quick, doctorSpecialty: e.target.value })} />
+            <label className="grid gap-1 text-[12px] text-[#707070]">Morning start<Input type="time" value={quick.morningStart} onChange={(e) => setQuick({ ...quick, morningStart: e.target.value })} required /></label>
+            <label className="grid gap-1 text-[12px] text-[#707070]">Morning end<Input type="time" value={quick.morningEnd} onChange={(e) => setQuick({ ...quick, morningEnd: e.target.value })} required /></label>
+            <label className="flex items-center gap-2 text-[13px]"><Switch checked={quick.eveningEnabled} onCheckedChange={(v) => setQuick({ ...quick, eveningEnabled: v })} /> Evening shift</label>
+            {quick.eveningEnabled && (<>
+              <label className="grid gap-1 text-[12px] text-[#707070]">Evening start<Input type="time" value={quick.eveningStart} onChange={(e) => setQuick({ ...quick, eveningStart: e.target.value })} required /></label>
+              <label className="grid gap-1 text-[12px] text-[#707070]">Evening end<Input type="time" value={quick.eveningEnd} onChange={(e) => setQuick({ ...quick, eveningEnd: e.target.value })} required /></label>
+            </>)}
+            <Input type="number" placeholder="Fee ₹" value={quick.doctorFee} onChange={(e) => setQuick({ ...quick, doctorFee: Number(e.target.value) })} />
+            <Input type="email" placeholder="Doctor email *" value={quick.doctorEmail} onChange={(e) => setQuick({ ...quick, doctorEmail: e.target.value })} required />
+            <Input placeholder="Receptionist name *" value={quick.receptionistName} onChange={(e) => setQuick({ ...quick, receptionistName: e.target.value })} required />
+            <Input type="email" placeholder="Receptionist email *" value={quick.receptionistEmail} onChange={(e) => setQuick({ ...quick, receptionistEmail: e.target.value })} required />
+            <Input type="tel" inputMode="numeric" placeholder="WhatsApp 10-digit (6-9)" value={quick.whatsappNumber} onChange={(e) => setQuick({ ...quick, whatsappNumber: e.target.value.replace(/\D/g, '').slice(-10) })} />
+            <select aria-label="Plan" className="h-10 rounded-[8px] border border-black/[0.12] px-3 text-[14px]" value={quick.plan} onChange={(e) => setQuick({ ...quick, plan: e.target.value as typeof quick.plan })}>
+              <option value="BASIC">Basic · ₹2,499/mo</option>
+              <option value="PRO">Pro · ₹4,999/mo</option>
+              <option value="ULTRA">Ultra · ₹8,999/mo</option>
+            </select>
+            <Button type="submit" disabled={quickMutation.isPending} className="sm:col-span-3">{quickMutation.isPending ? 'Creating…' : 'Create clinic + logins'}</Button>
+          </form>
+          {copyMessage && (
+            <div className="space-y-2">
+              <textarea readOnly value={copyMessage} rows={10} className="w-full rounded-[10px] border border-black/[0.1] p-3 text-[13px]" aria-label="Message to send doctor" />
+              <Button size="sm" onClick={() => { void navigator.clipboard.writeText(copyMessage); toast.success('Copied'); }}>Copy message for doctor</Button>
+            </div>
+          )}
+        </Card>
 
         <Card surface="white">
           {isLoading ? (
@@ -390,6 +477,22 @@ export default function SuperAdminPage() {
             onSubmit={(e) => {
               e.preventDefault();
               if (wizardStep < 3) return;
+              setFormError('');
+              for (let i = 0; i < receptionists.length; i++) {
+                const r = receptionists[i];
+                if (r.name.trim().length < 2) {
+                  setFormError(`Receptionist #${i + 1} name must be at least 2 characters.`);
+                  return;
+                }
+                if (!isValidEmail(r.email)) {
+                  setFormError(`Enter a valid login email for Receptionist #${i + 1}.`);
+                  return;
+                }
+                if (r.password.length < 8) {
+                  setFormError(`Receptionist #${i + 1} password must be at least 8 characters.`);
+                  return;
+                }
+              }
               createMutation.mutate();
             }}
           >
@@ -406,8 +509,12 @@ export default function SuperAdminPage() {
                         value={form.name}
                         onChange={(e) => {
                           const name = e.target.value;
-                          const autoSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-                          setForm((f) => ({ ...f, name, slug: f.slug ? f.slug : autoSlug }));
+                          const autoSlug = name
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, '-')
+                            .replace(/^-|-$/g, '')
+                            .slice(0, 40);
+                          setForm((f) => ({ ...f, name, slug: slugEdited ? f.slug : autoSlug }));
                         }}
                         required
                       />
@@ -419,9 +526,11 @@ export default function SuperAdminPage() {
                       <Input
                         placeholder="city-care"
                         value={form.slug}
-                        onChange={(e) =>
-                          setForm({ ...form, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })
-                        }
+                        onChange={(e) => {
+                          const next = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+                          setSlugEdited(next.length > 0);
+                          setForm({ ...form, slug: next });
+                        }}
                         required
                       />
                     </div>
@@ -481,9 +590,9 @@ export default function SuperAdminPage() {
                         value={form.plan}
                         onChange={(e) => setForm({ ...form, plan: e.target.value as 'BASIC' | 'PRO' | 'ULTRA' })}
                       >
-                        <option value="BASIC">Basic · ₹3,999/mo</option>
-                        <option value="PRO">Pro · ₹5,999/mo</option>
-                        <option value="ULTRA">Ultra · ₹14,999/mo</option>
+                        <option value="BASIC">Basic · ₹2,499/mo</option>
+                        <option value="PRO">Pro · ₹4,999/mo</option>
+                        <option value="ULTRA">Ultra · ₹8,999/mo</option>
                       </select>
                       <p className="mt-1 text-[11px] text-[var(--color-stone)] tabular-nums">
                         {PLAN_ENTITLEMENTS[form.plan].maxDoctors} doctor(s) · {PLAN_ENTITLEMENTS[form.plan].dailyTokenCap} tokens/day
@@ -694,10 +803,11 @@ export default function SuperAdminPage() {
                     </div>
                     <div>
                       <label className="mb-1 block text-[12px] font-medium text-[var(--color-charcoal)]">
-                        Doctor Password (min 6 chars) *
+                        Doctor Password (min 8 chars) *
                       </label>
                       <Input
                         type="password"
+                        minLength={8}
                         placeholder="••••••••"
                         value={form.doctorPassword}
                         onChange={(e) => setForm({ ...form, doctorPassword: e.target.value })}
@@ -778,10 +888,11 @@ export default function SuperAdminPage() {
                         </div>
                         <div>
                           <label className="mb-1 block text-[11px] font-medium text-[var(--color-stone)]">
-                            Password (min 6) *
+                            Password (min 8) *
                           </label>
                           <Input
                             type="password"
+                            minLength={8}
                             placeholder="••••••••"
                             value={rec.password}
                             onChange={(e) =>
@@ -937,12 +1048,16 @@ export default function SuperAdminPage() {
                         setFormError('Doctor name must be at least 2 characters.');
                         return;
                       }
+                      if (form.doctorSpecialty.trim().length < 2) {
+                        setFormError('Enter or select a doctor specialty (at least 2 characters).');
+                        return;
+                      }
                       if (!isValidEmail(form.doctorEmail)) {
                         setFormError('Enter a valid doctor login email.');
                         return;
                       }
-                      if (form.doctorPassword.length < 6) {
-                        setFormError('Doctor password must be at least 6 characters.');
+                      if (form.doctorPassword.length < 8) {
+                        setFormError('Doctor password must be at least 8 characters.');
                         return;
                       }
                       setWizardStep(3);
@@ -1026,6 +1141,22 @@ export default function SuperAdminPage() {
                       <option value="PRO">PRO</option>
                       <option value="ULTRA">ULTRA</option>
                     </select>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <p className="text-[12px] font-medium uppercase tracking-wider text-[#707070]">Ultra controls (superadmin only)</p>
+                    {([
+                      ['Payment Gateway', 'paymentGatewayEnabled', selected.paymentGatewayEnabled],
+                      ['WhatsApp Cloud API', 'whatsappCloudApiEnabled', selected.whatsappCloudApiEnabled],
+                    ] as const).map(([label, key, val]) => (
+                      <div key={key} className="flex items-center justify-between rounded-[10px] border border-black/[0.08] bg-white p-3">
+                        <div>
+                          <div className="text-[14px] font-medium">{label}</div>
+                          <div className="text-[12px] text-[#707070]">{selected.plan === 'ULTRA' ? 'One click on/off for this clinic' : 'Ultra plan only — Basic/Pro use wa.me, pay at clinic'}</div>
+                        </div>
+                        <Switch aria-label={label} checked={selected.plan === 'ULTRA' && Boolean(val)} disabled={selected.plan !== 'ULTRA'} onCheckedChange={(checked) => patchMutation.mutate({ clinicId: selected.id, [key]: checked })} />
+                      </div>
+                    ))}
                   </div>
 
                   <div className="space-y-2.5">
@@ -1222,7 +1353,7 @@ export default function SuperAdminPage() {
                     </div>
                     <Button
                       size="sm"
-                      disabled={!newRec.name || !newRec.email || newRec.password.length < 6}
+                      disabled={!newRec.name || !newRec.email || newRec.password.length < 8}
                       onClick={() => {
                         patchMutation.mutate({
                           clinicId: selected.id,
@@ -1297,8 +1428,8 @@ export default function SuperAdminPage() {
               e.preventDefault();
               setResetError('');
               setResetSuccess('');
-              if (resetPass.length < 6) {
-                setResetError('Password must be at least 6 characters.');
+              if (resetPass.length < 8) {
+                setResetError('Password must be at least 8 characters.');
                 return;
               }
               if (resetPass !== resetConfirm) {
@@ -1322,18 +1453,18 @@ export default function SuperAdminPage() {
               <label className="mb-1 block text-[13px] font-medium">New Password</label>
               <Input
                 type="password"
-                minLength={6}
+                minLength={8}
                 required
                 value={resetPass}
                 onChange={(e) => setResetPass(e.target.value)}
-                placeholder="Minimum 6 characters"
+                placeholder="Minimum 8 characters"
               />
             </div>
             <div>
               <label className="mb-1 block text-[13px] font-medium">Confirm Password</label>
               <Input
                 type="password"
-                minLength={6}
+                minLength={8}
                 required
                 value={resetConfirm}
                 onChange={(e) => setResetConfirm(e.target.value)}

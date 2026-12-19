@@ -1,23 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/db';
-import { computeAvgMins, isClinicPaused, isValidPaymentRef, isValidPhone10, todayKey } from '@/lib/domain';
+import { computeAvgMins, isClinicPaused, isCloudApiEnabled, isPaymentEnabled, isValidPaymentRef, isValidPhone10, todayKey } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
 import { apiError } from '@/lib/http';
 import { allocateTokenTx } from '@/lib/queue';
-import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
+import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
-import { buildBookingWhatsAppPayload, dispatchWhatsAppBookingConfirmation } from '@/lib/whatsapp';
+import {
+  buildBookingWhatsAppPayload,
+  dispatchWhatsAppBookingConfirmation,
+  resolvePublicBaseUrl,
+} from '@/lib/whatsapp';
 
 const publicBookSchema = z.object({
   slug: z.string().min(1),
   doctorId: z.string().min(1),
   patientName: z.string().trim().min(2, 'Enter patient full name').max(80),
-  patientPhone: z.string().refine(isValidPhone10, 'Enter a valid 10-digit mobile number'),
+  patientPhone: z.string().refine(isValidPhone10, 'Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9)'),
   preferredLang: z.string().optional(),
   shift: z.enum(['Morning', 'Evening']).optional(),
   paymentMethod: z.enum(['UPI', 'CARD']).default('UPI'),
-  paymentRef: z.string().trim().min(4, 'Payment reference / UTR is required').max(80),
+  paymentRef: z.string().trim().max(80).optional().default(''),
 });
 
 export async function GET(req: NextRequest) {
@@ -46,6 +50,9 @@ export async function GET(req: NextRequest) {
         renewsAt: true,
         graceDays: true,
         opdBookingOpen: true,
+        plan: true,
+        paymentGatewayEnabled: true,
+        whatsappCloudApiEnabled: true,
       },
     });
     if (!clinic || isClinicPaused(clinic)) {
@@ -101,6 +108,9 @@ export async function GET(req: NextRequest) {
         opdHours: clinic.opdHours,
         shiftTimings: clinic.shiftTimings,
         opdBookingOpen: clinic.opdBookingOpen,
+        plan: clinic.plan,
+        paymentEnabled: isPaymentEnabled(clinic),
+        messagingMode: isCloudApiEnabled(clinic) ? 'CLOUD_API' : 'WA_ME',
       },
       doctors,
       activeDoctor,
@@ -110,6 +120,7 @@ export async function GET(req: NextRequest) {
       waitingCount,
       seenToday,
       avgWaitMin,
+      paymentTestMode: process.env.PAYMENT_TEST_MODE === 'true',
       tokens: tokens.map((t) => ({ t: t.tokenNumber, s: t.status })),
     });
   } catch (err) {
@@ -120,7 +131,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const ip = getClientIp(req.headers);
-    const rl = checkRateLimit(`pub-book:${ip}`, 15, 60_000);
+    const rl = await checkSharedRateLimit(`pub-book:${ip}`, 15, 60_000);
     if (!rl.ok) {
       return NextResponse.json(
         { error: 'Too many booking attempts. Please wait a moment and try again.' },
@@ -132,7 +143,15 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
-    if (!isValidPaymentRef(parsed.data.paymentMethod, parsed.data.paymentRef)) {
+    const clinic = await db.clinic.findUnique({
+      where: { slug: parsed.data.slug },
+      select: { id: true, plan: true, paymentGatewayEnabled: true, whatsappCloudApiEnabled: true },
+    });
+    if (!clinic) {
+      return NextResponse.json({ error: 'Clinic not found' }, { status: 404 });
+    }
+    const paymentEnabled = isPaymentEnabled(clinic);
+    if (paymentEnabled && !isValidPaymentRef(parsed.data.paymentMethod, parsed.data.paymentRef)) {
       return NextResponse.json(
         {
           error:
@@ -142,14 +161,6 @@ export async function POST(req: NextRequest) {
         },
         { status: 400 }
       );
-    }
-
-    const clinic = await db.clinic.findUnique({
-      where: { slug: parsed.data.slug },
-      select: { id: true },
-    });
-    if (!clinic) {
-      return NextResponse.json({ error: 'Clinic not found' }, { status: 404 });
     }
 
     const paymentRef = parsed.data.paymentRef.trim();
@@ -163,10 +174,10 @@ export async function POST(req: NextRequest) {
       shift: parsed.data.shift ?? 'Morning',
       source: 'QR',
       createInvoice: true,
-      paymentMethod: parsed.data.paymentMethod,
+      paymentMethod: paymentEnabled ? parsed.data.paymentMethod : 'CASH',
       // Self-attested UTR is recorded as UNPAID until verified by gateway webhook or reception
       paymentStatus: 'UNPAID',
-      paymentRef,
+      paymentRef: paymentEnabled ? paymentRef : '',
     });
 
     emitClinicEvent(clinic.id, 'queue_updated');
@@ -184,12 +195,13 @@ export async function POST(req: NextRequest) {
       invoiceId: result.invoice?.id,
       invoiceNo: result.invoice?.invoiceNo,
       amountPaid: result.invoice?.total,
-      paymentMethod: result.invoice?.paymentMethod ?? 'UPI',
-      baseUrl: req.nextUrl.origin,
+      paymentMethod: paymentEnabled ? result.invoice?.paymentMethod ?? 'UPI' : 'PAY_AT_CLINIC',
+      baseUrl: resolvePublicBaseUrl(req.nextUrl.origin),
+      includeInvoice: paymentEnabled,
     };
 
     const whatsapp = buildBookingWhatsAppPayload(waInput);
-    const hasAutoBridge = Boolean(process.env.WHATSAPP_WEBHOOK_URL || process.env.EVOLUTION_API_URL);
+    const hasAutoBridge = isCloudApiEnabled(clinic) && Boolean(process.env.WHATSAPP_WEBHOOK_URL || process.env.EVOLUTION_API_URL || process.env.WHATSAPP_CLOUD_API_TOKEN);
     if (hasAutoBridge) {
       void (async () => {
         try {
@@ -213,9 +225,11 @@ export async function POST(req: NextRequest) {
         doctorName: result.token.doctor.name,
         invoiceId: result.invoice?.id ?? null,
         invoiceNo: result.invoice?.invoiceNo ?? null,
-        amountPaid: result.invoice?.total ?? 0,
+        amountPaid: paymentEnabled ? result.invoice?.total ?? 0 : 0,
+        feeDue: paymentEnabled ? 0 : result.invoice?.total ?? 0,
+        paymentEnabled,
         paymentMethod: result.invoice?.paymentMethod ?? parsed.data.paymentMethod,
-        paymentRef,
+        paymentRef: paymentEnabled ? paymentRef : '',
         trackUrl: whatsapp.trackUrl,
         invoiceUrl: whatsapp.invoiceUrl,
         whatsappUrl: whatsapp.whatsappUrl,

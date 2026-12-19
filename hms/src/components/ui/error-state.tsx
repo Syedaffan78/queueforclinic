@@ -125,7 +125,7 @@ export function ErrorStateView({
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-notion-blue)] text-[12px] font-bold text-white">
             QF
           </span>
-          QueueFlow
+          QueueForClinic
         </Link>
         <Link
           href="/login"
@@ -138,7 +138,7 @@ export function ErrorStateView({
       <main className="my-auto py-10">{content}</main>
 
       <footer className="text-center text-[12px] text-[var(--color-stone)]">
-        QueueFlow HMS · Multi-Hospital OPD
+        QueueForClinic · Multi-Hospital OPD
       </footer>
     </div>
   );

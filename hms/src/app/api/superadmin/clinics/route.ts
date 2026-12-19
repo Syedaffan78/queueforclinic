@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import { ModuleKey, PlanTier, Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
@@ -8,13 +9,19 @@ import {
   DEFAULT_SHIFT_TIMINGS,
   formatOpdHoursFromShifts,
   isSafeLogoUrl,
+  isValidPhone10,
+  normalizePhone10,
+  MAX_LOGO_DATA_URI_LEN,
   MODULE_CATALOG,
   PLAN_ENTITLEMENTS,
 } from '@/lib/domain';
 import { requireSuperAdmin } from '@/lib/guard';
 import { apiError } from '@/lib/http';
-import { sendWelcomeEmail } from '@/lib/email';
 import { verifyEmailDeliverable } from '@/lib/email-server';
+
+async function sendWelcomeEmail(params: Parameters<typeof import('@/lib/email').sendWelcomeEmail>[0]) {
+  try { const m = await import('@/lib/email'); return await m.sendWelcomeEmail(params); } catch { return { sent: false }; }
+}
 
 const permissionItemSchema = z.object({
   moduleKey: z.nativeEnum(ModuleKey),
@@ -25,22 +32,29 @@ const permissionItemSchema = z.object({
 });
 
 const receptionistInputSchema = z.object({
-  name: z.string().min(2).max(80),
-  email: z.string().email(),
-  password: z.string().min(6),
+  name: z.string().trim().min(2, 'Receptionist name must be at least 2 characters').max(80),
+  email: z.string().trim().email('Enter a valid receptionist email'),
+  password: z.string().min(8).max(100).optional(),
   permissions: z.array(permissionItemSchema).optional(),
 });
 
 const createClinicSchema = z.object({
-  name: z.string().min(2).max(80),
-  slug: z.string().min(2).max(40).regex(/^[a-z0-9-]+$/),
+  name: z.string().trim().min(2, 'Hospital name must be at least 2 characters').max(80),
+  slug: z.string().trim().min(2).max(40).regex(/^[a-z0-9-]+$/, 'Invalid URL slug').optional(),
+  city: z.string().trim().max(80).optional(),
+  timings: z.string().trim().max(120).optional(),
+  whatsappNumber: z.string().optional(),
+  paymentGatewayEnabled: z.boolean().optional(),
+  whatsappCloudApiEnabled: z.boolean().optional(),
+  receptionistName: z.string().trim().min(2).max(80).optional(),
+  receptionistEmail: z.string().trim().email('Enter a valid receptionist email').optional(),
   plan: z.nativeEnum(PlanTier),
   phone: z.string().optional(),
   address: z.string().optional(),
   tagline: z.string().optional(),
   logoUrl: z
     .string()
-    .max(2048)
+    .max(MAX_LOGO_DATA_URI_LEN, 'Logo image is too large (max 500 KB)')
     .refine((v) => isSafeLogoUrl(v, { allowEmpty: true, allowRelative: true }), 'Invalid or unsafe logo URL')
     .optional(),
   brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
@@ -52,15 +66,20 @@ const createClinicSchema = z.object({
       Evening: z.object({ start: z.string(), end: z.string(), enabled: z.boolean() }),
     })
     .optional(),
-  adminEmail: z.string().email().optional(),
-  adminPassword: z.string().min(6).optional(),
-  doctorName: z.string().min(2).max(80),
-  doctorSpecialty: z.string().min(2).max(80).optional(),
+  adminEmail: z.string().trim().email().optional(),
+  adminPassword: z.string().min(8, 'Admin password must be at least 8 characters').max(100).optional(),
+  doctorName: z.string().trim().min(2, 'Doctor name must be at least 2 characters').max(80),
+  doctorSpecialty: z
+    .string()
+    .trim()
+    .transform((v) => (v.length === 0 ? undefined : v))
+    .pipe(z.string().min(2, 'Doctor specialty must be at least 2 characters').max(80).optional())
+    .optional(),
   doctorFee: z.number().int().min(0).max(50000).optional(),
   doctorDefaultMins: z.number().int().min(2).max(60).optional(),
-  doctorEmail: z.string().email(),
-  doctorPassword: z.string().min(6),
-  receptionists: z.array(receptionistInputSchema).min(1),
+  doctorEmail: z.string().trim().email('Enter a valid doctor email'),
+  doctorPassword: z.string().min(8).max(100).optional(),
+  receptionists: z.array(receptionistInputSchema).optional(),
 });
 
 const patchClinicSchema = z.object({
@@ -68,6 +87,8 @@ const patchClinicSchema = z.object({
   status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
   plan: z.nativeEnum(PlanTier).optional(),
   extendDays: z.number().int().min(1).max(365).optional(),
+  paymentGatewayEnabled: z.boolean().optional(),
+  whatsappCloudApiEnabled: z.boolean().optional(),
   moduleToggle: z
     .object({
       moduleKey: z.nativeEnum(ModuleKey),
@@ -82,7 +103,7 @@ const patchClinicSchema = z.object({
       tagline: z.string().optional(),
       logoUrl: z
         .string()
-        .max(2048)
+        .max(MAX_LOGO_DATA_URI_LEN, 'Logo image is too large (max 500 KB)')
         .refine((v) => isSafeLogoUrl(v, { allowEmpty: true, allowRelative: true }), 'Invalid or unsafe logo URL')
         .optional(),
       brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
@@ -105,16 +126,23 @@ const patchClinicSchema = z.object({
   resetPassword: z
     .object({
       userId: z.string().min(1),
-      newPassword: z.string().min(6, 'Password must be at least 6 characters').max(100),
+      newPassword: z.string().min(8, 'Password must be at least 8 characters').max(100),
     })
     .optional(),
   updateUserEmail: z
     .object({
       userId: z.string().min(1),
-      newEmail: z.string().email('Enter a valid email address'),
+      newEmail: z.string().trim().email('Enter a valid email address'),
     })
     .optional(),
 });
+
+function formatZodIssue(err: z.ZodError): string {
+  const issue = err.issues[0];
+  if (!issue) return 'Invalid hospital or staff details.';
+  const field = issue.path.length ? `${issue.path.join('.')}: ` : '';
+  return `${field}${issue.message}`;
+}
 
 export async function GET() {
   try {
@@ -158,40 +186,59 @@ export async function POST(req: NextRequest) {
     const admin = await requireSuperAdmin();
     const parsed = createClinicSchema.safeParse(await req.json());
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json({ error: formatZodIssue(parsed.error) }, { status: 400 });
     }
 
     const d = parsed.data;
+    const genPassword = () => `Qfc-${crypto.randomBytes(6).toString('base64url')}`;
+    const receptionists = d.receptionists?.length
+      ? d.receptionists
+      : d.receptionistName && d.receptionistEmail
+        ? [{ name: d.receptionistName, email: d.receptionistEmail, password: undefined, permissions: undefined }]
+        : [];
+    if (!receptionists.length) {
+      return NextResponse.json({ error: 'Receptionist name and email are required' }, { status: 400 });
+    }
+    const whatsappNumber = normalizePhone10(d.whatsappNumber || d.phone || '');
+    if ((d.whatsappNumber || d.phone) && !isValidPhone10(whatsappNumber)) {
+      return NextResponse.json({ error: 'Enter a valid Indian WhatsApp number (10 digits starting 6, 7, 8 or 9)' }, { status: 400 });
+    }
+    let slug = d.slug || d.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+    if (await db.clinic.findUnique({ where: { slug }, select: { id: true } })) {
+      slug = `${slug.slice(0, 34)}-${crypto.randomBytes(2).toString('hex')}`;
+    }
+    const doctorPassword = d.doctorPassword || genPassword();
+    const recPasswords = receptionists.map((r) => r.password || genPassword());
     const emailsToCheck = [
       d.doctorEmail,
       ...(d.adminEmail ? [d.adminEmail] : []),
-      ...d.receptionists.map((r) => r.email),
+      ...receptionists.map((r) => r.email),
     ];
-    for (const em of emailsToCheck) {
-      const check = await verifyEmailDeliverable(em);
-      if (!check.valid) {
-        return NextResponse.json({ error: check.reason || `Invalid email: ${em}` }, { status: 400 });
-      }
+    const emailChecks = await Promise.all(emailsToCheck.map((em) => verifyEmailDeliverable(em)));
+    const badEmail = emailChecks.find((c) => !c.valid);
+    if (badEmail) {
+      return NextResponse.json({ error: badEmail.reason || 'Invalid email' }, { status: 400 });
     }
 
     const ent = PLAN_ENTITLEMENTS[d.plan];
     const shiftTimings = d.shiftTimings ?? DEFAULT_SHIFT_TIMINGS;
-    const opdHours = formatOpdHoursFromShifts(shiftTimings);
+    const opdHours = d.timings || formatOpdHoursFromShifts(shiftTimings);
     const enabledSet = new Set(d.enabledModules?.length ? d.enabledModules : ent.defaultModules);
 
-    const docHash = await bcrypt.hash(d.doctorPassword, 10);
-    const recHashes = await Promise.all(
-      d.receptionists.map((r) => bcrypt.hash(r.password, 10))
-    );
+    const docHash = await bcrypt.hash(doctorPassword, 10);
+    const recHashes = await Promise.all(recPasswords.map((pw) => bcrypt.hash(pw, 10)));
     const adminHash = d.adminPassword ? await bcrypt.hash(d.adminPassword, 10) : null;
 
     const clinic = await db.$transaction(async (tx) => {
       const created = await tx.clinic.create({
         data: {
-          slug: d.slug,
+          slug,
           name: d.name,
           plan: d.plan,
-          phone: d.phone ?? '',
+          phone: whatsappNumber,
+          city: d.city ?? '',
+          paymentGatewayEnabled: d.plan === 'ULTRA' && d.paymentGatewayEnabled === true,
+          whatsappCloudApiEnabled: d.plan === 'ULTRA' && d.whatsappCloudApiEnabled === true,
           address: d.address ?? '',
           tagline: d.tagline ?? '',
           logoUrl: d.logoUrl ?? '',
@@ -251,8 +298,8 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      for (let i = 0; i < d.receptionists.length; i++) {
-        const rec = d.receptionists[i];
+      for (let i = 0; i < receptionists.length; i++) {
+        const rec = receptionists[i];
         const recUser = await tx.user.create({
           data: {
             email: rec.email.toLowerCase().trim(),
@@ -285,8 +332,8 @@ export async function POST(req: NextRequest) {
           entityId: created.id,
           metadata: {
             plan: d.plan,
-            slug: d.slug,
-            receptionistCount: d.receptionists.length,
+            slug,
+            receptionistCount: receptionists.length,
           },
         },
       });
@@ -295,30 +342,43 @@ export async function POST(req: NextRequest) {
     });
 
     const loginUrl = `${req.nextUrl.origin}/login`;
-    void sendWelcomeEmail({
+    void Promise.resolve().then(() => sendWelcomeEmail({
       to: d.doctorEmail.toLowerCase().trim(),
       recipientName: d.doctorName,
       role: 'DOCTOR',
       hospitalName: clinic.name,
       hospitalSlug: clinic.slug,
-      temporaryPassword: d.doctorPassword,
+      temporaryPassword: doctorPassword,
       loginUrl,
       plan: clinic.plan,
       renewsAt: clinic.renewsAt,
-    });
-    for (const rec of d.receptionists) {
-      void sendWelcomeEmail({
+    })).catch(() => undefined);
+    receptionists.forEach((rec, i) => {
+      void Promise.resolve().then(() => sendWelcomeEmail({
         to: rec.email.toLowerCase().trim(),
         recipientName: rec.name,
         role: 'RECEPTIONIST',
         hospitalName: clinic.name,
         hospitalSlug: clinic.slug,
-        temporaryPassword: rec.password,
+        temporaryPassword: recPasswords[i],
         loginUrl,
-      });
-    }
+      })).catch(() => undefined);
+    });
 
-    return NextResponse.json({ clinic }, { status: 201 });
+    const origin = req.nextUrl.origin;
+    const bookingUrl = `${origin}/book/${clinic.slug}`;
+    const trackUrl = `${origin}/track/${clinic.slug}`;
+    const copyMessage = [
+      `Namaste ${d.doctorName}, your QueueForClinic is ready for ${clinic.name}.`,
+      `Login: ${loginUrl}`,
+      `Doctor: ${d.doctorEmail.toLowerCase().trim()} / ${doctorPassword}`,
+      ...receptionists.map((r, i) => `Receptionist: ${r.email.toLowerCase().trim()} / ${recPasswords[i]}`),
+      `Patient link: ${trackUrl}`,
+    ].join('\n');
+    return NextResponse.json(
+      { clinic, bookingUrl, trackUrl, loginUrl, copyMessage, credentials: { doctor: { email: d.doctorEmail.toLowerCase().trim(), password: doctorPassword }, receptionists: receptionists.map((r, i) => ({ name: r.name, email: r.email.toLowerCase().trim(), password: recPasswords[i] })) } },
+      { status: 201 }
+    );
   } catch (err) {
     return apiError(err);
   }
@@ -329,7 +389,7 @@ export async function PATCH(req: NextRequest) {
     const admin = await requireSuperAdmin();
     const parsed = patchClinicSchema.safeParse(await req.json());
     if (!parsed.success) {
-      return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json({ error: formatZodIssue(parsed.error) }, { status: 400 });
     }
 
     const d = parsed.data;
@@ -355,7 +415,8 @@ export async function PATCH(req: NextRequest) {
       if (!emailCheck.valid) {
         return NextResponse.json({ error: emailCheck.reason || 'Invalid receptionist email' }, { status: 400 });
       }
-      const pwHash = await bcrypt.hash(d.addReceptionist.password, 10);
+      const recPw = d.addReceptionist.password || `Qfc-${crypto.randomBytes(6).toString('base64url')}`;
+      const pwHash = await bcrypt.hash(recPw, 10);
       const recUser = await db.user.create({
         data: {
           email: emailCheck.email,
@@ -383,7 +444,7 @@ export async function PATCH(req: NextRequest) {
         role: 'RECEPTIONIST',
         hospitalName: clinic.name,
         hospitalSlug: clinic.slug,
-        temporaryPassword: d.addReceptionist.password,
+        temporaryPassword: recPw,
         loginUrl: `${req.nextUrl.origin}/login`,
       });
     }
@@ -468,11 +529,23 @@ export async function PATCH(req: NextRequest) {
 
     const updateData: Record<string, unknown> = {};
     if (d.status) updateData.status = d.status;
+    const effectivePlan = d.plan ?? clinic.plan;
     if (d.plan) {
       const ent = PLAN_ENTITLEMENTS[d.plan];
       updateData.plan = d.plan;
       updateData.maxDoctors = ent.maxDoctors;
       updateData.dailyTokenCap = ent.dailyTokenCap;
+      if (d.plan !== 'ULTRA') {
+        updateData.paymentGatewayEnabled = false;
+        updateData.whatsappCloudApiEnabled = false;
+      }
+    }
+    // Ultra toggles: superadmin only, auto-off on Basic/Pro
+    if (d.paymentGatewayEnabled !== undefined) {
+      updateData.paymentGatewayEnabled = effectivePlan === 'ULTRA' && d.paymentGatewayEnabled;
+    }
+    if (d.whatsappCloudApiEnabled !== undefined) {
+      updateData.whatsappCloudApiEnabled = effectivePlan === 'ULTRA' && d.whatsappCloudApiEnabled;
     }
     if (d.extendDays) {
       const base = Math.max(clinic.renewsAt.getTime(), Date.now());
@@ -480,7 +553,7 @@ export async function PATCH(req: NextRequest) {
     }
     if (d.branding) {
       if (d.branding.name !== undefined) updateData.name = d.branding.name;
-      if (d.branding.phone !== undefined) updateData.phone = d.branding.phone;
+      if (d.branding.phone !== undefined) updateData.phone = d.branding.phone ? normalizePhone10(d.branding.phone) : '';
       if (d.branding.address !== undefined) updateData.address = d.branding.address;
       if (d.branding.tagline !== undefined) updateData.tagline = d.branding.tagline;
       if (d.branding.logoUrl !== undefined) updateData.logoUrl = d.branding.logoUrl;
@@ -510,6 +583,33 @@ export async function PATCH(req: NextRequest) {
     });
 
     return NextResponse.json({ clinic: updated });
+  } catch (err) {
+    return apiError(err);
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    await requireSuperAdmin();
+    const email = (req.nextUrl.searchParams.get('email') || '').trim().toLowerCase();
+    if (email) {
+      const user = await db.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, include: { clinic: { select: { id: true, name: true, slug: true } } } });
+      if (!user) return NextResponse.json({ deleted: false, email, reason: 'not found' });
+      if (user.role === 'SUPER_ADMIN') return NextResponse.json({ error: 'Cannot delete superadmin' }, { status: 400 });
+      const info = { email: user.email, name: user.name, role: user.role, clinic: user.clinic };
+      await db.user.delete({ where: { id: user.id } });
+      return NextResponse.json({ deleted: true, ...info });
+    }
+    const clinicId = req.nextUrl.searchParams.get('clinicId') || '';
+    if (!clinicId) return NextResponse.json({ error: 'clinicId required' }, { status: 400 });
+    await db.$transaction(async (tx) => {
+      await tx.paymentIntent.deleteMany({ where: { clinicId } });
+      await tx.invoice.deleteMany({ where: { clinicId } });
+      await tx.queueToken.deleteMany({ where: { clinicId } });
+      await tx.patient.deleteMany({ where: { clinicId } });
+      await tx.clinic.delete({ where: { id: clinicId } });
+    });
+    return NextResponse.json({ deleted: true });
   } catch (err) {
     return apiError(err);
   }

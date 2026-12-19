@@ -98,7 +98,7 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
   const cleanRef = paymentRef.trim();
   const cleanPhone = normalizePhone10(patientPhone);
   if (!isValidPhone10(cleanPhone) && source !== 'WHATSAPP') {
-    throw new QueueError('Valid 10-digit mobile number is required', 400);
+    throw new QueueError('Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9)', 400);
   }
   const phoneKey = cleanPhone || patientPhone.replace(/\D/g, '').slice(-12);
 
@@ -124,6 +124,9 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
       dailyTokenCap: true,
       opdBookingOpen: true,
       upiId: true,
+      plan: true,
+      paymentGatewayEnabled: true,
+      whatsappCloudApiEnabled: true,
       doctors: {
         where: { id: doctorId, isActive: true },
         take: 1,

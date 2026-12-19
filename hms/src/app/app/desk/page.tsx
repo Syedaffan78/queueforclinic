@@ -201,7 +201,7 @@ export default function ReceptionDeskPage() {
       return;
     }
     if (!isValidPhone10(patientPhone)) {
-      setFormError('Please enter a valid 10-digit mobile number.');
+      setFormError('Please enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).');
       return;
     }
     if (patientName.trim().length < 2) {
@@ -414,7 +414,7 @@ export default function ReceptionDeskPage() {
               {data?.clinic?.opdHours ? ` · ${data.clinic.opdHours}` : ''}
             </p>
             <h1 className="text-[30px] font-semibold tracking-[-0.02em] text-[#111111]">
-              OPD Reception Desk
+              Reception
             </h1>
           </div>
 
@@ -500,7 +500,7 @@ export default function ReceptionDeskPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Zap className="h-4 w-4 text-[#0075de]" />
-              <span className="text-[14px] font-semibold">Quick Offline Walk-in &amp; Invoice</span>
+              <span className="text-[14px] font-semibold">New patient</span>
               <span className="text-[12px] text-[#707070]">
                 Fee: ₹{activeDoc?.consultationFee ?? 500}
               </span>
@@ -647,10 +647,10 @@ export default function ReceptionDeskPage() {
                     href={lastIssued.whatsappUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[#16a34a] px-3 text-[12px] font-medium text-white hover:bg-[#15803d]"
+                    className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[#16a34a] px-5 text-[16px] font-semibold text-white"
                   >
                     <MessageCircle className="h-3.5 w-3.5" />
-                    WhatsApp Link
+                    Send on WhatsApp
                   </a>
                 )}
               </div>
@@ -662,7 +662,7 @@ export default function ReceptionDeskPage() {
           <Card surface="white" className="lg:col-span-4 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between">
               <span className="text-[12px] font-semibold uppercase tracking-wider text-[#707070]">
-                Now Serving
+                Inside now
               </span>
               <Badge variant={serving ? 'success' : 'neutral'}>
                 {serving ? 'IN CONSULTATION' : 'IDLE'}
@@ -670,7 +670,7 @@ export default function ReceptionDeskPage() {
             </div>
             {serving ? (
               <div>
-                <div className="text-[48px] font-bold tracking-tight tabular-nums text-[#0075de]">
+                <div className="text-[76px] leading-none font-bold tracking-tight tabular-nums text-[#0075de]">
                   #{padToken(serving.tokenNumber)}
                 </div>
                 <div className="text-[18px] font-semibold text-[#111111]">{serving.patient.name}</div>
@@ -692,7 +692,7 @@ export default function ReceptionDeskPage() {
                     onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift })}
                   >
                     <Play className="h-4 w-4" />
-                    {serving ? 'Done & Call Next (C)' : 'Call Next (C)'}
+                    {serving ? 'Done, call next' : 'Call next'}
                   </Button>
                   {serving && (
                     <Button
@@ -716,7 +716,7 @@ export default function ReceptionDeskPage() {
                     }
                   >
                     <PauseCircle className="h-3.5 w-3.5" />
-                    Not Arrived? Hold &amp; Call Next
+                    Not here? Hold, call next
                   </Button>
                 )}
               </div>
@@ -727,7 +727,7 @@ export default function ReceptionDeskPage() {
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-[16px] font-semibold">
                 {queueFilter === 'ACTIVE'
-                  ? `Active Queue (${waiting.length} waiting${onHold.length ? ` · ${onHold.length} on hold` : ''})`
+                  ? `Waiting (${waiting.length} waiting${onHold.length ? ` · ${onHold.length} on hold` : ''})`
                   : queueFilter === 'ON_HOLD'
                   ? `On Hold (${onHold.length})`
                   : 'Completed Today'}
@@ -786,16 +786,17 @@ export default function ReceptionDeskPage() {
                     <TableHead>Token</TableHead>
                     <TableHead>Patient</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Invoice</TableHead>
+                    <TableHead className="hidden sm:table-cell">Invoice</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {visibleTokens.map((t) => {
                     const waText = encodeURIComponent(
-                      `${data?.clinic?.name} · Token #${padToken(t.tokenNumber)} (${shift} Shift). Track live: ${
-                        typeof window !== 'undefined' ? window.location.origin : ''
-                      }/track/${data?.clinic?.slug}?token=${t.tokenNumber}`
+                      `Thank you for booking appointment in ${data?.clinic?.name}
+Name: ${t.patient.name}
+Token: #${padToken(t.tokenNumber)}
+Link: ${typeof window !== 'undefined' ? window.location.origin : ''}/track/${data?.clinic?.slug}?token=${t.tokenNumber}&shift=${shift}`
                     );
                     const waHref = `https://wa.me/${data?.clinic?.countryCode ?? '91'}${t.patient.phone}?text=${waText}`;
                     return (
@@ -824,7 +825,7 @@ export default function ReceptionDeskPage() {
                             {t.status === 'SKIPPED' ? 'ON HOLD' : t.status}
                           </Badge>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="hidden sm:table-cell">
                           {t.invoice ? (
                             <a
                               href={`/api/billing/${t.invoice.id}/pdf`}
@@ -903,9 +904,9 @@ export default function ReceptionDeskPage() {
                             target="_blank"
                             rel="noreferrer"
                             title="WhatsApp"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[#16a34a] hover:bg-[#f0fdf4]"
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#16a34a] px-4 text-[14px] font-semibold text-white"
                           >
-                            <MessageCircle className="h-3.5 w-3.5" />
+                            <MessageCircle className="h-4 w-4" /> WhatsApp
                           </a>
                         </TableCell>
                       </TableRow>

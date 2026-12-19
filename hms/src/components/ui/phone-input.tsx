@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Phone, UserCheck } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { isValidPhone10 } from '@/lib/domain';
+import { isValidPhone10, normalizePhone10 } from '@/lib/domain';
 import { cn } from '@/lib/utils';
 
 export interface LookedUpPatient {
@@ -34,12 +34,12 @@ export function PhoneInput({
   onPatientFound,
   enableLookup = true,
   autoFocus = false,
-  placeholder = '10-digit mobile',
+  placeholder = 'Mobile (starts 6-9)',
 }: PhoneInputProps) {
   const [lookingUp, setLookingUp] = useState(false);
   const [matched, setMatched] = useState<LookedUpPatient | null>(null);
 
-  const digits = value.replace(/\D/g, '').slice(0, 10);
+  const digits = normalizePhone10(value).slice(0, 10);
   const isTenDigits = digits.length === 10;
   const isComplete = isTenDigits && isValidPhone10(digits);
   const isInvalidTen = isTenDigits && !isComplete;
@@ -81,10 +81,10 @@ export function PhoneInput({
           type="tel"
           inputMode="numeric"
           pattern="[0-9]{10}"
-          maxLength={10}
+          maxLength={13}
           autoFocus={autoFocus}
           value={digits}
-          onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 10))}
+          onChange={(e) => onChange(normalizePhone10(e.target.value).slice(0, 10))}
           placeholder={placeholder}
           aria-label="10-digit mobile number"
           className={cn(
@@ -115,7 +115,7 @@ export function PhoneInput({
 
       {isInvalidTen && (
         <p className="text-[12px] font-medium text-[var(--color-vermillion)]">
-          Repeated-digit numbers like {digits} are not valid mobile numbers.
+          Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).
         </p>
       )}
 

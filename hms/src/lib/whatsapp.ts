@@ -152,41 +152,24 @@ export interface BookingWhatsAppParams {
   amountPaid?: number | null;
   paymentMethod?: string | null;
   baseUrl?: string;
+  includeInvoice?: boolean;
 }
 
 export function buildBookingWhatsAppPayload(p: BookingWhatsAppParams) {
   const base = buildAppBaseUrl(p.baseUrl);
   const trackUrl = `${base}/track/${p.clinicSlug}?token=${p.tokenNumber}&dt=${encodeURIComponent(p.dateKey)}&shift=${encodeURIComponent(p.shift)}`;
-  const invoiceUrl = p.invoiceId
+  const invoiceUrl = p.includeInvoice && p.invoiceId
     ? `${base}/api/billing/${p.invoiceId}/pdf?sig=${signInvoicePublicAccess(p.invoiceId)}`
     : null;
-
-  const lines = [
-    `*${p.clinicName}*`,
-    `Token *#${padToken(p.tokenNumber)}* · ${p.shift} Shift (${p.dateKey})`,
-    `Doctor: ${p.doctorName}`,
-  ];
-
-  if (p.invoiceNo && typeof p.amountPaid === 'number') {
-    lines.push(`Receipt: ${p.invoiceNo} · ₹${p.amountPaid} (${p.paymentMethod || 'PAID'})`);
-  }
-
-  lines.push('', `Live Queue: ${trackUrl}`);
-  if (invoiceUrl) {
-    lines.push(`Invoice PDF: ${invoiceUrl}`);
-  }
-
-  const messageText = lines.join('\n');
+  const messageText = [
+    `Thank you for booking appointment in ${p.clinicName}`,
+    `Name: ${p.patientName}`,
+    `Token: #${padToken(p.tokenNumber)}`,
+    `Link: ${trackUrl}`,
+  ].join('\n');
   const digits = `${p.countryCode.replace(/\D/g, '') || '91'}${p.patientPhone.replace(/\D/g, '')}`;
   const whatsappUrl = `https://wa.me/${digits}?text=${encodeURIComponent(messageText)}`;
-
-  return {
-    trackUrl,
-    invoiceUrl,
-    messageText,
-    whatsappUrl,
-    recipientDigits: digits,
-  };
+  return { trackUrl, invoiceUrl, messageText, whatsappUrl, recipientDigits: digits };
 }
 
 export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppParams): Promise<{
@@ -220,7 +203,7 @@ export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppPara
         }),
       });
 
-      const pdfMedia = p.invoicePdfBase64 || payload.invoiceUrl;
+      const pdfMedia = p.includeInvoice ? p.invoicePdfBase64 || payload.invoiceUrl : null;
       if (textRes.ok && pdfMedia) {
         await fetch(`${evoUrl}/message/sendMedia/${encodeURIComponent(evoInstance)}`, {
           method: 'POST',
@@ -272,7 +255,7 @@ export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppPara
           invoiceUrl: payload.invoiceUrl,
           invoiceFilename: p.invoiceNo ? `${p.invoiceNo}.pdf` : 'invoice.pdf',
           invoiceMimeType: 'application/pdf',
-          invoicePdfBase64: p.invoicePdfBase64 ?? null,
+          invoicePdfBase64: p.includeInvoice ? p.invoicePdfBase64 ?? null : null,
           message: payload.messageText,
         }),
       });
@@ -360,4 +343,24 @@ export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppPara
   } catch {
     return { ...payload, autoSent: false, provider: 'meta_cloud' };
   }
+}
+
+export function resolvePublicBaseUrl(fallbackOrigin: string): string {
+  const configured = (process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
+  if (configured && !configured.includes('localhost')) return configured;
+  return (fallbackOrigin || configured).replace(/\/+$/, '');
+}
+
+export function verifyMetaSignature(
+  rawBody: string,
+  signatureHeader: string | null,
+  secret: string | undefined = process.env.WHATSAPP_APP_SECRET
+): boolean {
+  if (!secret) return false;
+  if (!signatureHeader || !signatureHeader.startsWith('sha256=')) return false;
+  const expected = `sha256=${crypto.createHmac('sha256', secret).update(rawBody).digest('hex')}`;
+  const expBuf = Buffer.from(expected);
+  const sigBuf = Buffer.from(signatureHeader);
+  if (expBuf.length !== sigBuf.length) return false;
+  return crypto.timingSafeEqual(expBuf, sigBuf);
 }

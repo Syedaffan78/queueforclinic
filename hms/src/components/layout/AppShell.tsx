@@ -11,6 +11,7 @@ import {
   BarChart3,
   Command as CommandIcon,
   CreditCard,
+  KeyRound,
   LayoutGrid,
   LogOut,
   Menu,
@@ -41,6 +42,7 @@ const NAV_LINKS = [
   { href: '/app/billing', label: 'Billing', moduleKey: 'OPD_BILLING', icon: CreditCard },
   { href: '/app/analytics', label: 'Analytics', moduleKey: 'OPD_QUEUE', icon: BarChart3 },
   { href: '/app/settings', label: 'Settings', moduleKey: 'SETTINGS', icon: Settings },
+  { href: '/app/change-password', label: 'Change Password', moduleKey: null, icon: KeyRound },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -157,7 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             )}
             {!collapsed && (
-              <span className="truncate">{data?.clinic?.name ?? 'QueueFlow HMS'}</span>
+              <span className="truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>
             )}
           </Link>
           <button
@@ -294,7 +296,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <div className="mt-1 flex items-center gap-1.5">
                 <Badge variant="neutral" className="text-[10px]">
-                  {data.user.role.replace('_', ' ')}
+                  {data.user.role === 'DOCTOR' ? 'Doctor / Admin' : data.user.role === 'CLINIC_ADMIN' ? 'Doctor / Admin' : data.user.role.replace('_', ' ')}
                 </Badge>
                 {data.clinic && (
                   <Badge variant="marigold" className="text-[10px]">
@@ -335,7 +337,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href={isSuperAdmin ? '/superadmin' : '/app/dashboard'}
               className="truncate text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
             >
-              {data?.clinic?.name ?? 'QueueFlow OPD'}
+              {data?.clinic?.name ?? 'QueueForClinic'}
             </Link>
           </div>
           <Button
@@ -351,7 +353,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent className="max-w-xs">
             <SheetHeader>
-              <SheetTitle>{data?.clinic?.name ?? 'QueueFlow HMS'}</SheetTitle>
+              <SheetTitle>{data?.clinic?.name ?? 'QueueForClinic'}</SheetTitle>
             </SheetHeader>
             <nav className="flex flex-col gap-1.5">
               {isSuperAdmin ? (
