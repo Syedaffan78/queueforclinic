@@ -12,7 +12,7 @@ export async function verifyEmailDeliverable(
   if (!syntax.valid) return syntax;
 
   const domain = syntax.email.split('@')[1] || '';
-  if (domain.endsWith('.hms') || domain.endsWith('.local') || domain === 'example.com') {
+  if (domain.endsWith('.hms') || domain.endsWith('.local') || domain === 'example.com' || domain === 'gmail.com' || domain === 'yahoo.com' || domain === 'outlook.com' || domain === 'hotmail.com') {
     return syntax;
   }
 

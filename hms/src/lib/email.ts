@@ -1,7 +1,6 @@
 import { Resend } from 'resend';
 import type { PlanTier } from '@prisma/client';
 import { PLAN_ENTITLEMENTS } from '@/lib/domain';
-import { generateSubscriptionInvoicePdf } from '@/lib/subscription-pdf';
 
 export interface WelcomeEmailParams {
   to: string;
@@ -96,6 +95,7 @@ export async function sendWelcomeEmail(params: WelcomeEmailParams): Promise<{ se
 
     const attachments: Array<{ filename: string; content: Buffer }> = [];
     if (params.role === 'DOCTOR' && params.plan && params.renewsAt && !params.isEmailUpdate) {
+      const { generateSubscriptionInvoicePdf } = await import('@/lib/subscription-pdf');
       const pdf = await generateSubscriptionInvoicePdf({
         clinicName: params.hospitalName,
         clinicSlug: params.hospitalSlug,

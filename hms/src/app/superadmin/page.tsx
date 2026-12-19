@@ -175,10 +175,22 @@ export default function SuperAdminPage() {
   const [copyMessage, setCopyMessage] = useState('');
   const quickMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch('/api/superadmin/clinics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...quick, doctorFee: Number(quick.doctorFee) || 0 }) });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(typeof body?.error === 'string' ? body.error : 'Could not create clinic');
-      return body;
+      const payload = JSON.stringify({ ...quick, doctorFee: Number(quick.doctorFee) || 0 });
+      let lastErr: Error | null = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch('/api/superadmin/clinics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, signal: AbortSignal.timeout(45000) });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(typeof body?.error === 'string' ? body.error : 'Could not create clinic');
+          return body;
+        } catch (err) {
+          lastErr = err as Error;
+          const retryable = err instanceof TypeError || (err as Error)?.name === 'TimeoutError' || (err as Error)?.name === 'AbortError';
+          if (!retryable || attempt === 1) break;
+          await new Promise((r) => setTimeout(r, 1200));
+        }
+      }
+      throw new Error(lastErr instanceof TypeError || lastErr?.name === 'TimeoutError' ? 'Connection slow — clinic not created, tap Create again' : lastErr?.message || 'Could not create clinic');
     },
     onSuccess: (body) => { setCopyMessage(body.copyMessage || ''); qc.invalidateQueries({ queryKey: ['superadmin-clinics'] }); toast.success('Clinic ready — copy the message below'); },
     onError: (err: Error) => toast.error(err.message),

@@ -17,8 +17,11 @@ import {
 } from '@/lib/domain';
 import { requireSuperAdmin } from '@/lib/guard';
 import { apiError } from '@/lib/http';
-import { sendWelcomeEmail } from '@/lib/email';
 import { verifyEmailDeliverable } from '@/lib/email-server';
+
+async function sendWelcomeEmail(params: Parameters<typeof import('@/lib/email').sendWelcomeEmail>[0]) {
+  try { const m = await import('@/lib/email'); return await m.sendWelcomeEmail(params); } catch { return { sent: false }; }
+}
 
 const permissionItemSchema = z.object({
   moduleKey: z.nativeEnum(ModuleKey),
@@ -211,11 +214,10 @@ export async function POST(req: NextRequest) {
       ...(d.adminEmail ? [d.adminEmail] : []),
       ...receptionists.map((r) => r.email),
     ];
-    for (const em of emailsToCheck) {
-      const check = await verifyEmailDeliverable(em);
-      if (!check.valid) {
-        return NextResponse.json({ error: check.reason || `Invalid email: ${em}` }, { status: 400 });
-      }
+    const emailChecks = await Promise.all(emailsToCheck.map((em) => verifyEmailDeliverable(em)));
+    const badEmail = emailChecks.find((c) => !c.valid);
+    if (badEmail) {
+      return NextResponse.json({ error: badEmail.reason || 'Invalid email' }, { status: 400 });
     }
 
     const ent = PLAN_ENTITLEMENTS[d.plan];
@@ -340,7 +342,7 @@ export async function POST(req: NextRequest) {
     });
 
     const loginUrl = `${req.nextUrl.origin}/login`;
-    void sendWelcomeEmail({
+    void Promise.resolve().then(() => sendWelcomeEmail({
       to: d.doctorEmail.toLowerCase().trim(),
       recipientName: d.doctorName,
       role: 'DOCTOR',
@@ -350,9 +352,9 @@ export async function POST(req: NextRequest) {
       loginUrl,
       plan: clinic.plan,
       renewsAt: clinic.renewsAt,
-    });
+    })).catch(() => undefined);
     receptionists.forEach((rec, i) => {
-      void sendWelcomeEmail({
+      void Promise.resolve().then(() => sendWelcomeEmail({
         to: rec.email.toLowerCase().trim(),
         recipientName: rec.name,
         role: 'RECEPTIONIST',
@@ -360,7 +362,7 @@ export async function POST(req: NextRequest) {
         hospitalSlug: clinic.slug,
         temporaryPassword: recPasswords[i],
         loginUrl,
-      });
+      })).catch(() => undefined);
     });
 
     const origin = req.nextUrl.origin;
