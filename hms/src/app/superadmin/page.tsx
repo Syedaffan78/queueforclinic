@@ -17,7 +17,6 @@ import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { WhatsAppBridgeCard } from '@/components/whatsapp/WhatsAppBridgeCard';
 import {
   DEFAULT_SHIFT_TIMINGS,
   isValidEmail,
@@ -281,8 +280,6 @@ export default function SuperAdminPage() {
             Add Hospital & Staff
           </Button>
         </div>
-
-        <WhatsAppBridgeCard clinicName="QueueFlow Platform" />
 
         <Card surface="white">
           {isLoading ? (

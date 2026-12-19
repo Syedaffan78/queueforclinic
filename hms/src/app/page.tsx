@@ -16,7 +16,7 @@ export default function HomePage() {
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-notion-blue)] text-[12px] font-bold text-white">
               QF
             </span>
-            QueueFlow
+            QueueForClinic
           </Link>
           <div className="flex items-center gap-4 text-[13px] font-medium">
             <Link
@@ -99,7 +99,7 @@ export default function HomePage() {
 
       {/* Minimal Quiet Footer */}
       <footer className="border-t border-black/[0.06] py-5 text-center text-[12px] text-[var(--color-stone)]">
-        QueueFlow HMS · Modern Clinic Workspace
+        QueueForClinic · Modern Clinic Workspace
       </footer>
     </div>
   );

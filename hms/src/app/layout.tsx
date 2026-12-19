@@ -3,7 +3,7 @@ import { Providers } from '@/components/providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'QueueFlow HMS · Multi-Tenant Hospital ERP',
+  title: 'QueueForClinic · Multi-Tenant Hospital ERP',
   description: 'Minimal-clicks OPD Queue, EMR, e-Prescription & Billing SaaS',
 };
 

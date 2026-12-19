@@ -29,6 +29,9 @@ export const PLAN_ENTITLEMENTS: Record<
   },
 };
 
+// Online payment is Ultra-only; Basic/Pro patients pay at the clinic.
+export const isPaymentEnabledPlan = (plan: PlanTier | string | null | undefined) => plan === 'ULTRA';
+
 export const MODULE_CATALOG: Array<{
   key: ModuleKey;
   label: string;

@@ -45,6 +45,8 @@ interface PublicQueue {
     upiId?: string;
     opdHours: string;
     opdBookingOpen?: boolean;
+    plan?: string;
+    paymentEnabled?: boolean;
   };
   doctors: Array<{
     id: string;
@@ -77,6 +79,8 @@ interface BookingResult {
   invoiceId: string | null;
   invoiceNo: string | null;
   amountPaid: number;
+  feeDue?: number;
+  paymentEnabled?: boolean;
   paymentMethod: string;
   paymentRef: string;
   trackUrl: string;
@@ -133,6 +137,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
   const fee = data?.activeDoctor?.consultationFee ?? 500;
   const docState = data?.activeDoctor?.doctorState || 'in';
   const clinicUpiId = data?.clinic?.upiId?.trim() || '';
+  const paymentEnabled = data?.clinic?.paymentEnabled ?? false;
   const txNote = intent?.providerRef || `OPD Fee - ${name.trim() || 'Patient'}`;
   const upiUri = clinicUpiId
     ? `upi://pay?pa=${encodeURIComponent(clinicUpiId)}&pn=${encodeURIComponent(
@@ -228,8 +233,11 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
       setStep('payment');
     },
     onError: (err: Error) => {
-      setFormError(err.message);
-      toast.error(err.message);
+      const msg = /load failed|failed to fetch/i.test(err.message)
+        ? 'Connection slow. Please tap again.'
+        : err.message;
+      setFormError(msg);
+      toast.error(msg);
     },
   });
 
@@ -278,9 +286,55 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
     },
   });
 
+  // Basic/Pro: no online payment — token directly, fee paid at clinic.
+  const directBookMutation = useMutation({
+    mutationFn: async () => {
+      setFormError('');
+      const cleanPhone = sanitizeDigits(phone, 10);
+      if (name.trim().length < 2) throw new Error('Please enter your full name (at least 2 characters).');
+      if (!isValidPhone10(cleanPhone)) throw new Error('Please enter a valid 10-digit mobile number.');
+      let res: Response;
+      try {
+        res = await fetch('/api/public/queue', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slug,
+            doctorId: doctorId || data?.activeDoctor?.id,
+            patientName: name.trim(),
+            patientPhone: cleanPhone,
+            shift,
+          }),
+        });
+      } catch {
+        throw new Error('Connection slow. Please tap Get Token again.');
+      }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(typeof err?.error === 'string' ? err.error : 'Booking failed. Please try again.');
+      }
+      return res.json() as Promise<BookingResult>;
+    },
+    onSuccess: (res) => {
+      try {
+        localStorage.setItem('opd_patient_name', name.trim());
+        localStorage.setItem('opd_patient_phone', sanitizeDigits(phone, 10));
+      } catch {
+        // ignore storage errors
+      }
+      setBooked(res);
+      toast.success(`Token #${padToken(res.tokenNumber)} booked.`);
+    },
+    onError: (err: Error) => {
+      setFormError(err.message);
+      toast.error(err.message);
+    },
+  });
+
   function handleProceedToPayment(e: React.FormEvent) {
     e.preventDefault();
-    createIntentMutation.mutate();
+    if (paymentEnabled) createIntentMutation.mutate();
+    else directBookMutation.mutate();
   }
 
   const simulateWebhookMutation = useMutation({
@@ -435,7 +489,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                 </span>
               </div>
               <p className="mt-3 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
-                Payment Verified · Token Confirmed
+                {booked.paymentEnabled ? 'Payment Verified · Token Confirmed' : 'Token Confirmed · Pay at Clinic'}
               </p>
             </div>
 
@@ -455,7 +509,12 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                 </p>
               </div>
 
-              {booked.invoiceNo && (
+              {!booked.paymentEnabled && (booked.feeDue ?? 0) > 0 && (
+                <p className="text-[14px] font-medium text-[var(--color-graphite)]">
+                  Consultation fee ₹{booked.feeDue} — please pay at the clinic desk.
+                </p>
+              )}
+              {booked.paymentEnabled && booked.invoiceNo && (
                 <div className="grid grid-cols-3 divide-x divide-black/[0.06] rounded-[12px] border border-black/[0.08] bg-[var(--color-paper-warmth)] py-2.5 text-center">
                   <div className="px-2">
                     <div className="text-[10px] font-medium uppercase tracking-wider text-[var(--color-stone)]">
@@ -494,7 +553,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                   Track Live Queue Position
                 </Link>
                 <div className="grid grid-cols-2 gap-2.5">
-                  {booked.invoiceUrl && (
+                  {booked.paymentEnabled && booked.invoiceUrl && (
                     <a
                       href={booked.invoiceUrl}
                       target="_blank"
@@ -511,7 +570,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                     rel="noreferrer"
                     className={buttonVariants({
                       variant: 'subtle',
-                      className: booked.invoiceUrl ? 'w-full' : 'col-span-2 w-full',
+                      className: booked.paymentEnabled && booked.invoiceUrl ? 'w-full' : 'col-span-2 w-full',
                     })}
                   >
                     <MessageCircle className="h-4 w-4 text-emerald-600" />
@@ -526,11 +585,11 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
             {/* Zeigarnik Effect: Step 1 of 2 Progress */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[var(--color-stone)]">
-                <span>Step 1 of 2 · Patient Details</span>
-                <span className="tabular-nums">50%</span>
+                <span>{paymentEnabled ? 'Step 1 of 2 · Patient Details' : 'Patient Details'}</span>
+                <span className="tabular-nums">{paymentEnabled ? '50%' : ''}</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-[var(--color-paper-warmth)]">
-                <div className="h-full w-1/2 rounded-full bg-[var(--color-notion-blue)] transition-all duration-300" />
+                <div className={`h-full rounded-full bg-[var(--color-notion-blue)] transition-all duration-300 ${paymentEnabled ? 'w-1/2' : 'w-full'}`} />
               </div>
             </div>
             <div className="flex rounded-[10px] border border-black/[0.08] bg-[var(--color-paper-warmth)] p-1">
@@ -597,6 +656,10 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                   <span className="text-[18px] font-bold tabular-nums text-[var(--color-ink-black)]">₹{fee}</span>
                 </div>
 
+                {!paymentEnabled && (
+                  <p className="text-[12px] font-medium text-[var(--color-stone)]">Pay at the clinic desk. No online payment needed.</p>
+                )}
+                {paymentEnabled && (
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -629,6 +692,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                     Card
                   </button>
                 </div>
+                )}
               </div>
 
               {formError && (
@@ -642,15 +706,19 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                 size="lg"
                 className="w-full min-h-[44px]"
                 style={{ backgroundColor: brandColor }}
-                disabled={createIntentMutation.isPending || !data?.activeDoctor || docState === 'out'}
+                disabled={createIntentMutation.isPending || directBookMutation.isPending || !data?.activeDoctor || docState === 'out'}
               >
-                {createIntentMutation.isPending
+                {directBookMutation.isPending
+                  ? 'Getting your token…'
+                  : createIntentMutation.isPending
                   ? 'Preparing Payment QR…'
                   : !data?.activeDoctor
                   ? 'Queue Unavailable'
                   : docState === 'out'
                   ? 'OPD Shift Ended'
-                  : `Continue to Pay ₹${fee}`}
+                  : paymentEnabled
+                  ? `Continue to Pay ₹${fee}`
+                  : 'Get Token'}
                 <AnimatedIcon icon={ArrowRight} motion="hover-nudge" className="h-4 w-4" />
               </Button>
             </form>

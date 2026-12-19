@@ -167,8 +167,12 @@ export function buildBookingWhatsAppPayload(p: BookingWhatsAppParams) {
     `Doctor: ${p.doctorName}`,
   ];
 
-  if (p.invoiceNo && typeof p.amountPaid === 'number') {
-    lines.push(`Receipt: ${p.invoiceNo} · ₹${p.amountPaid} (${p.paymentMethod || 'PAID'})`);
+  if (p.invoiceNo && typeof p.amountPaid === 'number' && p.amountPaid > 0) {
+    lines.push(
+      p.paymentMethod === 'PAY_AT_CLINIC'
+        ? `Fee: ₹${p.amountPaid} · Pay at clinic desk`
+        : `Receipt: ${p.invoiceNo} · ₹${p.amountPaid} (${p.paymentMethod || 'PAID'})`
+    );
   }
 
   lines.push('', `Live Queue: ${trackUrl}`);

@@ -74,7 +74,7 @@ export default function LoginPage() {
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-notion-blue)] text-[12px] font-bold text-white">
             QF
           </span>
-          QueueFlow
+          QueueForClinic
         </Link>
         <Link
           href="/track"
@@ -89,7 +89,7 @@ export default function LoginPage() {
         <div className="mb-8 text-center">
           <ClinicMascot mood="wave" size="md" className="mx-auto mb-3" />
           <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-[var(--color-ink-black)]">
-            Sign in to QueueFlow
+            Sign in to QueueForClinic
           </h1>
           <p className="mt-1.5 text-[14px] text-[var(--color-graphite)]">
             Direct workspace sign-in for all hospitals &amp; Super Admin
@@ -178,7 +178,7 @@ export default function LoginPage() {
       </main>
 
       <footer className="text-center text-[12px] text-[var(--color-stone)]">
-        QueueFlow HMS · Multi-Hospital OPD
+        QueueForClinic · Multi-Hospital OPD
       </footer>
     </div>
   );

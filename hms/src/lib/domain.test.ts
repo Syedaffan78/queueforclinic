@@ -5,6 +5,7 @@ import {
   formatInvoiceNo,
   formatOpdHoursFromShifts,
   isClinicPaused,
+  isPaymentEnabledPlan,
   isValidEmail,
   isValidPaymentRef,
   isValidPhone10,
@@ -28,6 +29,11 @@ import { validateEmailSyntax } from './email-validator';
 import { buildWelcomeEmailHtml } from './email';
 
 describe('domain rules', () => {
+  it('online payment is Ultra-only (Basic/Pro pay at clinic)', () => {
+    expect(isPaymentEnabledPlan('BASIC')).toBe(false);
+    expect(isPaymentEnabledPlan('PRO')).toBe(false);
+    expect(isPaymentEnabledPlan('ULTRA')).toBe(true);
+  });
   it('enforces 3-day grace period before pausing clinic', () => {
     const renew = new Date('2026-12-01T00:00:00Z');
     const withinGrace = new Date('2026-12-03T12:00:00Z').getTime();

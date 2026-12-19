@@ -15,7 +15,6 @@ import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { WhatsAppBridgeCard } from '@/components/whatsapp/WhatsAppBridgeCard';
 import { isValidUpiId, MODULE_CATALOG, sanitizeDigits } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { usePermissions } from '@/lib/use-permissions';
@@ -346,7 +345,6 @@ export default function SettingsPage() {
 
           {isClinicAdmin && (
             <TabsContent value="whatsapp">
-              <WhatsAppBridgeCard clinicName={data?.clinic.name} />
             </TabsContent>
           )}
         </Tabs>

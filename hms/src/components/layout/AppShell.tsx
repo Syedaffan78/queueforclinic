@@ -157,7 +157,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             )}
             {!collapsed && (
-              <span className="truncate">{data?.clinic?.name ?? 'QueueFlow HMS'}</span>
+              <span className="truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>
             )}
           </Link>
           <button
@@ -335,7 +335,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href={isSuperAdmin ? '/superadmin' : '/app/dashboard'}
               className="truncate text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
             >
-              {data?.clinic?.name ?? 'QueueFlow OPD'}
+              {data?.clinic?.name ?? 'QueueForClinic'}
             </Link>
           </div>
           <Button
@@ -351,7 +351,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent className="max-w-xs">
             <SheetHeader>
-              <SheetTitle>{data?.clinic?.name ?? 'QueueFlow HMS'}</SheetTitle>
+              <SheetTitle>{data?.clinic?.name ?? 'QueueForClinic'}</SheetTitle>
             </SheetHeader>
             <nav className="flex flex-col gap-1.5">
               {isSuperAdmin ? (

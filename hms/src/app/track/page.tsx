@@ -46,7 +46,7 @@ export default function SelectHospitalTrackPage() {
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-notion-blue)] text-[12px] font-bold text-white">
               QF
             </span>
-            QueueFlow
+            QueueForClinic
           </Link>
           <Link href="/login" className={buttonVariants({ size: 'sm' })}>
             Staff Sign in

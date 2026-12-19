@@ -56,7 +56,7 @@ export default function GlobalErrorPage({
             Application error
           </h1>
           <p style={{ margin: '0 0 20px', fontSize: '14px', lineHeight: 1.55, color: '#615d59' }}>
-            A critical error interrupted QueueFlow HMS. Reload to recover your session safely.
+            A critical error interrupted QueueForClinic. Reload to recover your session safely.
           </p>
           {error.digest ? (
             <p style={{ margin: '0 0 20px', fontSize: '11px', color: '#757575' }}>

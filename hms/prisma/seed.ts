@@ -182,7 +182,7 @@ async function main() {
     tagline: '24x7 Multispeciality OPD & Diagnostics',
     address: '88 Residency Road, Bengaluru 560025',
     brandColor: '#0f766e',
-    plan: 'ULTRA',
+    plan: 'PRO',
     phone: '+91 98450 77880',
     upiId: 'sanjeevani@upi',
     adminEmail: 'admin@sanjeevani.hms',
