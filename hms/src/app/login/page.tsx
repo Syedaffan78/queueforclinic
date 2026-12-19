@@ -8,6 +8,7 @@ import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
 import { Button } from '@/components/ui/button';
 import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { Input } from '@/components/ui/input';
+import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { isValidEmail } from '@/lib/domain';
 
 export default function LoginPage() {
@@ -17,6 +18,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
+  const [forgot, setForgot] = useState(false);
   useEffect(() => { fetch('/api/health').catch(() => {}); }, []); // wake Neon while typing
 
   async function handleSubmit(e: React.FormEvent) {
@@ -96,6 +98,14 @@ export default function LoginPage() {
           </p>
         </div>
 
+        {forgot ? (
+          <div className="space-y-4">
+            <ChangePasswordForm mode="forgot" onDone={() => setForgot(false)} />
+            <button type="button" onClick={() => setForgot(false)} className="w-full text-center text-[13px] font-medium text-[var(--color-graphite)] cursor-pointer">
+              ← Back to sign in
+            </button>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
           <div className="space-y-1.5">
             <label
@@ -169,12 +179,17 @@ export default function LoginPage() {
             <AnimatedIcon icon={ArrowRight} motion="hover-nudge" className="h-4 w-4" />
           </Button>
         </form>
+        )}
 
-        <p className="mt-6 text-center text-[12px] text-[var(--color-stone)]">
-          Automatically routes you to your hospital&apos;s OPD workspace.
-          <br />
-          Forgot password? Ask your Super Admin to reset it.
-        </p>
+        {!forgot && (
+          <p className="mt-6 text-center text-[12px] text-[var(--color-stone)]">
+            Automatically routes you to your hospital&apos;s OPD workspace.
+            <br />
+            <button type="button" onClick={() => setForgot(true)} className="font-medium text-[var(--color-notion-blue)] cursor-pointer">
+              Forgot password? Get a code on email
+            </button>
+          </p>
+        )}
       </main>
 
       <footer className="text-center text-[12px] text-[var(--color-stone)]">

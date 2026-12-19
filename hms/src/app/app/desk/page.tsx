@@ -201,7 +201,7 @@ export default function ReceptionDeskPage() {
       return;
     }
     if (!isValidPhone10(patientPhone)) {
-      setFormError('Please enter a valid 10-digit mobile number.');
+      setFormError('Please enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).');
       return;
     }
     if (patientName.trim().length < 2) {
@@ -793,9 +793,10 @@ export default function ReceptionDeskPage() {
                 <TableBody>
                   {visibleTokens.map((t) => {
                     const waText = encodeURIComponent(
-                      `Hello ${t.patient.name}, your token at ${data?.clinic?.name} is #${padToken(t.tokenNumber)} (${shift}). See your turn live: ${
-                        typeof window !== 'undefined' ? window.location.origin : ''
-                      }/track/${data?.clinic?.slug}?token=${t.tokenNumber}`
+                      `Thank you for booking appointment in ${data?.clinic?.name}
+Name: ${t.patient.name}
+Token: #${padToken(t.tokenNumber)}
+Link: ${typeof window !== 'undefined' ? window.location.origin : ''}/track/${data?.clinic?.slug}?token=${t.tokenNumber}&shift=${shift}`
                     );
                     const waHref = `https://wa.me/${data?.clinic?.countryCode ?? '91'}${t.patient.phone}?text=${waText}`;
                     return (

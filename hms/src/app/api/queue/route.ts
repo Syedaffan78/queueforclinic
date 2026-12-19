@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { InvoiceStatus, PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { computeAvgMins, isCloudApiEnabled, todayKey } from '@/lib/domain';
+import { computeAvgMins, isCloudApiEnabled, isPaymentEnabled, todayKey } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
@@ -177,6 +177,7 @@ export async function POST(req: NextRequest) {
       amountPaid: result.invoice?.total,
       paymentMethod: result.invoice?.paymentMethod ?? result.invoice?.status,
       baseUrl: resolvePublicBaseUrl(req.nextUrl.origin),
+      includeInvoice: isPaymentEnabled(result.clinic),
     };
 
     const payload = buildBookingWhatsAppPayload(waInput);

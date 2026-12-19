@@ -197,6 +197,7 @@ export async function POST(req: NextRequest) {
       amountPaid: result.invoice?.total,
       paymentMethod: paymentEnabled ? result.invoice?.paymentMethod ?? 'UPI' : 'PAY_AT_CLINIC',
       baseUrl: resolvePublicBaseUrl(req.nextUrl.origin),
+      includeInvoice: paymentEnabled,
     };
 
     const whatsapp = buildBookingWhatsAppPayload(waInput);

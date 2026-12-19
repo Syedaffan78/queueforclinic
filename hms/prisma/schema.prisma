@@ -133,6 +133,7 @@ model User {
   doctor          Doctor?
   userPermissions UserPermission[]
   auditLogs       AuditLog[]
+  passwordResetCode PasswordResetCode?
 
   @@index([clinicId])
 }
@@ -318,4 +319,17 @@ model WebhookEvent {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+model PasswordResetCode {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }

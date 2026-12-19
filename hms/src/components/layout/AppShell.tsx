@@ -11,6 +11,7 @@ import {
   BarChart3,
   Command as CommandIcon,
   CreditCard,
+  KeyRound,
   LayoutGrid,
   LogOut,
   Menu,
@@ -41,6 +42,7 @@ const NAV_LINKS = [
   { href: '/app/billing', label: 'Billing', moduleKey: 'OPD_BILLING', icon: CreditCard },
   { href: '/app/analytics', label: 'Analytics', moduleKey: 'OPD_QUEUE', icon: BarChart3 },
   { href: '/app/settings', label: 'Settings', moduleKey: 'SETTINGS', icon: Settings },
+  { href: '/app/change-password', label: 'Change Password', moduleKey: null, icon: KeyRound },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {

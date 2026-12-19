@@ -369,16 +369,11 @@ export async function POST(req: NextRequest) {
     const bookingUrl = `${origin}/book/${clinic.slug}`;
     const trackUrl = `${origin}/track/${clinic.slug}`;
     const copyMessage = [
-      `Namaste ${d.doctorName}, your QueueForClinic is ready for ${clinic.name} (${clinic.plan} plan).`,
-      ``,
+      `Namaste ${d.doctorName}, your QueueForClinic is ready for ${clinic.name}.`,
       `Login: ${loginUrl}`,
-      `Doctor/Admin: ${d.doctorEmail.toLowerCase().trim()} / ${doctorPassword}`,
-      ...receptionists.map((r, i) => `Receptionist (${r.name}): ${r.email.toLowerCase().trim()} / ${recPasswords[i]}`),
-      ``,
-      `Patient booking link: ${bookingUrl}`,
-      `Live queue tracking: ${trackUrl}`,
-      ``,
-      `Please change passwords after first login.`,
+      `Doctor: ${d.doctorEmail.toLowerCase().trim()} / ${doctorPassword}`,
+      ...receptionists.map((r, i) => `Receptionist: ${r.email.toLowerCase().trim()} / ${recPasswords[i]}`),
+      `Patient link: ${trackUrl}`,
     ].join('\n');
     return NextResponse.json(
       { clinic, bookingUrl, trackUrl, loginUrl, copyMessage, credentials: { doctor: { email: d.doctorEmail.toLowerCase().trim(), password: doctorPassword }, receptionists: receptionists.map((r, i) => ({ name: r.name, email: r.email.toLowerCase().trim(), password: recPasswords[i] })) } },
@@ -596,6 +591,15 @@ export async function PATCH(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     await requireSuperAdmin();
+    const email = (req.nextUrl.searchParams.get('email') || '').trim().toLowerCase();
+    if (email) {
+      const user = await db.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, include: { clinic: { select: { id: true, name: true, slug: true } } } });
+      if (!user) return NextResponse.json({ deleted: false, email, reason: 'not found' });
+      if (user.role === 'SUPER_ADMIN') return NextResponse.json({ error: 'Cannot delete superadmin' }, { status: 400 });
+      const info = { email: user.email, name: user.name, role: user.role, clinic: user.clinic };
+      await db.user.delete({ where: { id: user.id } });
+      return NextResponse.json({ deleted: true, ...info });
+    }
     const clinicId = req.nextUrl.searchParams.get('clinicId') || '';
     if (!clinicId) return NextResponse.json({ error: 'clinicId required' }, { status: 400 });
     await db.$transaction(async (tx) => {

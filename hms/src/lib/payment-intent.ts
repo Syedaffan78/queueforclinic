@@ -51,6 +51,7 @@ export async function getSettledBookingByTokenId(
     amountPaid: token.invoice?.total ?? 0,
     paymentMethod: token.invoice?.paymentMethod ?? 'UPI',
     baseUrl,
+    includeInvoice: true,
   });
 
   const hasAutoBridge = Boolean(process.env.WHATSAPP_WEBHOOK_URL || process.env.EVOLUTION_API_URL);
@@ -177,6 +178,7 @@ export async function settlePaymentIntentIdempotent(params: {
     amountPaid: result.invoice?.total,
     paymentMethod: result.invoice?.paymentMethod ?? intent.paymentMethod,
     baseUrl,
+    includeInvoice: true,
   };
 
   const whatsapp = buildBookingWhatsAppPayload(waInput);

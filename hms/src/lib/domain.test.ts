@@ -108,7 +108,7 @@ describe('domain rules', () => {
     expect(parsed?.profileName).toBe('Aarav');
   });
 
-  it('builds WhatsApp booking link with tracking & signed invoice URL', () => {
+  it('builds exact short WhatsApp message, no invoice for Basic/Pro', () => {
     const payload = buildBookingWhatsAppPayload({
       clinicName: 'Sharma Clinic',
       clinicSlug: 'sharma-clinic',
@@ -125,10 +125,11 @@ describe('domain rules', () => {
       paymentMethod: 'CASH',
       baseUrl: 'https://opd.example.com',
     });
+    expect(payload.messageText).toBe(`Thank you for booking appointment in Sharma Clinic\nName: Aarav\nToken: #012\nLink: ${payload.trackUrl}`);
+    expect(payload.invoiceUrl).toBeNull();
 
     expect(payload.whatsappUrl).toContain('https://wa.me/919845011223?text=');
     expect(payload.trackUrl).toContain('/track/sharma-clinic?token=12');
-    expect(payload.invoiceUrl).toContain('/api/billing/inv-123/pdf?sig=');
 
     const sig = signInvoicePublicAccess('inv-123');
     expect(verifyInvoicePublicAccess('inv-123', sig)).toBe(true);

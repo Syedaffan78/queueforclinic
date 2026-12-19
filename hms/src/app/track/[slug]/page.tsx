@@ -3,8 +3,7 @@
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import Link from 'next/link';
-import { Activity, ArrowRight, ChevronDown, Clock, Ticket } from 'lucide-react';
+import { Activity, ChevronDown, Clock, Phone } from 'lucide-react';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -113,10 +112,12 @@ export default function PublicTrackPage() {
             </div>
           </div>
 
-          <Link href={`/book/${slug}`} className={buttonVariants({ size: 'default', className: 'shrink-0' })}>
-            <Ticket className="h-4 w-4" />
-            Book Token
-          </Link>
+          {data.clinic.phone ? (
+            <a href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`} className={buttonVariants({ size: 'default', className: 'shrink-0' })}>
+              <Phone className="h-4 w-4" />
+              Call Reception
+            </a>
+          ) : null}
         </div>
       </header>
 
@@ -165,7 +166,7 @@ export default function PublicTrackPage() {
                     No active wait
                   </p>
                   <p className="text-[13px] text-[var(--color-graphite)]">
-                    Walk right in or book the first token
+                    Call reception to book a token
                   </p>
                 </div>
               )}
@@ -255,7 +256,7 @@ export default function PublicTrackPage() {
             <EmptyState
               mood="calm"
               title="Queue is wide open"
-              description="No patients are waiting right now. Tap Book Token above to grab the first token."
+              description="No patients are waiting right now. Call reception to book a token."
             />
           ) : (
             <div className="space-y-3">
@@ -319,15 +320,15 @@ export default function PublicTrackPage() {
           )}
         </Card>
 
-        {myToken === 0 && (
-          <div className="pt-1 text-center">
-            <Link
-              href={`/book/${slug}`}
-              className={buttonVariants({ variant: 'ghost', size: 'lg', className: 'w-full' })}
+        {data.clinic.phone && (
+          <div className="pt-1">
+            <a
+              href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`}
+              className={buttonVariants({ size: 'lg', className: 'w-full min-h-[52px] text-[15px]' })}
             >
-              Book Your OPD Token Now
-              <AnimatedIcon icon={ArrowRight} motion="hover-nudge" className="h-4 w-4" />
-            </Link>
+              <Phone className="h-4 w-4" />
+              Call reception to book token or any help · {data.clinic.phone}
+            </a>
           </div>
         )}
       </main>

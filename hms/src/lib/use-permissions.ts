@@ -57,6 +57,7 @@ export function usePermissions() {
   const canAccessPage = (href: string): boolean => {
     if (isSuperAdmin) return href.startsWith('/superadmin');
     if (href === '/app/dashboard') return true;
+    if (href === '/app/change-password') return true;
     if (href === '/app/desk') return can('OPD_QUEUE', 'canRead');
     if (href === '/app/doctor') return (isClinicAdmin || isDoctor) && can('OPD_QUEUE', 'canRead');
     if (href === '/app/patients') return can('PATIENT_MASTER', 'canRead');
