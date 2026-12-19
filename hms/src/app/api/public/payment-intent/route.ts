@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { db } from '@/lib/db';
-import { isClinicPaused, isValidPhone10 } from '@/lib/domain';
+import { isClinicPaused, isPaymentEnabled, isValidPhone10 } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 import { getSettledBookingByTokenId } from '@/lib/payment-intent';
 import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -13,7 +13,7 @@ const createIntentSchema = z.object({
   slug: z.string().min(1),
   doctorId: z.string().min(1),
   patientName: z.string().trim().min(2).max(80),
-  patientPhone: z.string().refine(isValidPhone10, 'Enter a valid 10-digit mobile number'),
+  patientPhone: z.string().refine(isValidPhone10, 'Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9)'),
   shift: z.enum(['Morning', 'Evening']).default('Morning'),
   paymentMethod: z.enum(['UPI', 'CARD']).default('UPI'),
 });
@@ -90,10 +90,13 @@ export async function POST(req: NextRequest) {
 
     const clinic = await db.clinic.findUnique({
       where: { slug: d.slug },
-      select: { id: true, name: true, status: true, renewsAt: true, graceDays: true, opdBookingOpen: true, upiId: true },
+      select: { id: true, name: true, status: true, renewsAt: true, graceDays: true, opdBookingOpen: true, upiId: true, plan: true, paymentGatewayEnabled: true },
     });
     if (!clinic || isClinicPaused(clinic)) {
       return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
+    }
+    if (!isPaymentEnabled(clinic)) {
+      return NextResponse.json({ error: 'Online payment is not enabled for this clinic. Please get your token and pay at the clinic.' }, { status: 403 });
     }
     if (!clinic.opdBookingOpen) {
       return NextResponse.json(

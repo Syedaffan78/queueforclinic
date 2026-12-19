@@ -128,7 +128,6 @@ export default function SettingsPage() {
             <TabsTrigger value="doctors">Doctors ({data?.doctors.length ?? 0}/{data?.clinic.maxDoctors ?? 1})</TabsTrigger>
             <TabsTrigger value="staff">Staff ({data?.staff.length ?? 0})</TabsTrigger>
             <TabsTrigger value="clinic">Profile</TabsTrigger>
-            {isClinicAdmin && <TabsTrigger value="whatsapp">WhatsApp Live</TabsTrigger>}
           </TabsList>
 
           {/* Tab 1: Frappe-style Role Permissions */}
@@ -297,7 +296,7 @@ export default function SettingsPage() {
                   <Input id="clinic-name" value={clinicForm.name} onChange={(e) => setClinicForm({ ...clinicForm, name: e.target.value })} required />
                 </div>
                 <div>
-                  <label htmlFor="clinic-phone" className="mb-1 block text-[12px] font-medium text-[#615d59]">Contact Phone (10 digits)</label>
+                  <label htmlFor="clinic-phone" className="mb-1 block text-[12px] font-medium text-[#615d59]">WhatsApp Number (10 digits, starts 6-9)</label>
                   <Input
                     id="clinic-phone"
                     type="tel"
@@ -308,20 +307,6 @@ export default function SettingsPage() {
                     placeholder="9845077880"
                     className="tabular-nums"
                   />
-                </div>
-                <div>
-                  <label htmlFor="clinic-upi" className="mb-1 block text-[12px] font-medium text-[#615d59]">UPI ID (for Invoice &amp; Booking QR)</label>
-                  <Input
-                    id="clinic-upi"
-                    value={clinicForm.upiId}
-                    onChange={(e) => setClinicForm({ ...clinicForm, upiId: e.target.value.replace(/\s+/g, '') })}
-                    placeholder="hospital@upi"
-                  />
-                  {clinicForm.upiId && !isValidUpiId(clinicForm.upiId) && (
-                    <p className="mt-1 text-[11px] font-medium text-[var(--color-vermillion)]">
-                      Enter a valid UPI ID (e.g. hospital@okaxis)
-                    </p>
-                  )}
                 </div>
                 <div>
                   <label htmlFor="clinic-hours" className="mb-1 block text-[12px] font-medium text-[#615d59]">OPD Hours</label>
@@ -343,10 +328,6 @@ export default function SettingsPage() {
             </Card>
           </TabsContent>
 
-          {isClinicAdmin && (
-            <TabsContent value="whatsapp">
-            </TabsContent>
-          )}
         </Tabs>
 
         <Dialog open={docDialog} onOpenChange={setDocDialog}>

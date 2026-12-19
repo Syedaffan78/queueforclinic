@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { InvoiceStatus, PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { computeAvgMins, todayKey } from '@/lib/domain';
+import { computeAvgMins, isCloudApiEnabled, todayKey } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
@@ -20,7 +20,7 @@ export const maxDuration = 30;
 const createTokenSchema = z.object({
   doctorId: z.string().min(1),
   patientName: z.string().min(1).max(80),
-  patientPhone: z.string().regex(/^\d{10}$/, 'Enter a valid 10-digit mobile number'),
+  patientPhone: z.string().regex(/^[6-9]\d{9}$/, 'Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9)'),
   preferredLang: z.string().optional(),
   gender: z.string().max(20).optional(),
   age: z.number().int().min(0).max(120).nullable().optional(),
@@ -180,7 +180,7 @@ export async function POST(req: NextRequest) {
     };
 
     const payload = buildBookingWhatsAppPayload(waInput);
-    const hasAutoBridge = Boolean(process.env.WHATSAPP_WEBHOOK_URL || process.env.EVOLUTION_API_URL);
+    const hasAutoBridge = isCloudApiEnabled(result.clinic) && Boolean(process.env.WHATSAPP_WEBHOOK_URL || process.env.EVOLUTION_API_URL || process.env.WHATSAPP_CLOUD_API_TOKEN);
 
     if (hasAutoBridge) {
       void (async () => {
@@ -198,7 +198,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json(
-      { ...result, whatsapp: { ...payload, autoSent: hasAutoBridge } },
+      { ...result, whatsapp: { ...payload, autoSent: hasAutoBridge, messagingMode: isCloudApiEnabled(result.clinic) ? 'CLOUD_API' : 'WA_ME' } },
       { status: 201 }
     );
   } catch (err) {

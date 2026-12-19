@@ -5,6 +5,8 @@ import {
   formatInvoiceNo,
   formatOpdHoursFromShifts,
   isClinicPaused,
+  isCloudApiEnabled,
+  isPaymentEnabled,
   isPaymentEnabledPlan,
   isValidEmail,
   isValidPaymentRef,
@@ -33,6 +35,15 @@ describe('domain rules', () => {
     expect(isPaymentEnabledPlan('BASIC')).toBe(false);
     expect(isPaymentEnabledPlan('PRO')).toBe(false);
     expect(isPaymentEnabledPlan('ULTRA')).toBe(true);
+    expect(PLAN_ENTITLEMENTS.BASIC.priceMonthlyInr).toBe(2499);
+    expect(PLAN_ENTITLEMENTS.PRO.priceMonthlyInr).toBe(4999);
+    expect(PLAN_ENTITLEMENTS.ULTRA.priceMonthlyInr).toBe(8999);
+    // Ultra toggles: plan alone is not enough, superadmin flag required
+    expect(isPaymentEnabled({ plan: 'ULTRA', paymentGatewayEnabled: false })).toBe(false);
+    expect(isPaymentEnabled({ plan: 'ULTRA', paymentGatewayEnabled: true })).toBe(true);
+    expect(isPaymentEnabled({ plan: 'PRO', paymentGatewayEnabled: true })).toBe(false);
+    expect(isCloudApiEnabled({ plan: 'ULTRA', whatsappCloudApiEnabled: true })).toBe(true);
+    expect(isCloudApiEnabled({ plan: 'BASIC', whatsappCloudApiEnabled: true })).toBe(false);
   });
   it('enforces 3-day grace period before pausing clinic', () => {
     const renew = new Date('2026-12-01T00:00:00Z');
@@ -129,13 +140,19 @@ describe('domain rules', () => {
     expect(isValidPhone10('9845011223')).toBe(true);
     expect(isValidPhone10('984501122')).toBe(false);
     expect(isValidPhone10('0000000000')).toBe(false);
+    expect(isValidPhone10('5123456789')).toBe(false);
+    expect(isValidPhone10('6123456789')).toBe(true);
+    expect(isValidPhone10('7123456789')).toBe(true);
+    expect(isValidPhone10('8123456789')).toBe(true);
+    expect(isValidPhone10('+91 99165 12356')).toBe(true);
+    expect(isValidPhone10('09916512356')).toBe(true);
     expect(isValidEmail('admin@sanjeevani.hms')).toBe(true);
     expect(isValidEmail('not-an-email')).toBe(false);
     expect(isValidUpiId('clinic@okaxis')).toBe(true);
     expect(isValidUpiId('invalid-upi')).toBe(false);
     expect(isValidSlug('sanjeevani-hospital')).toBe(true);
     expect(isValidSlug('Bad Slug!')).toBe(false);
-    expect(sanitizeDigits('+91 98abc45011223', 10)).toBe('9198450112');
+    expect(sanitizeDigits('+91 98450 11223', 10)).toBe('9845011223');
     expect(isValidPaymentRef('UPI', '435219876543')).toBe(true);
     expect(isValidPaymentRef('UPI', '123')).toBe(false);
     expect(isValidPaymentRef('CARD', '4829')).toBe(true);

@@ -70,6 +70,9 @@ interface ClinicRow {
   logoUrl: string;
   brandColor: string;
   upiId: string;
+  city?: string;
+  paymentGatewayEnabled?: boolean;
+  whatsappCloudApiEnabled?: boolean;
   plan: 'BASIC' | 'PRO' | 'ULTRA';
   status: 'ACTIVE' | 'SUSPENDED';
   renewsAt: string;
@@ -168,6 +171,18 @@ export default function SuperAdminPage() {
   ]);
 
   const [newRec, setNewRec] = useState<ReceptionistDraft>(makeReceptionist('FRONT_DESK'));
+  const [quick, setQuick] = useState({ name: '', city: '', address: '', doctorName: '', doctorSpecialty: 'General Physician', timings: '', doctorFee: 500, doctorEmail: '', receptionistName: '', receptionistEmail: '', whatsappNumber: '', plan: 'BASIC' as 'BASIC' | 'PRO' | 'ULTRA' });
+  const [copyMessage, setCopyMessage] = useState('');
+  const quickMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/superadmin/clinics', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...quick, doctorFee: Number(quick.doctorFee) || 0 }) });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(typeof body?.error === 'string' ? body.error : 'Could not create clinic');
+      return body;
+    },
+    onSuccess: (body) => { setCopyMessage(body.copyMessage || ''); qc.invalidateQueries({ queryKey: ['superadmin-clinics'] }); toast.success('Clinic ready — copy the message below'); },
+    onError: (err: Error) => toast.error(err.message),
+  });
 
   const { data, isLoading, error } = useQuery<{ clinics: ClinicRow[] }>({
     queryKey: ['superadmin-clinics'],
@@ -280,6 +295,36 @@ export default function SuperAdminPage() {
             Add Hospital & Staff
           </Button>
         </div>
+
+        <Card surface="white" className="space-y-3 p-4">
+          <h2 className="text-[18px] font-semibold">Create clinic (superadmin only)</h2>
+          <p className="text-[13px] text-[#707070]">Fill hospital details, one submit creates Doctor/Admin + Receptionist logins and booking link. Basic/Pro: wa.me, no payment. Ultra toggles below per clinic.</p>
+          <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); if (quick.whatsappNumber && !isValidPhone10(quick.whatsappNumber)) { toast.error('Enter a valid Indian WhatsApp number (10 digits starting 6, 7, 8 or 9)'); return; } quickMutation.mutate(); }}>
+            <Input placeholder="Clinic name *" value={quick.name} onChange={(e) => setQuick({ ...quick, name: e.target.value })} required />
+            <Input placeholder="City" value={quick.city} onChange={(e) => setQuick({ ...quick, city: e.target.value })} />
+            <Input placeholder="Address" value={quick.address} onChange={(e) => setQuick({ ...quick, address: e.target.value })} />
+            <Input placeholder="Doctor name *" value={quick.doctorName} onChange={(e) => setQuick({ ...quick, doctorName: e.target.value })} required />
+            <Input placeholder="Speciality" value={quick.doctorSpecialty} onChange={(e) => setQuick({ ...quick, doctorSpecialty: e.target.value })} />
+            <Input placeholder="Timings e.g. 9:30 AM - 1:30 PM" value={quick.timings} onChange={(e) => setQuick({ ...quick, timings: e.target.value })} />
+            <Input type="number" placeholder="Fee ₹" value={quick.doctorFee} onChange={(e) => setQuick({ ...quick, doctorFee: Number(e.target.value) })} />
+            <Input type="email" placeholder="Doctor email *" value={quick.doctorEmail} onChange={(e) => setQuick({ ...quick, doctorEmail: e.target.value })} required />
+            <Input placeholder="Receptionist name *" value={quick.receptionistName} onChange={(e) => setQuick({ ...quick, receptionistName: e.target.value })} required />
+            <Input type="email" placeholder="Receptionist email *" value={quick.receptionistEmail} onChange={(e) => setQuick({ ...quick, receptionistEmail: e.target.value })} required />
+            <Input type="tel" inputMode="numeric" placeholder="WhatsApp 10-digit (6-9)" value={quick.whatsappNumber} onChange={(e) => setQuick({ ...quick, whatsappNumber: e.target.value.replace(/\D/g, '').slice(-10) })} />
+            <select aria-label="Plan" className="h-10 rounded-[8px] border border-black/[0.12] px-3 text-[14px]" value={quick.plan} onChange={(e) => setQuick({ ...quick, plan: e.target.value as typeof quick.plan })}>
+              <option value="BASIC">Basic · ₹2,499/mo</option>
+              <option value="PRO">Pro · ₹4,999/mo</option>
+              <option value="ULTRA">Ultra · ₹8,999/mo</option>
+            </select>
+            <Button type="submit" disabled={quickMutation.isPending} className="sm:col-span-3">{quickMutation.isPending ? 'Creating…' : 'Create clinic + logins'}</Button>
+          </form>
+          {copyMessage && (
+            <div className="space-y-2">
+              <textarea readOnly value={copyMessage} rows={10} className="w-full rounded-[10px] border border-black/[0.1] p-3 text-[13px]" aria-label="Message to send doctor" />
+              <Button size="sm" onClick={() => { void navigator.clipboard.writeText(copyMessage); toast.success('Copied'); }}>Copy message for doctor</Button>
+            </div>
+          )}
+        </Card>
 
         <Card surface="white">
           {isLoading ? (
@@ -526,9 +571,9 @@ export default function SuperAdminPage() {
                         value={form.plan}
                         onChange={(e) => setForm({ ...form, plan: e.target.value as 'BASIC' | 'PRO' | 'ULTRA' })}
                       >
-                        <option value="BASIC">Basic · ₹3,999/mo</option>
-                        <option value="PRO">Pro · ₹5,999/mo</option>
-                        <option value="ULTRA">Ultra · ₹14,999/mo</option>
+                        <option value="BASIC">Basic · ₹2,499/mo</option>
+                        <option value="PRO">Pro · ₹4,999/mo</option>
+                        <option value="ULTRA">Ultra · ₹8,999/mo</option>
                       </select>
                       <p className="mt-1 text-[11px] text-[var(--color-stone)] tabular-nums">
                         {PLAN_ENTITLEMENTS[form.plan].maxDoctors} doctor(s) · {PLAN_ENTITLEMENTS[form.plan].dailyTokenCap} tokens/day
@@ -1077,6 +1122,22 @@ export default function SuperAdminPage() {
                       <option value="PRO">PRO</option>
                       <option value="ULTRA">ULTRA</option>
                     </select>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <p className="text-[12px] font-medium uppercase tracking-wider text-[#707070]">Ultra controls (superadmin only)</p>
+                    {([
+                      ['Payment Gateway', 'paymentGatewayEnabled', selected.paymentGatewayEnabled],
+                      ['WhatsApp Cloud API', 'whatsappCloudApiEnabled', selected.whatsappCloudApiEnabled],
+                    ] as const).map(([label, key, val]) => (
+                      <div key={key} className="flex items-center justify-between rounded-[10px] border border-black/[0.08] bg-white p-3">
+                        <div>
+                          <div className="text-[14px] font-medium">{label}</div>
+                          <div className="text-[12px] text-[#707070]">{selected.plan === 'ULTRA' ? 'One click on/off for this clinic' : 'Ultra plan only — Basic/Pro use wa.me, pay at clinic'}</div>
+                        </div>
+                        <Switch aria-label={label} checked={selected.plan === 'ULTRA' && Boolean(val)} disabled={selected.plan !== 'ULTRA'} onCheckedChange={(checked) => patchMutation.mutate({ clinicId: selected.id, [key]: checked })} />
+                      </div>
+                    ))}
                   </div>
 
                   <div className="space-y-2.5">
