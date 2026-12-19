@@ -18,6 +18,7 @@ import {
 import { requireSuperAdmin } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { verifyEmailDeliverable } from '@/lib/email-server';
+import { resolvePublicBaseUrl } from '@/lib/whatsapp';
 
 async function sendWelcomeEmail(params: Parameters<typeof import('@/lib/email').sendWelcomeEmail>[0]) {
   try { const m = await import('@/lib/email'); return await m.sendWelcomeEmail(params); } catch { return { sent: false }; }
@@ -341,7 +342,8 @@ export async function POST(req: NextRequest) {
       return created;
     });
 
-    const loginUrl = `${req.nextUrl.origin}/login`;
+    const origin = resolvePublicBaseUrl(req.nextUrl.origin);
+    const loginUrl = `${origin}/login`;
     void Promise.resolve().then(() => sendWelcomeEmail({
       to: d.doctorEmail.toLowerCase().trim(),
       recipientName: d.doctorName,
@@ -365,7 +367,6 @@ export async function POST(req: NextRequest) {
       })).catch(() => undefined);
     });
 
-    const origin = req.nextUrl.origin;
     const bookingUrl = `${origin}/book/${clinic.slug}`;
     const trackUrl = `${origin}/track/${clinic.slug}`;
     const copyMessage = [

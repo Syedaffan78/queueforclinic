@@ -796,7 +796,7 @@ export default function ReceptionDeskPage() {
                       `Thank you for booking appointment in ${data?.clinic?.name}
 Name: ${t.patient.name}
 Token: #${padToken(t.tokenNumber)}
-Link: ${typeof window !== 'undefined' ? window.location.origin : ''}/track/${data?.clinic?.slug}?token=${t.tokenNumber}&shift=${shift}`
+Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '')}/track/${data?.clinic?.slug}?token=${t.tokenNumber}&shift=${shift}`
                     );
                     const waHref = `https://wa.me/${data?.clinic?.countryCode ?? '91'}${t.patient.phone}?text=${waText}`;
                     return (
