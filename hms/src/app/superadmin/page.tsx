@@ -171,11 +171,12 @@ export default function SuperAdminPage() {
   ]);
 
   const [newRec, setNewRec] = useState<ReceptionistDraft>(makeReceptionist('FRONT_DESK'));
-  const [quick, setQuick] = useState({ name: '', city: '', address: '', doctorName: '', doctorSpecialty: 'General Physician', timings: '', doctorFee: 500, doctorEmail: '', receptionistName: '', receptionistEmail: '', whatsappNumber: '', plan: 'BASIC' as 'BASIC' | 'PRO' | 'ULTRA' });
+  const [quick, setQuick] = useState({ name: '', city: '', address: '', doctorName: '', doctorSpecialty: 'General Physician', morningStart: '09:30', morningEnd: '13:00', eveningEnabled: true, eveningStart: '17:30', eveningEnd: '20:30', doctorFee: 500, doctorEmail: '', receptionistName: '', receptionistEmail: '', whatsappNumber: '', plan: 'BASIC' as 'BASIC' | 'PRO' | 'ULTRA' });
   const [copyMessage, setCopyMessage] = useState('');
   const quickMutation = useMutation({
     mutationFn: async () => {
-      const payload = JSON.stringify({ ...quick, doctorFee: Number(quick.doctorFee) || 0 });
+      const { morningStart, morningEnd, eveningEnabled, eveningStart, eveningEnd, ...quickRest } = quick;
+      const payload = JSON.stringify({ ...quickRest, doctorFee: Number(quick.doctorFee) || 0, shiftTimings: { Morning: { start: morningStart, end: morningEnd, enabled: true }, Evening: { start: eveningStart, end: eveningEnd, enabled: eveningEnabled } } });
       let lastErr: Error | null = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
@@ -317,7 +318,13 @@ export default function SuperAdminPage() {
             <Input placeholder="Address" value={quick.address} onChange={(e) => setQuick({ ...quick, address: e.target.value })} />
             <Input placeholder="Doctor name *" value={quick.doctorName} onChange={(e) => setQuick({ ...quick, doctorName: e.target.value })} required />
             <Input placeholder="Speciality" value={quick.doctorSpecialty} onChange={(e) => setQuick({ ...quick, doctorSpecialty: e.target.value })} />
-            <Input placeholder="Timings e.g. 9:30 AM - 1:30 PM" value={quick.timings} onChange={(e) => setQuick({ ...quick, timings: e.target.value })} />
+            <label className="grid gap-1 text-[12px] text-[#707070]">Morning start<Input type="time" value={quick.morningStart} onChange={(e) => setQuick({ ...quick, morningStart: e.target.value })} required /></label>
+            <label className="grid gap-1 text-[12px] text-[#707070]">Morning end<Input type="time" value={quick.morningEnd} onChange={(e) => setQuick({ ...quick, morningEnd: e.target.value })} required /></label>
+            <label className="flex items-center gap-2 text-[13px]"><Switch checked={quick.eveningEnabled} onCheckedChange={(v) => setQuick({ ...quick, eveningEnabled: v })} /> Evening shift</label>
+            {quick.eveningEnabled && (<>
+              <label className="grid gap-1 text-[12px] text-[#707070]">Evening start<Input type="time" value={quick.eveningStart} onChange={(e) => setQuick({ ...quick, eveningStart: e.target.value })} required /></label>
+              <label className="grid gap-1 text-[12px] text-[#707070]">Evening end<Input type="time" value={quick.eveningEnd} onChange={(e) => setQuick({ ...quick, eveningEnd: e.target.value })} required /></label>
+            </>)}
             <Input type="number" placeholder="Fee ₹" value={quick.doctorFee} onChange={(e) => setQuick({ ...quick, doctorFee: Number(e.target.value) })} />
             <Input type="email" placeholder="Doctor email *" value={quick.doctorEmail} onChange={(e) => setQuick({ ...quick, doctorEmail: e.target.value })} required />
             <Input placeholder="Receptionist name *" value={quick.receptionistName} onChange={(e) => setQuick({ ...quick, receptionistName: e.target.value })} required />
