@@ -23,6 +23,7 @@ import {
   type TrackLang,
 } from '@/lib/track-i18n';
 import { useQueueStream } from '@/lib/use-queue-stream';
+import { useNeonQueueRealtime } from '@/lib/use-neon-queue-realtime';
 
 interface PublicQueueData {
   clinic: { slug: string; name: string; phone: string; opdHours: string; logoUrl?: string; brandColor?: string };
@@ -115,6 +116,7 @@ export default function PublicTrackPage() {
   };
 
   useQueueStream({ slug, queryKey: ['public-queue'] });
+  useNeonQueueRealtime(slug, dt, shift);
 
   const { data, isLoading, error, refetch, isFetching } = useQuery<PublicQueueData>({
     queryKey: ['public-queue', slug, dt, shift],
