@@ -837,15 +837,6 @@ export default function SuperAdminPage() {
                     <span className="text-[13px] font-medium text-[var(--color-graphite)]">
                       Receptionist name (same clinic login)
                     </span>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="subtle"
-                      onClick={() => setReceptionists((prev) => [...prev, makeReceptionist('FRONT_DESK')])}
-                    >
-                      <UserPlus className="h-3.5 w-3.5" />
-                      Add Receptionist
-                    </Button>
                   </div>
 
                   {receptionists.map((rec, idx) => (
@@ -883,7 +874,7 @@ export default function SuperAdminPage() {
                             required
                           />
                         </div>
-                        <div>
+                        {false && <div>
                           <label className="mb-1 block text-[11px] font-medium text-[var(--color-stone)]">
                             Login Email *
                           </label>
@@ -898,8 +889,8 @@ export default function SuperAdminPage() {
                             }
                             required
                           />
-                        </div>
-                        <div>
+                        </div>}
+                        {false && <div>
                           <label className="mb-1 block text-[11px] font-medium text-[var(--color-stone)]">
                             Password (min 8) *
                           </label>
@@ -915,7 +906,7 @@ export default function SuperAdminPage() {
                             }
                             required
                           />
-                        </div>
+                        </div>}
                       </div>
 
                       <div className="flex items-end justify-between gap-3">
@@ -1343,8 +1334,8 @@ export default function SuperAdminPage() {
                     ))}
                   </div>
 
-                  <div className="rounded-[10px] border border-black/[0.08] bg-[#fafaf9] p-3 space-y-2.5">
-                    <p className="text-[12px] font-semibold">Add Receptionist to {selected.name}</p>
+                  {false && <div className="rounded-[10px] border border-black/[0.08] bg-[#fafaf9] p-3 space-y-2.5">
+                    <p className="text-[12px] font-semibold">Add Receptionist to {selected?.name}</p>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <Input
                         placeholder="Name"
@@ -1387,7 +1378,7 @@ export default function SuperAdminPage() {
                       disabled={!newRec.name || !newRec.email || newRec.password.length < 8}
                       onClick={() => {
                         patchMutation.mutate({
-                          clinicId: selected.id,
+                          clinicId: selected?.id || '',
                           addReceptionist: {
                             name: newRec.name,
                             email: newRec.email,
@@ -1401,7 +1392,7 @@ export default function SuperAdminPage() {
                       <UserPlus className="h-3.5 w-3.5" />
                       Add & Enable Login
                     </Button>
-                  </div>
+                  </div>}
                 </TabsContent>
 
                 <TabsContent value="branding" className="mt-4 space-y-3">
