@@ -317,15 +317,11 @@ export default function SuperAdminPage() {
             </p>
             <h1 className="text-[36px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">Hospitals</h1>
           </div>
-          <Button onClick={() => setNewOpen(true)}>
-            <AnimatedIcon icon={Plus} className="h-4 w-4" />
-            Add Hospital & Staff
-          </Button>
         </div>
 
         <Card surface="white" className="space-y-3 p-4">
           <h2 className="text-[18px] font-semibold">Create clinic (superadmin only)</h2>
-          <p className="text-[13px] text-[#707070]">Fill hospital details, one submit creates one clinic login shared by doctor + receptionist, Admin PIN and booking link. Basic/Pro: wa.me, no payment. Ultra toggles below per clinic.</p>
+          <p className="text-[13px] text-[#707070]">Fill hospital details, one submit creates one clinic login shared by doctor + receptionist, Admin PIN and patient track link. Basic/Pro: wa.me, no payment. Ultra is coming soon.</p>
           <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); if (quick.whatsappNumber && !isValidPhone10(quick.whatsappNumber)) { toast.error('Enter a valid Indian WhatsApp number (10 digits starting 6, 7, 8 or 9)'); return; } quickMutation.mutate(); }}>
             <Input placeholder="Clinic name *" value={quick.name} onChange={(e) => setQuick({ ...quick, name: e.target.value })} required />
             <Input placeholder="City" value={quick.city} onChange={(e) => setQuick({ ...quick, city: e.target.value })} />
@@ -347,7 +343,7 @@ export default function SuperAdminPage() {
             <select aria-label="Plan" className="h-10 rounded-[8px] border border-black/[0.12] px-3 text-[14px]" value={quick.plan} onChange={(e) => setQuick({ ...quick, plan: e.target.value as typeof quick.plan })}>
               <option value="BASIC">Basic · ₹2,499/mo</option>
               <option value="PRO">Pro · ₹4,999/mo</option>
-              <option value="ULTRA">Ultra · ₹8,999/mo</option>
+              <option value="ULTRA" disabled>Ultra · ₹8,999/mo — Coming Soon</option>
             </select>
             <Button type="submit" disabled={quickMutation.isPending} className="sm:col-span-3">{quickMutation.isPending ? 'Creating…' : 'Create clinic + single login'}</Button>
           </form>
@@ -606,7 +602,7 @@ export default function SuperAdminPage() {
                       >
                         <option value="BASIC">Basic · ₹2,499/mo</option>
                         <option value="PRO">Pro · ₹4,999/mo</option>
-                        <option value="ULTRA">Ultra · ₹8,999/mo</option>
+                        <option value="ULTRA" disabled>Ultra · ₹8,999/mo — Coming Soon</option>
                       </select>
                       <p className="mt-1 text-[11px] text-[var(--color-stone)] tabular-nums">
                         {PLAN_ENTITLEMENTS[form.plan].maxDoctors} doctor(s) · {PLAN_ENTITLEMENTS[form.plan].dailyTokenCap} tokens/day
@@ -1145,7 +1141,7 @@ export default function SuperAdminPage() {
                     >
                       <option value="BASIC">BASIC</option>
                       <option value="PRO">PRO</option>
-                      <option value="ULTRA">ULTRA</option>
+                      <option value="ULTRA" disabled>ULTRA — Coming Soon</option>
                     </select>
                   </div>
 
@@ -1395,7 +1391,7 @@ export default function SuperAdminPage() {
 
                 <TabsContent value="branding" className="mt-4 space-y-3">
                   <p className="text-[12px] text-[#707070]">
-                    Upload a new hospital logo or update the invoice & booking accent color.
+                    Upload a new hospital logo or update the invoice & track accent color.
                   </p>
                   <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-dashed border-black/[0.2] bg-[#fafaf9] px-4 text-[13px]">
                     <Upload className="h-4 w-4" />

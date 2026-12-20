@@ -67,4 +67,16 @@ describe('strict UI regressions', () => {
     expect(desk).toContain('Patient Track');
     expect(desk).not.toContain('/book/');
   });
+
+  it('superadmin Ultra coming soon, no duplicate add button, track wording', () => {
+    const page = read('../app/superadmin/page.tsx');
+    const route = read('../app/api/superadmin/clinics/route.ts');
+    expect(page).not.toContain('Add Hospital & Staff');
+    expect(page).toContain('Ultra · ₹8,999/mo — Coming Soon');
+    expect(page).toContain('value="ULTRA" disabled');
+    expect(page).toContain('patient track link');
+    expect(page).not.toContain('booking link');
+    expect(route).toContain("v !== 'ULTRA'");
+    expect(route).toContain('Ultra plan is coming soon');
+  });
 });

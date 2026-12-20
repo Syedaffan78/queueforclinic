@@ -374,8 +374,15 @@ export function isSafeLogoUrl(
   const v = String(raw || '').trim();
   if (!v) return allowEmpty;
 
-  if (/^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(v)) {
-    return v.length <= MAX_LOGO_DATA_URI_LEN;
+  const dataUri = v.match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/i);
+  if (dataUri) {
+    if (v.length > MAX_LOGO_DATA_URI_LEN) return false;
+    const kind = dataUri[1].toLowerCase();
+    const b64 = dataUri[2];
+    // Magic-byte check: decoded header must match the declared image type.
+    if (kind === 'png') return b64.startsWith('iVBORw0KGgo');
+    if (kind === 'jpeg' || kind === 'jpg') return b64.startsWith('/9j/');
+    return b64.startsWith('UklGR'); // webp RIFF header
   }
   if (v.length > 2048) return false;
   if (allowRelative && v.startsWith('/') && !v.startsWith('//')) {
