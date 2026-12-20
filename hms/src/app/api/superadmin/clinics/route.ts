@@ -50,7 +50,7 @@ const createClinicSchema = z.object({
   whatsappCloudApiEnabled: z.boolean().optional(),
   receptionistName: z.string().trim().min(2).max(80).optional(),
   receptionistEmail: z.string().trim().email('Enter a valid receptionist email').optional(),
-  plan: z.nativeEnum(PlanTier),
+  plan: z.nativeEnum(PlanTier).refine((v) => v !== 'ULTRA', 'Ultra plan is coming soon and cannot be selected yet'),
   phone: z.string().optional(),
   address: z.string().optional(),
   tagline: z.string().optional(),
@@ -95,7 +95,7 @@ const patchClinicSchema = z.object({
     })
     .optional(),
   status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
-  plan: z.nativeEnum(PlanTier).optional(),
+  plan: z.nativeEnum(PlanTier).refine((v) => v !== 'ULTRA', 'Ultra plan is coming soon and cannot be selected yet').optional(),
   extendDays: z.number().int().min(1).max(365).optional(),
   paymentGatewayEnabled: z.boolean().optional(),
   whatsappCloudApiEnabled: z.boolean().optional(),
@@ -240,8 +240,8 @@ const emailsToCheck=[clinicEmail];
           plan: d.plan,
           phone: whatsappNumber,
           city: d.city ?? '',
-          paymentGatewayEnabled: d.plan === 'ULTRA' && d.paymentGatewayEnabled === true,
-          whatsappCloudApiEnabled: d.plan === 'ULTRA' && d.whatsappCloudApiEnabled === true,
+          paymentGatewayEnabled: false,
+          whatsappCloudApiEnabled: false,
           address: d.address ?? '',
           tagline: d.tagline ?? '',
           logoUrl: d.logoUrl ?? '',
@@ -474,10 +474,8 @@ export async function PATCH(req: NextRequest) {
       updateData.plan = d.plan;
       updateData.maxDoctors = ent.maxDoctors;
       updateData.dailyTokenCap = ent.dailyTokenCap;
-      if (d.plan !== 'ULTRA') {
-        updateData.paymentGatewayEnabled = false;
-        updateData.whatsappCloudApiEnabled = false;
-      }
+      updateData.paymentGatewayEnabled = false;
+      updateData.whatsappCloudApiEnabled = false;
     }
     // Ultra toggles: superadmin only, auto-off on Basic/Pro
     if (d.paymentGatewayEnabled !== undefined) {
