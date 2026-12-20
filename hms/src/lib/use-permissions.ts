@@ -59,11 +59,11 @@ export function usePermissions() {
     if (href === '/app/dashboard') return true;
     if (href === '/app/change-password') return true;
     if (href === '/app/desk') return can('OPD_QUEUE', 'canRead');
-    if (href === '/app/doctor') return (isClinicAdmin || isDoctor) && can('OPD_QUEUE', 'canRead');
+    if (href === '/app/doctor') return can('OPD_QUEUE', 'canRead');
     if (href === '/app/patients') return can('PATIENT_MASTER', 'canRead');
 if (href === '/app/billing') return can('OPD_BILLING', 'canRead');
     if (href === '/app/analytics') return can('OPD_QUEUE', 'canRead');
-    if (href === '/app/settings') return isClinicAdmin && can('SETTINGS', 'canRead');
+    if (href === '/app/settings') return can('SETTINGS', 'canRead');
     return false;
   };
 

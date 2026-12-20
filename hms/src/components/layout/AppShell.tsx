@@ -31,6 +31,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { CommandPalette } from '@/components/layout/CommandPalette';
+import { AdminPinGate } from '@/components/layout/AdminPinGate';
 import { usePermissions, type MePermissionsResponse } from '@/lib/use-permissions';
 import { cn } from '@/lib/utils';
 
@@ -400,7 +401,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Sheet>
 
         <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-8 sm:py-8">
-          {children}
+          {['/app/settings','/app/analytics','/app/billing'].some((x)=>pathname.startsWith(x)) ? <AdminPinGate>{children}</AdminPinGate> : children}
         </main>
       </div>
 

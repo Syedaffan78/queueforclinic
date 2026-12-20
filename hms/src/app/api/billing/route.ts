@@ -5,6 +5,7 @@ import { acquireTxLock, db } from '@/lib/db';
 import { todayKey } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
 import { requireTenantSession } from '@/lib/guard';
+import { requireAdminPin } from '@/lib/admin-pin';
 import { apiError } from '@/lib/http';
 import { nextClinicInvoiceNo, QueueError } from '@/lib/queue';
 
@@ -30,9 +31,9 @@ const settleInvoiceSchema = z.object({
   paymentMethod: z.nativeEnum(PaymentMethod),
 });
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('OPD_BILLING', 'canRead');
+    const { clinicId } = await requireTenantSession('OPD_BILLING', 'canRead'); await requireAdminPin(req, clinicId);
     const [clinic, invoices] = await Promise.all([
       db.clinic.findUniqueOrThrow({
         where: { id: clinicId },
@@ -73,7 +74,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('OPD_BILLING', 'canCreate');
+    const { clinicId } = await requireTenantSession('OPD_BILLING', 'canCreate'); await requireAdminPin(req, clinicId);
     const parsed = createInvoiceSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
@@ -120,7 +121,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canUpdate');
+    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canUpdate'); await requireAdminPin(req, clinicId);
     const parsed = settleInvoiceSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });

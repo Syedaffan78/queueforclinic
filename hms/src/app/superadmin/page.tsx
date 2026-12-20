@@ -165,13 +165,14 @@ export default function SuperAdminPage() {
     doctorDefaultMins: 10,
     doctorEmail: '',
     doctorPassword: '',
+    adminPin: '',
   });
   const [receptionists, setReceptionists] = useState<ReceptionistDraft[]>([
     makeReceptionist('SENIOR_RECEPTIONIST'),
   ]);
 
   const [newRec, setNewRec] = useState<ReceptionistDraft>(makeReceptionist('FRONT_DESK'));
-  const [quick, setQuick] = useState({ name: '', city: '', address: '', doctorName: '', doctorSpecialty: 'General Physician', morningStart: '09:30', morningEnd: '13:00', eveningEnabled: true, eveningStart: '17:30', eveningEnd: '20:30', doctorFee: 500, doctorEmail: '', receptionistName: '', receptionistEmail: '', whatsappNumber: '', plan: 'BASIC' as 'BASIC' | 'PRO' | 'ULTRA' });
+  const [quick, setQuick] = useState({ name: '', city: '', address: '', doctorName: '', doctorSpecialty: 'General Physician', morningStart: '09:30', morningEnd: '13:00', eveningEnabled: true, eveningStart: '17:30', eveningEnd: '20:30', doctorFee: 500, clinicEmail: '', adminPin: '', logoUrl: '', receptionistName: '', whatsappNumber: '', plan: 'BASIC' as 'BASIC' | 'PRO' | 'ULTRA' });
   const [copyMessage, setCopyMessage] = useState('');
   const quickMutation = useMutation({
     mutationFn: async () => {
@@ -215,12 +216,11 @@ export default function SuperAdminPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...form,
+          ...form, clinicEmail: form.doctorEmail, clinicPassword: form.doctorPassword || undefined, adminPin: form.adminPin, doctorEmail: undefined, doctorPassword: undefined,
           doctorFee: Number(form.doctorFee) || 0,
           doctorDefaultMins: Number(form.doctorDefaultMins) || 10,
-          receptionists: receptionists.map((r) => ({
+          receptionists: receptionists.slice(0,1).map((r) => ({
             name: r.name,
-            email: r.email,
             password: r.password,
             permissions: r.permissions,
           })),
@@ -253,6 +253,7 @@ export default function SuperAdminPage() {
         doctorDefaultMins: 10,
         doctorEmail: '',
         doctorPassword: '',
+        adminPin: '',
       });
       setReceptionists([makeReceptionist('SENIOR_RECEPTIONIST')]);
       qc.invalidateQueries({ queryKey: ['superadmin-clinics'] });
@@ -322,7 +323,7 @@ export default function SuperAdminPage() {
 
         <Card surface="white" className="space-y-3 p-4">
           <h2 className="text-[18px] font-semibold">Create clinic (superadmin only)</h2>
-          <p className="text-[13px] text-[#707070]">Fill hospital details, one submit creates Doctor/Admin + Receptionist logins and booking link. Basic/Pro: wa.me, no payment. Ultra toggles below per clinic.</p>
+          <p className="text-[13px] text-[#707070]">Fill hospital details, one submit creates one clinic login shared by doctor + receptionist, Admin PIN and booking link. Basic/Pro: wa.me, no payment. Ultra toggles below per clinic.</p>
           <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); if (quick.whatsappNumber && !isValidPhone10(quick.whatsappNumber)) { toast.error('Enter a valid Indian WhatsApp number (10 digits starting 6, 7, 8 or 9)'); return; } quickMutation.mutate(); }}>
             <Input placeholder="Clinic name *" value={quick.name} onChange={(e) => setQuick({ ...quick, name: e.target.value })} required />
             <Input placeholder="City" value={quick.city} onChange={(e) => setQuick({ ...quick, city: e.target.value })} />
@@ -337,16 +338,16 @@ export default function SuperAdminPage() {
               <label className="grid gap-1 text-[12px] text-[#707070]">Evening end<Input type="time" value={quick.eveningEnd} onChange={(e) => setQuick({ ...quick, eveningEnd: e.target.value })} required /></label>
             </>)}
             <Input type="number" placeholder="Fee ₹" value={quick.doctorFee} onChange={(e) => setQuick({ ...quick, doctorFee: Number(e.target.value) })} />
-            <Input type="email" placeholder="Doctor email *" value={quick.doctorEmail} onChange={(e) => setQuick({ ...quick, doctorEmail: e.target.value })} required />
+            <Input type="email" placeholder="Clinic Gmail (doctor + receptionist) *" value={quick.clinicEmail} onChange={(e) => setQuick({ ...quick, clinicEmail: e.target.value })} required />
             <Input placeholder="Receptionist name *" value={quick.receptionistName} onChange={(e) => setQuick({ ...quick, receptionistName: e.target.value })} required />
-            <Input type="email" placeholder="Receptionist email *" value={quick.receptionistEmail} onChange={(e) => setQuick({ ...quick, receptionistEmail: e.target.value })} required />
-            <Input type="tel" inputMode="numeric" placeholder="WhatsApp 10-digit (6-9)" value={quick.whatsappNumber} onChange={(e) => setQuick({ ...quick, whatsappNumber: e.target.value.replace(/\D/g, '').slice(-10) })} />
+            <Input inputMode="numeric" maxLength={6} placeholder="Admin PIN 4-6 digits *" value={quick.adminPin} onChange={(e) => setQuick({ ...quick, adminPin: e.target.value.replace(/\D/g, '') })} required /><label className="flex h-10 cursor-pointer items-center justify-center rounded-[8px] border border-dashed px-3 text-[13px]">{quick.logoUrl ? 'Change logo' : 'Upload hospital logo'}<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e)=>{const file=e.target.files?.[0]; if(file) readLogoFile(file,(url)=>setQuick(q=>({...q,logoUrl:url})));}} /></label>{quick.logoUrl ? <img src={quick.logoUrl} alt="Hospital logo" className="h-10 w-10 rounded-lg border bg-white object-contain p-0.5" /> : null}
+            <Input type="tel" inputMode="numeric" placeholder="Reception number 10-digit (6-9) *" value={quick.whatsappNumber} onChange={(e) => setQuick({ ...quick, whatsappNumber: e.target.value.replace(/\D/g, '').slice(-10) })} />
             <select aria-label="Plan" className="h-10 rounded-[8px] border border-black/[0.12] px-3 text-[14px]" value={quick.plan} onChange={(e) => setQuick({ ...quick, plan: e.target.value as typeof quick.plan })}>
               <option value="BASIC">Basic · ₹2,499/mo</option>
               <option value="PRO">Pro · ₹4,999/mo</option>
               <option value="ULTRA">Ultra · ₹8,999/mo</option>
             </select>
-            <Button type="submit" disabled={quickMutation.isPending} className="sm:col-span-3">{quickMutation.isPending ? 'Creating…' : 'Create clinic + logins'}</Button>
+            <Button type="submit" disabled={quickMutation.isPending} className="sm:col-span-3">{quickMutation.isPending ? 'Creating…' : 'Create clinic + single login'}</Button>
           </form>
           {copyMessage && (
             <div className="space-y-2">
@@ -802,7 +803,7 @@ export default function SuperAdminPage() {
                   <div className="grid gap-3.5 sm:grid-cols-2 border-t border-black/[0.06] pt-4">
                     <div>
                       <label className="mb-1 block text-[12px] font-medium text-[var(--color-charcoal)]">
-                        Doctor Login Email *
+                        Clinic Gmail (doctor + receptionist) *
                       </label>
                       <Input
                         type="email"
@@ -814,7 +815,7 @@ export default function SuperAdminPage() {
                     </div>
                     <div>
                       <label className="mb-1 block text-[12px] font-medium text-[var(--color-charcoal)]">
-                        Doctor Password (min 8 chars) *
+                        Clinic Password (min 8 chars) *
                       </label>
                       <Input
                         type="password"
@@ -825,6 +826,7 @@ export default function SuperAdminPage() {
                         required
                       />
                     </div>
+                    <div><label className="mb-1 block text-[12px] font-medium">Admin PIN (4-6 digits) *</label><Input inputMode="numeric" maxLength={6} placeholder="1234" value={form.adminPin} onChange={(e)=>setForm({...form,adminPin:e.target.value.replace(/\D/g,'')})} required /></div>
                   </div>
                 </div>
               )}
@@ -833,7 +835,7 @@ export default function SuperAdminPage() {
                 <div className="animate-reveal-mask space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="text-[13px] font-medium text-[var(--color-graphite)]">
-                      Staff accounts ({receptionists.length})
+                      Receptionist name (same clinic login)
                     </span>
                     <Button
                       type="button"
@@ -1064,11 +1066,11 @@ export default function SuperAdminPage() {
                         return;
                       }
                       if (!isValidEmail(form.doctorEmail)) {
-                        setFormError('Enter a valid doctor login email.');
+                        setFormError('Enter a valid clinic Gmail.');
                         return;
                       }
                       if (form.doctorPassword.length < 8) {
-                        setFormError('Doctor password must be at least 8 characters.');
+                        setFormError('Clinic password must be at least 8 characters.');
                         return;
                       }
                       setWizardStep(3);

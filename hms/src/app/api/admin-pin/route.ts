@@ -1,0 +1,7 @@
+import { NextRequest,NextResponse } from 'next/server';
+import { z } from 'zod';
+import { ADMIN_PIN_COOKIE,adminPinCookie,getAdminPinHash,isAdminPinUnlocked,isValidAdminPin,setAdminPin,verifyAdminPin } from '@/lib/admin-pin';
+import { requireTenantSession } from '@/lib/guard';
+import { apiError } from '@/lib/http';
+export async function GET(req:NextRequest){try{const {clinicId}=await requireTenantSession();const hash=await getAdminPinHash(clinicId);return NextResponse.json({hasPin:Boolean(hash),unlocked:await isAdminPinUnlocked(req,clinicId)});}catch(e){return apiError(e);}}
+export async function POST(req:NextRequest){try{const {clinicId}=await requireTenantSession();const d=z.object({pin:z.string(),action:z.enum(['verify','set'])}).parse(await req.json());if(!isValidAdminPin(d.pin))return NextResponse.json({error:'Admin PIN must be 4-6 digits'},{status:400});const existing=await getAdminPinHash(clinicId);let hash=existing;if(d.action==='set'){if(existing&&!(await isAdminPinUnlocked(req,clinicId)))return NextResponse.json({error:'Enter current Admin PIN first'},{status:403});hash=await setAdminPin(clinicId,d.pin);}else if(!(await verifyAdminPin(clinicId,d.pin))){return NextResponse.json({error:'Wrong Admin PIN'},{status:403});}const res=NextResponse.json({ok:true,hasPin:true,unlocked:true});res.cookies.set(ADMIN_PIN_COOKIE,adminPinCookie(clinicId,hash!),{httpOnly:true,sameSite:'lax',secure:process.env.NODE_ENV==='production',path:'/',maxAge:8*3600});return res;}catch(e){return apiError(e);}}
