@@ -442,3 +442,57 @@ export function formatEstWait(mins: number): string {
   const r = m % 60;
   return r ? `~${h}h ${r}m` : `~${h}h`;
 }
+
+/** Doctor activity pill on patient page — always visible, plain words. */
+export function doctorActivityLabel(state: string | null | undefined): string {
+  switch (state) {
+    case 'break': return 'On Break';
+    case 'paused': return 'Queue Paused';
+    case 'away': return 'Away';
+    case 'out': return 'Out';
+    default: return 'In OPD';
+  }
+}
+
+export type TrackHero =
+  | { kind: 'serving'; label: string; big: string }
+  | { kind: 'not-started' | 'between' | 'empty' | 'doctor-away'; label: string; big: string; sub: string };
+
+/** Hero state for patient track page. Never shows a waiting token as serving. */
+export function trackHeroState(input: {
+  servingToken: number | null;
+  waitingCount: number;
+  seenToday: number;
+  doctorState?: string | null;
+  doctorName?: string | null;
+}): TrackHero {
+  const name = input.doctorName?.trim() || 'Doctor';
+  if (input.servingToken) {
+    return { kind: 'serving', label: `Now Serving · ${name}`, big: padToken(input.servingToken) };
+  }
+  if (input.doctorState && input.doctorState !== 'in') {
+    return {
+      kind: 'doctor-away',
+      label: `${name} · ${doctorActivityLabel(input.doctorState)}`,
+      big: doctorActivityLabel(input.doctorState),
+      sub: doctorStateBanner(input.doctorState, name) ?? 'Please wait, your token is safe.',
+    };
+  }
+  if (input.waitingCount > 0 && input.seenToday === 0) {
+    return {
+      kind: 'not-started',
+      label: name,
+      big: 'Doctor has not started seeing patients yet',
+      sub: 'Please wait. Your token is safe, we will call your number here.',
+    };
+  }
+  if (input.waitingCount > 0) {
+    return {
+      kind: 'between',
+      label: name,
+      big: 'Next token will be called soon',
+      sub: 'Please wait. Your token is safe.',
+    };
+  }
+  return { kind: 'empty', label: `${name} · Queue Open`, big: 'No active wait', sub: 'Call reception to book a token' };
+}

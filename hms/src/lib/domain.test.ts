@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildDefaultRolePermissions,
   computeAvgMins,
+  doctorActivityLabel,
   doctorStateBanner,
+  trackHeroState,
   estimateWaitMins,
   formatEstWait,
   formatInvoiceNo,
@@ -86,6 +88,21 @@ describe('domain rules', () => {
     expect(formatEstWait(0)).toBe('~0m');
     expect(formatEstWait(90)).toBe('~1h 30m');
     expect(formatEstWait(120)).toBe('~2h');
+    // Serving 002, token101: 98 waiting ahead + serving = 99 ahead x 10m
+    expect(formatEstWait(estimateWaitMins(99, 10))).toBe('~16h 30m');
+  });
+
+  it('track hero: not started, break, serving without hashtag', () => {
+    expect(doctorActivityLabel('in')).toBe('In OPD');
+    expect(doctorActivityLabel('break')).toBe('On Break');
+    const notStarted = trackHeroState({ servingToken: null, waitingCount: 101, seenToday: 0, doctorState: 'in', doctorName: 'Dr Demo Test' });
+    expect(notStarted.kind).toBe('not-started');
+    expect(notStarted.big).toContain('not started');
+    const brk = trackHeroState({ servingToken: null, waitingCount: 101, seenToday: 0, doctorState: 'break', doctorName: 'Dr Demo Test' });
+    expect(brk.big).toBe('On Break');
+    const serving = trackHeroState({ servingToken: 2, waitingCount: 99, seenToday: 1, doctorState: 'in', doctorName: 'Dr Demo Test' });
+    expect(serving).toEqual({ kind: 'serving', label: 'Now Serving · Dr Demo Test', big: '002' });
+    expect(serving.big).not.toContain('#');
   });
 
   it('builds default OPD RBAC matrix and receptionist presets', () => {
