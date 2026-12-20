@@ -19,7 +19,7 @@ import { requireSuperAdmin } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { verifyEmailDeliverable } from '@/lib/email-server';
 import { resolvePublicBaseUrl } from '@/lib/whatsapp';
-import { setAdminPin } from '@/lib/admin-pin';
+import { ensureAdminPinTables, setAdminPin } from '@/lib/admin-pin';
 
 async function sendWelcomeEmail(params: Parameters<typeof import('@/lib/email').sendWelcomeEmail>[0]) {
   try { const m = await import('@/lib/email'); return await m.sendWelcomeEmail(params); } catch { return { sent: false }; }
@@ -542,12 +542,23 @@ export async function DELETE(req: NextRequest) {
     }
     const clinicId = req.nextUrl.searchParams.get('clinicId') || '';
     if (!clinicId) return NextResponse.json({ error: 'clinicId required' }, { status: 400 });
+    // Runtime PIN tables may not exist yet. Create them before the transaction:
+    // a failed raw DELETE inside Postgres aborts the whole transaction (25P02),
+    // and a JS .catch() cannot recover it.
+    await ensureAdminPinTables();
     await db.$transaction(async (tx) => {
       await tx.paymentIntent.deleteMany({ where: { clinicId } });
       await tx.invoice.deleteMany({ where: { clinicId } });
       await tx.queueToken.deleteMany({ where: { clinicId } });
       await tx.patient.deleteMany({ where: { clinicId } });
-      await tx.$executeRawUnsafe(`DELETE FROM "ClinicAdminPin" WHERE "clinicId"=$1`, clinicId).catch(()=>undefined); await tx.$executeRawUnsafe(`DELETE FROM "ClinicAdminPinCode" WHERE "clinicId"=$1`, clinicId).catch(()=>undefined); await tx.clinic.delete({ where: { id: clinicId } });
+      await tx.auditLog.deleteMany({ where: { clinicId } });
+      await tx.rolePermission.deleteMany({ where: { clinicId } });
+      await tx.clinicModule.deleteMany({ where: { clinicId } });
+      await tx.doctor.deleteMany({ where: { clinicId } });
+      await tx.user.deleteMany({ where: { clinicId } });
+      await tx.$executeRawUnsafe(`DELETE FROM "ClinicAdminPinCode" WHERE "clinicId"=$1`, clinicId);
+      await tx.$executeRawUnsafe(`DELETE FROM "ClinicAdminPin" WHERE "clinicId"=$1`, clinicId);
+      await tx.clinic.delete({ where: { id: clinicId } });
     });
     return NextResponse.json({ deleted: true });
   } catch (err) {

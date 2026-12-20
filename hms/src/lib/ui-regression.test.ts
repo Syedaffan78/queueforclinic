@@ -15,6 +15,16 @@ describe('strict UI regressions', () => {
     expect(page).toContain("method: 'DELETE'");
   });
 
+  it('delete hospital ensures runtime PIN tables before transaction, no swallowed raw errors', () => {
+    const route = read('../app/api/superadmin/clinics/route.ts');
+    const ensureAt = route.indexOf('await ensureAdminPinTables();');
+    const txAt = route.indexOf('await db.$transaction', ensureAt);
+    expect(ensureAt).toBeGreaterThan(-1);
+    expect(txAt).toBeGreaterThan(ensureAt);
+    expect(route).not.toContain('ClinicAdminPinCode" WHERE "clinicId"=$1`, clinicId).catch');
+    expect(route).not.toContain('ClinicAdminPin" WHERE "clinicId"=$1`, clinicId).catch');
+  });
+
   it('clinic login disables browser autofill and explains clinic Gmail', () => {
     const page = read('../app/login/page.tsx');
     expect(page).toContain("autoComplete={isClinicLogin ? 'off' : 'email'}");
