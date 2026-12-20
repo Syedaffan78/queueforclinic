@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Activity, Clock, Phone } from 'lucide-react';
+import { Activity, Check, Clock, Menu, Phone, X } from 'lucide-react';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -12,7 +12,16 @@ import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { EmptyState } from '@/components/ui/empty-state';
 import { NumberOdometer } from '@/components/ui/number-odometer';
 import { Skeleton } from '@/components/ui/skeleton';
-import { doctorActivityLabel, doctorStateBanner, estimateWaitMins, formatEstWait, padToken, trackHeroState } from '@/lib/domain';
+import { estimateWaitMins, formatEstWait, padToken } from '@/lib/domain';
+import {
+  TRACK_LANGS,
+  TRACK_LANG_STORAGE_KEY,
+  TRACK_STRINGS,
+  isTrackLang,
+  trackActivityLabel,
+  trackStateBanner,
+  type TrackLang,
+} from '@/lib/track-i18n';
 import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface PublicQueueData {
@@ -27,6 +36,63 @@ interface PublicQueueData {
   tokens: Array<{ t: number; s: string }>;
 }
 
+function LanguageMenu({ lang, onConfirm }: { lang: TrackLang; onConfirm: (l: TrackLang) => void }) {
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<TrackLang>(lang);
+  const t = TRACK_STRINGS[lang];
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={t.chooseLanguage}
+        onClick={() => { setSelected(lang); setOpen(true); }}
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white text-[var(--color-ink-black)]"
+      >
+        <Menu className="h-5 w-5" />
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 px-4 pt-20" role="dialog" aria-modal="true" aria-label={t.chooseLanguage}>
+          <div className="w-full max-w-sm rounded-[16px] bg-white p-5 shadow-xl" dir="ltr">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[17px] font-semibold text-[var(--color-ink-black)]">{t.chooseLanguage}</h2>
+              <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.08]">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-2">
+              {TRACK_LANGS.map((l) => (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => setSelected(l.code)}
+                  className={`flex w-full items-center justify-between rounded-[12px] border px-4 py-3 text-left text-[16px] font-medium ${
+                    selected === l.code
+                      ? 'border-[var(--color-notion-blue)] bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)]'
+                      : 'border-black/[0.08] text-[var(--color-ink-black)]'
+                  }`}
+                >
+                  <span>{l.native}</span>
+                  <span className="flex items-center gap-2 text-[12px] text-[var(--color-stone)]">
+                    {l.english}
+                    {selected === l.code && <Check className="h-4 w-4" />}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => { onConfirm(selected); setOpen(false); }}
+              className={buttonVariants({ size: 'lg', className: 'mt-4 w-full min-h-[52px]' })}
+            >
+              {TRACK_STRINGS[selected].confirm}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export default function PublicTrackPage() {
   const { slug } = useParams<{ slug: string }>();
   const search = useSearchParams();
@@ -34,6 +100,19 @@ export default function PublicTrackPage() {
   const dt = search.get('dt') || '';
   const initialShift = search.get('shift')?.toLowerCase() === 'evening' ? 'Evening' : 'Morning';
   const [shift, setShift] = useState<'Morning' | 'Evening'>(initialShift);
+  const [lang, setLang] = useState<TrackLang>('en');
+  const t = TRACK_STRINGS[lang];
+  const isRtl = lang === 'ur';
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(TRACK_LANG_STORAGE_KEY);
+      if (isTrackLang(saved)) setLang(saved);
+    } catch { /* private mode */ }
+  }, []);
+  const confirmLang = (l: TrackLang) => {
+    setLang(l);
+    try { window.localStorage.setItem(TRACK_LANG_STORAGE_KEY, l); } catch { /* ignore */ }
+  };
 
   useQueueStream({ slug, queryKey: ['public-queue'] });
 
@@ -59,7 +138,7 @@ export default function PublicTrackPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[var(--color-paper-warmth)] px-4 py-10">
+      <div dir={isRtl ? 'rtl' : 'ltr'} className="min-h-screen bg-[var(--color-paper-warmth)] px-4 py-10">
         <div className="mx-auto max-w-xl space-y-4">
           <Skeleton className="h-16 rounded-[12px]" />
           <Skeleton className="h-56 rounded-[16px]" />
@@ -71,12 +150,13 @@ export default function PublicTrackPage() {
 
   if (error || !data) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--color-paper-warmth)] px-6 text-center">
+      <div dir={isRtl ? 'rtl' : 'ltr'} className="relative flex min-h-screen items-center justify-center bg-[var(--color-paper-warmth)] px-6 text-center">
+        <div className="absolute right-4 top-4"><LanguageMenu lang={lang} onConfirm={confirmLang} /></div>
         <Card surface="white" className="max-w-md space-y-3 p-8">
           <ClinicMascot mood="search" size="md" className="mx-auto" />
-          <h1 className="text-[22px] font-semibold text-[var(--color-ink-black)]">Queue not available</h1>
+          <h1 className="text-[22px] font-semibold text-[var(--color-ink-black)]">{t.queueNotAvailable}</h1>
           <p className="text-[14px] text-[var(--color-graphite)]">
-            Please check the QR link or contact the clinic reception desk.
+            {t.queueNotAvailableSub}
           </p>
           <button
             type="button"
@@ -84,7 +164,7 @@ export default function PublicTrackPage() {
             disabled={isFetching}
             className={buttonVariants({ size: 'lg', className: 'w-full min-h-[52px]' })}
           >
-            {isFetching ? 'Loading…' : 'Try again'}
+            {isFetching ? t.loading : t.tryAgain}
           </button>
         </Card>
       </div>
@@ -93,7 +173,7 @@ export default function PublicTrackPage() {
 
   const waitingTokens = data.tokens.filter((t) => t.s === 'WAITING');
   const completedTokens = data.tokens.filter((t) => t.s === 'DONE');
-  const stateBanner = doctorStateBanner(data.activeDoctor?.doctorState, data.activeDoctor?.name);
+  const stateBanner = trackStateBanner(t, data.activeDoctor?.doctorState, data.activeDoctor?.name);
   // People ahead of my token (waiting before me + serving). Est. Wait = ahead x avg per patient.
   const myStatus = myToken > 0 ? data.tokens.find((t) => t.t === myToken)?.s : undefined;
   const peopleAhead =
@@ -103,20 +183,23 @@ export default function PublicTrackPage() {
       : data.waitingCount;
   const estWaitLabel =
     myToken > 0 && myStatus === 'DONE'
-      ? 'Seen'
+      ? t.seen
       : formatEstWait(estimateWaitMins(peopleAhead, data.avgWaitMin));
-  const hero = trackHeroState({
-    servingToken: data.servingToken,
-    waitingCount: data.waitingCount,
-    seenToday: data.seenToday,
-    doctorState: data.activeDoctor?.doctorState,
-    doctorName: data.activeDoctor?.name,
-  });
-  const activity = doctorActivityLabel(data.activeDoctor?.doctorState);
+  const doctorName = data.activeDoctor?.name?.trim() || 'Doctor';
+  const hero = data.servingToken
+    ? { kind: 'serving' as const, label: `${t.nowServing} · ${doctorName}`, big: padToken(data.servingToken), sub: '' }
+    : data.activeDoctor?.doctorState && data.activeDoctor.doctorState !== 'in'
+      ? { kind: 'away' as const, label: `${doctorName} · ${trackActivityLabel(t, data.activeDoctor.doctorState)}`, big: trackActivityLabel(t, data.activeDoctor.doctorState), sub: stateBanner ?? t.waitSafe }
+      : data.waitingCount > 0 && data.seenToday === 0
+        ? { kind: 'not-started' as const, label: doctorName, big: t.notStarted, sub: t.notStartedSub }
+        : data.waitingCount > 0
+          ? { kind: 'between' as const, label: doctorName, big: t.nextSoon, sub: t.waitSafe }
+          : { kind: 'empty' as const, label: `${doctorName} · ${t.queueOpen}`, big: t.noActiveWait, sub: t.callToBook };
+  const activity = trackActivityLabel(t, data.activeDoctor?.doctorState);
   const doctorIn = !data.activeDoctor?.doctorState || data.activeDoctor.doctorState === 'in';
 
   return (
-    <div className="min-h-screen bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]">
+    <div dir={isRtl ? 'rtl' : 'ltr'} lang={lang} className="min-h-screen bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]">
       {/* Apple-style Sticky Top Bar */}
       <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-[var(--color-pure-white)]/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-xl items-center justify-between gap-3 px-4">
@@ -140,12 +223,15 @@ export default function PublicTrackPage() {
             </div>
           </div>
 
-          {data.clinic.phone ? (
-            <a href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`} className={buttonVariants({ size: 'default', className: 'shrink-0' })}>
-              <Phone className="h-4 w-4" />
-              Call Reception
-            </a>
-          ) : null}
+          <div className="flex shrink-0 items-center gap-2">
+            {data.clinic.phone ? (
+              <a href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`} className={buttonVariants({ size: 'default', className: 'shrink-0' })}>
+                <Phone className="h-4 w-4" />
+                {t.callReception}
+              </a>
+            ) : null}
+            <LanguageMenu lang={lang} onConfirm={confirmLang} />
+          </div>
         </div>
       </header>
 
@@ -164,7 +250,7 @@ export default function PublicTrackPage() {
                     : 'text-[var(--color-graphite)] hover:text-[var(--color-ink-black)]'
                 }`}
               >
-                {s} Shift
+                {s === 'Morning' ? t.morningShift : t.eveningShift}
               </button>
             ))}
           </div>
@@ -182,7 +268,7 @@ export default function PublicTrackPage() {
               {activity}
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-              Live
+              {t.live}
             </span>
           </span>
         </div>
@@ -224,20 +310,20 @@ export default function PublicTrackPage() {
           <div className="grid grid-cols-3 divide-x divide-black/[0.06] border-t border-black/[0.06] bg-[var(--color-pure-white)]">
             <div className="px-3 py-3.5 text-center">
               <div className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--color-stone)]">
-                <Clock className="h-3 w-3" /> Est. Wait
+                <Clock className="h-3 w-3" /> {t.estWait}
               </div>
               <div className="mt-0.5 text-[18px] font-semibold text-[var(--color-ink-black)] tabular-nums">
                 {estWaitLabel}
               </div>
             </div>
             <div className="px-3 py-3.5 text-center">
-              <div className="text-[11px] font-medium text-[var(--color-stone)]">Waiting</div>
+              <div className="text-[11px] font-medium text-[var(--color-stone)]">{t.waiting}</div>
               <div className="mt-0.5 text-[18px] font-semibold text-[var(--color-ink-black)] tabular-nums">
                 {data.waitingCount}
               </div>
             </div>
             <div className="px-3 py-3.5 text-center">
-              <div className="text-[11px] font-medium text-[var(--color-stone)]">Seen Today</div>
+              <div className="text-[11px] font-medium text-[var(--color-stone)]">{t.seenToday}</div>
               <div className="mt-0.5 text-[18px] font-semibold text-[var(--color-ink-black)] tabular-nums">
                 {data.seenToday}
               </div>
@@ -261,7 +347,7 @@ export default function PublicTrackPage() {
               {data.servingToken === myToken && <ClinicMascot mood="celebrate" size="sm" />}
               <div>
                 <p className="text-[12px] font-medium text-[var(--color-stone)]">
-                  Your Token · {shift} Shift
+                  {t.yourToken} · {shift === 'Morning' ? t.morningShift : t.eveningShift}
                 </p>
                 <p className="text-[40px] font-bold leading-none text-[var(--color-ink-black)] tabular-nums">
                   <NumberOdometer value={myToken} digits={3} prefix="#" />
@@ -278,12 +364,12 @@ export default function PublicTrackPage() {
               }
             >
               {data.servingToken === myToken
-                ? 'Your Turn Now'
+                ? t.yourTurnNow
                 : myStatus === 'DONE'
-                ? 'Seen'
+                ? t.seen
                 : peopleAhead === 0
-                ? 'You Are Next'
-                : `${peopleAhead} ahead`}
+                ? t.youAreNext
+                : t.ahead(peopleAhead)}
             </Badge>
           </Card>
         )}
@@ -292,7 +378,7 @@ export default function PublicTrackPage() {
         <Card surface="white" className="space-y-4 p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-[15px] font-semibold text-[var(--color-ink-black)]">
-              Queue Lineup
+              {t.queueLineup}
             </h2>
             <span className="text-[12px] text-[var(--color-stone)] tabular-nums">
               {data.dateKey}
@@ -302,8 +388,8 @@ export default function PublicTrackPage() {
           {data.tokens.length === 0 ? (
             <EmptyState
               mood="calm"
-              title="Queue is wide open"
-              description="No patients are waiting right now. Call reception to book a token."
+              title={t.queueWideOpen}
+              description={t.queueWideOpenSub}
             />
           ) : (
             <div className="space-y-3">
@@ -322,7 +408,7 @@ export default function PublicTrackPage() {
                     }`}
                   >
                     {padToken(t.t)}
-                    {t.s === 'SERVING' ? ' · Serving' : ''}
+                    {t.s === 'SERVING' ? ` · ${TRACK_STRINGS[lang].serving}` : ''}
                   </span>
                 ))}
               </div>
@@ -337,7 +423,7 @@ export default function PublicTrackPage() {
               className={buttonVariants({ size: 'lg', className: 'w-full min-h-[52px] text-[15px]' })}
             >
               <Phone className="h-4 w-4" />
-              Call reception to book token or any help · {data.clinic.phone}
+              {t.callReceptionHelp} · {data.clinic.phone}
             </a>
           </div>
         )}
