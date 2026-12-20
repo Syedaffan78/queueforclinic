@@ -93,7 +93,7 @@ export default function LoginPage() {
         <div className="mb-8 text-center">
           {clinic?.logoUrl ? <img src={clinic.logoUrl} alt={clinic.name} className="mx-auto mb-3 h-16 w-16 rounded-2xl border bg-white object-contain p-1" /> : <ClinicMascot mood="wave" size="md" className="mx-auto mb-3" />}
           <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-[var(--color-ink-black)]">
-            {clinic ? `${clinic.name} Reception Desk` : 'Reception Desk Sign In'}
+            {clinic ? `${clinic.name} Reception Desk Login` : 'QueueForClinic Sign In'}
           </h1>
           <p className="mt-1.5 text-[14px] text-[var(--color-graphite)]">
             {clinic ? `Sign in to ${clinic.name} Reception Desk` : 'Sign in with your clinic Gmail and password'}
