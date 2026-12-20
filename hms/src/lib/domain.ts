@@ -450,6 +450,40 @@ export function formatEstWait(mins: number): string {
   return r ? `~${h}h ${r}m` : `~${h}h`;
 }
 
+/**
+ * Track link date guard: only today's date may scope the queue. A stale
+ * (yesterday), future or hand-typed dt is dropped so the API returns today —
+ * an old link must never validate against an old day's tokens.
+ */
+export function freshTrackDate(dt: string | null | undefined, today: string = todayKey()): string {
+  return dt === today ? dt : '';
+}
+
+export type TrackTokenState = 'none' | 'not-found' | 'waiting' | 'serving' | 'done' | 'skipped';
+
+/**
+ * Patient's own token on the track page. Spotlight/ahead/est-wait are only
+ * real when the token exists in today's clinic+shift token list; a stale or
+ * hand-typed number is 'not-found', never "You Are Next".
+ */
+export function trackTokenView(
+  myToken: number,
+  tokens: Array<{ t: number; s: string }>,
+  servingToken: number | null,
+  waitingCount: number
+): { state: TrackTokenState; peopleAhead: number } {
+  if (!Number.isFinite(myToken) || myToken <= 0) return { state: 'none', peopleAhead: waitingCount };
+  const entry = Number.isInteger(myToken) ? tokens.find((t) => t.t === myToken) : undefined;
+  if (!entry) return { state: 'not-found', peopleAhead: 0 };
+  if (entry.s === 'DONE') return { state: 'done', peopleAhead: 0 };
+  if (entry.s === 'SERVING' || servingToken === myToken) return { state: 'serving', peopleAhead: 0 };
+  if (entry.s === 'SKIPPED' || entry.s === 'CANCELLED') return { state: 'skipped', peopleAhead: 0 };
+  const peopleAhead =
+    tokens.filter((t) => t.s === 'WAITING' && t.t < myToken).length +
+    (servingToken && servingToken < myToken ? 1 : 0);
+  return { state: 'waiting', peopleAhead };
+}
+
 /** Doctor activity pill on patient page — always visible, plain words. */
 export function doctorActivityLabel(state: string | null | undefined): string {
   switch (state) {

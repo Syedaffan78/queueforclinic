@@ -42,6 +42,9 @@ export interface TrackStrings {
   seenToday: string;
   seen: string;
   yourToken: string;
+  tokenNotFound: string;
+  tokenNotFoundSub: string;
+  tokenSkipped: string;
   morningShift: string;
   eveningShift: string;
   yourTurnNow: string;
@@ -85,6 +88,9 @@ const en: TrackStrings = {
   seenToday: 'Seen Today',
   seen: 'Seen',
   yourToken: 'Your Token',
+  tokenNotFound: 'Token not found',
+  tokenNotFoundSub: 'This token is not in today’s queue. Please check with reception.',
+  tokenSkipped: 'Skipped — check with reception',
   morningShift: 'Morning Shift',
   eveningShift: 'Evening Shift',
   yourTurnNow: 'Your Turn Now',
@@ -128,6 +134,9 @@ const hi: TrackStrings = {
   seenToday: 'आज देखे गए',
   seen: 'देखा गया',
   yourToken: 'आपका टोकन',
+  tokenNotFound: 'टोकन नहीं मिला',
+  tokenNotFoundSub: 'यह टोकन आज की कतार में नहीं है। कृपया रिसेप्शन से पूछें।',
+  tokenSkipped: 'छूट गया — रिसेप्शन से पूछें',
   morningShift: 'सुबह की शिफ्ट',
   eveningShift: 'शाम की शिफ्ट',
   yourTurnNow: 'अब आपकी बारी है',
@@ -171,6 +180,9 @@ const kn: TrackStrings = {
   seenToday: 'ಇಂದು ನೋಡಿದವರು',
   seen: 'ನೋಡಲಾಗಿದೆ',
   yourToken: 'ನಿಮ್ಮ ಟೋಕನ್',
+  tokenNotFound: 'ಟೋಕನ್ ಸಿಗಲಿಲ್ಲ',
+  tokenNotFoundSub: 'ಈ ಟೋಕನ್ ಇಂದಿನ ಸರತಿಯಲ್ಲಿ ಇಲ್ಲ. ದಯವಿಟ್ಟು ರಿಸೆಪ್ಷನ್‌ನಲ್ಲಿ ಕೇಳಿ.',
+  tokenSkipped: 'ತಪ್ಪಿಹೋಗಿದೆ — ರಿಸೆಪ್ಷನ್‌ನಲ್ಲಿ ಕೇಳಿ',
   morningShift: 'ಬೆಳಿಗ್ಗೆ ಶಿಫ್ಟ್',
   eveningShift: 'ಸಂಜೆ ಶಿಫ್ಟ್',
   yourTurnNow: 'ಈಗ ನಿಮ್ಮ ಸರದಿ',
@@ -214,6 +226,9 @@ const ur: TrackStrings = {
   seenToday: 'آج دیکھے گئے',
   seen: 'دیکھا گیا',
   yourToken: 'آپ کا ٹوکن',
+  tokenNotFound: 'ٹوکن نہیں ملا',
+  tokenNotFoundSub: 'یہ ٹوکن آج کی قطار میں نہیں ہے۔ براہ کرم استقبالیہ سے پوچھیں۔',
+  tokenSkipped: 'چھوٹ گیا — استقبالیہ سے پوچھیں',
   morningShift: 'صبح کی شفٹ',
   eveningShift: 'شام کی شفٹ',
   yourTurnNow: 'اب آپ کی باری ہے',
@@ -257,6 +272,9 @@ const te: TrackStrings = {
   seenToday: 'ఈరోజు చూసినవారు',
   seen: 'చూశారు',
   yourToken: 'మీ టోకెన్',
+  tokenNotFound: 'టోకెన్ కనబడలేదు',
+  tokenNotFoundSub: 'ఈ టోకెన్ ఈరోజు క్యూలో లేదు. దయచేసి రిసెప్షన్‌ను అడగండి.',
+  tokenSkipped: 'దాటవేయబడింది — రిసెప్షన్‌ను అడగండి',
   morningShift: 'ఉదయం షిఫ్ట్',
   eveningShift: 'సాయంత్రం షిఫ్ట్',
   yourTurnNow: 'ఇప్పుడు మీ వంతు',
@@ -300,6 +318,9 @@ const mr: TrackStrings = {
   seenToday: 'आज पाहिलेले',
   seen: 'पाहिले',
   yourToken: 'तुमचा टोकन',
+  tokenNotFound: 'टोकन सापडला नाही',
+  tokenNotFoundSub: 'हा टोकन आजच्या रांगेत नाही. कृपया रिसेप्शनला विचारा.',
+  tokenSkipped: 'वगळला गेला — रिसेप्शनला विचारा',
   morningShift: 'सकाळची शिफ्ट',
   eveningShift: 'संध्याकाळची शिफ्ट',
   yourTurnNow: 'आता तुमची पाळी आहे',
