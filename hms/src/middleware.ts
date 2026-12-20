@@ -21,7 +21,9 @@ export async function middleware(req: NextRequest) {
   if (!token) {
     const loginUrl = new URL('/login', req.url);
     loginUrl.searchParams.set('callbackUrl', pathname);
-    return NextResponse.redirect(loginUrl);
+    const res = NextResponse.redirect(loginUrl);
+    res.headers.set('Content-Security-Policy', csp);
+    return res;
   }
   if (pathname.startsWith('/superadmin') && role !== 'SUPER_ADMIN') return NextResponse.redirect(new URL('/app/dashboard', req.url));
   if (pathname.startsWith('/app') && role === 'SUPER_ADMIN') return NextResponse.redirect(new URL('/superadmin', req.url));
