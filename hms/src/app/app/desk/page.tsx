@@ -429,12 +429,12 @@ export default function ReceptionDeskPage() {
           <div className="flex flex-wrap items-center gap-2">
             {data?.clinic?.slug && (
               <Link
-                href={`/book/${data.clinic.slug}`}
+                href={`/track/${data.clinic.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-black/[0.1] bg-white px-3 text-[13px] font-medium text-[#111111] hover:bg-[#f6f5f4]"
               >
-                Online Booking
+                Patient Track
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             )}
@@ -784,7 +784,7 @@ export default function ReceptionDeskPage() {
                     ? 'Patients who have not arrived yet will appear here so you can call them once they arrive.'
                     : canCreateQueue
                     ? 'Enter phone and name above to issue a walk-in token in 1 click.'
-                    : 'Waiting tokens issued by reception or online booking will appear here.'
+                    : 'Waiting tokens issued by reception will appear here.'
                 }
               />
             ) : (
@@ -960,7 +960,7 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
           <DialogHeader>
             <DialogTitle>Hospital OPD Shift Timings</DialogTitle>
             <DialogDescription>
-              Adjust Morning &amp; Evening shift hours shown to patients on the online booking page.
+              Adjust Morning &amp; Evening shift hours shown to patients on the tracking page.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
