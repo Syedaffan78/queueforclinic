@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildDefaultRolePermissions,
   computeAvgMins,
+  doctorStateBanner,
+  estimateWaitMins,
+  formatEstWait,
   formatInvoiceNo,
   formatOpdHoursFromShifts,
   isClinicPaused,
@@ -64,6 +67,25 @@ describe('domain rules', () => {
     }));
     expect(computeAvgMins(tokens, 12)).toBe(8);
     expect(computeAvgMins([], 12)).toBe(12);
+  });
+
+  it('doctor state banner in plain words, null when doctor is in', () => {
+    expect(doctorStateBanner('in', 'Dr Demo Test')).toBeNull();
+    expect(doctorStateBanner('break', 'Dr Demo Test')).toContain('on a break');
+    expect(doctorStateBanner('paused', 'Dr Demo Test')).toContain('paused');
+    expect(doctorStateBanner('away', 'Dr Demo Test')).toContain('away');
+    expect(doctorStateBanner('out', 'Dr Demo Test')).toContain('out');
+    expect(doctorStateBanner(undefined)).toBeNull();
+  });
+
+  it('est wait = people ahead x avg per patient, formatted consistently', () => {
+    // Token 101, 101 waiting, no serving: 100 ahead x 10m — never ~10m
+    expect(estimateWaitMins(100, 10)).toBe(1000);
+    expect(formatEstWait(1000)).toBe('~16h 40m');
+    expect(formatEstWait(estimateWaitMins(1, 10))).toBe('~10m');
+    expect(formatEstWait(0)).toBe('~0m');
+    expect(formatEstWait(90)).toBe('~1h 30m');
+    expect(formatEstWait(120)).toBe('~2h');
   });
 
   it('builds default OPD RBAC matrix and receptionist presets', () => {

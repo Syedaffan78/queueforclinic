@@ -12,7 +12,7 @@ import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { EmptyState } from '@/components/ui/empty-state';
 import { NumberOdometer } from '@/components/ui/number-odometer';
 import { Skeleton } from '@/components/ui/skeleton';
-import { padToken } from '@/lib/domain';
+import { doctorStateBanner, estimateWaitMins, formatEstWait, padToken } from '@/lib/domain';
 import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface PublicQueueData {
@@ -32,23 +32,30 @@ export default function PublicTrackPage() {
   const search = useSearchParams();
   const myToken = Number(search.get('token') || search.get('t') || 0);
   const dt = search.get('dt') || '';
-  const initialShift = search.get('shift') === 'Evening' ? 'Evening' : 'Morning';
+  const initialShift = search.get('shift')?.toLowerCase() === 'evening' ? 'Evening' : 'Morning';
   const [shift, setShift] = useState<'Morning' | 'Evening'>(initialShift);
   const [showCompleted, setShowCompleted] = useState(false);
 
   useQueueStream({ slug, queryKey: ['public-queue'] });
 
-  const { data, isLoading, error } = useQuery<PublicQueueData>({
+  const { data, isLoading, error, refetch, isFetching } = useQuery<PublicQueueData>({
     queryKey: ['public-queue', slug, dt, shift],
+    enabled: Boolean(slug),
     queryFn: async () => {
       const res = await fetch(
-        `/api/public/queue?slug=${encodeURIComponent(slug)}&dt=${encodeURIComponent(dt)}&shift=${encodeURIComponent(shift)}`
+        `/api/public/queue?slug=${encodeURIComponent(slug)}&dt=${encodeURIComponent(dt)}&shift=${encodeURIComponent(shift)}`,
+        { cache: 'no-store' }
       );
       if (!res.ok) throw new Error('Queue unavailable');
       return res.json();
     },
-    retry: false,
-    refetchInterval: (query) => (query.state.error ? false : 4000),
+    // First open can hit a cold serverless/DB wake-up: retry instead of
+    // showing "Queue not available" until a manual reload.
+    retry: 4,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchInterval: (query) => (query.state.error && !query.state.data ? false : 4000),
   });
 
   if (isLoading) {
@@ -72,6 +79,14 @@ export default function PublicTrackPage() {
           <p className="text-[14px] text-[var(--color-graphite)]">
             Please check the QR link or contact the clinic reception desk.
           </p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            disabled={isFetching}
+            className={buttonVariants({ size: 'lg', className: 'w-full min-h-[52px]' })}
+          >
+            {isFetching ? 'Loading…' : 'Try again'}
+          </button>
         </Card>
       </div>
     );
@@ -79,6 +94,18 @@ export default function PublicTrackPage() {
 
   const waitingTokens = data.tokens.filter((t) => t.s === 'WAITING');
   const completedTokens = data.tokens.filter((t) => t.s === 'DONE');
+  const stateBanner = doctorStateBanner(data.activeDoctor?.doctorState, data.activeDoctor?.name);
+  // People ahead of my token (waiting before me + serving). Est. Wait = ahead x avg per patient.
+  const myStatus = myToken > 0 ? data.tokens.find((t) => t.t === myToken)?.s : undefined;
+  const peopleAhead =
+    myToken > 0 && myStatus !== 'DONE'
+      ? waitingTokens.filter((t) => t.t < myToken).length +
+        (data.servingToken && data.servingToken < myToken ? 1 : 0)
+      : data.waitingCount;
+  const estWaitLabel =
+    myToken > 0 && myStatus === 'DONE'
+      ? 'Seen'
+      : formatEstWait(estimateWaitMins(peopleAhead, data.avgWaitMin));
   const nextWaiting = waitingTokens[0] ?? null;
   const heroToken = data.servingToken ?? nextWaiting?.t ?? null;
   const heroLabel = data.servingToken
@@ -147,6 +174,15 @@ export default function PublicTrackPage() {
           </span>
         </div>
 
+        {stateBanner && (
+          <div
+            role="status"
+            className="rounded-[12px] border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-center text-[15px] font-semibold text-amber-800"
+          >
+            {stateBanner}
+          </div>
+        )}
+
         {/* Hero Live Queue Card */}
         <Card surface="white" className="animate-reveal-mask overflow-hidden p-0">
           <div className="bg-[var(--color-token-mint)] px-6 py-7 text-center">
@@ -180,7 +216,7 @@ export default function PublicTrackPage() {
                 <Clock className="h-3 w-3" /> Est. Wait
               </div>
               <div className="mt-0.5 text-[18px] font-semibold text-[var(--color-ink-black)] tabular-nums">
-                ~{data.avgWaitMin}m
+                {estWaitLabel}
               </div>
             </div>
             <div className="px-3 py-3.5 text-center">
@@ -232,11 +268,11 @@ export default function PublicTrackPage() {
             >
               {data.servingToken === myToken
                 ? 'Your Turn Now'
-                : data.servingToken && myToken - data.servingToken === 1
+                : myStatus === 'DONE'
+                ? 'Seen'
+                : peopleAhead === 0
                 ? 'You Are Next'
-                : data.servingToken && myToken > data.servingToken
-                ? `${myToken - data.servingToken} ahead`
-                : data.dateKey}
+                : `${peopleAhead} ahead`}
             </Badge>
           </Card>
         )}

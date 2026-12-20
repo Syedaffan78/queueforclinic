@@ -30,7 +30,7 @@ import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { Input } from '@/components/ui/input';
 import { NumberOdometer } from '@/components/ui/number-odometer';
 import { Skeleton } from '@/components/ui/skeleton';
-import { isValidPaymentRef, isValidPhone10, padToken, sanitizeDigits } from '@/lib/domain';
+import { estimateWaitMins, formatEstWait, isValidPaymentRef, isValidPhone10, padToken, sanitizeDigits } from '@/lib/domain';
 import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface PublicQueue {
@@ -461,7 +461,7 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
               <div className="rounded-xl bg-[var(--color-paper-warmth)] p-2.5">
                 <div className="text-[11px] font-medium text-[var(--color-stone)]">Est. Wait</div>
                 <div className="mt-0.5 text-[22px] font-bold tabular-nums text-[var(--color-ink-black)]">
-                  {data.waitingCount * data.avgWaitMin}m
+                  {formatEstWait(estimateWaitMins(data.waitingCount, data.avgWaitMin))}
                 </div>
               </div>
             </div>

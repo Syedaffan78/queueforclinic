@@ -406,3 +406,39 @@ export function computeAvgMins(
   const recent = durations.slice(-12);
   return Math.max(2, Math.round(recent.reduce((a, b) => a + b, 0) / recent.length));
 }
+
+/** Plain-words banner for patient pages when the doctor is not seeing patients. Null = doctor is in. */
+export function doctorStateBanner(state: string | null | undefined, doctorName?: string | null): string | null {
+  const name = doctorName?.trim() || 'Doctor';
+  switch (state) {
+    case 'break':
+      return `${name} is on a break. Please wait, your token is safe.`;
+    case 'paused':
+      return `${name} has paused the queue for now. Please wait, your token is safe.`;
+    case 'away':
+      return `${name} is away right now. Please wait, your token is safe.`;
+    case 'out':
+      return `${name} is out. Please check with reception.`;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Estimated wait in minutes for a patient: people ahead x avg minutes per patient.
+ * avgWaitMin from the API is per-patient time, NOT total wait — never display it alone as Est. Wait.
+ */
+export function estimateWaitMins(peopleAhead: number, avgMinsPerPatient: number): number {
+  const ahead = Math.max(0, Math.floor(peopleAhead) || 0);
+  const per = Math.max(2, Math.round(avgMinsPerPatient) || 10);
+  return ahead * per;
+}
+
+/** ~10m / ~1h 30m / ~16h 40m — plain, consistent at any queue size. */
+export function formatEstWait(mins: number): string {
+  const m = Math.max(0, Math.round(mins) || 0);
+  if (m < 60) return `~${m}m`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return r ? `~${h}h ${r}m` : `~${h}h`;
+}
