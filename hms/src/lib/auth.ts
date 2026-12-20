@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { UserRole } from '@prisma/client';
 import { db } from '@/lib/db';
 import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
+import { sessionVersionFor } from '@/lib/session-version';
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -18,6 +19,7 @@ export interface SessionUser {
   role: UserRole;
   clinicId: string | null;
   clinicSlug: string | null;
+  tokenVersion?: string;
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
@@ -56,6 +58,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           role: user.role,
           clinicId: user.clinicId,
           clinicSlug: user.clinic?.slug ?? null,
+          tokenVersion: sessionVersionFor(user.passwordHash),
         };
       },
     }),
@@ -68,6 +71,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.role = u.role;
         token.clinicId = u.clinicId;
         token.clinicSlug = u.clinicSlug;
+        token.tokenVersion = u.tokenVersion;
       }
       return token;
     },
@@ -77,6 +81,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         (session.user as unknown as SessionUser).role = token.role as UserRole;
         (session.user as unknown as SessionUser).clinicId = (token.clinicId as string | null) ?? null;
         (session.user as unknown as SessionUser).clinicSlug = (token.clinicSlug as string | null) ?? null;
+        (session.user as unknown as SessionUser).tokenVersion = token.tokenVersion as string | undefined;
       }
       return session;
     },

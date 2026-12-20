@@ -2,6 +2,7 @@ import type { ModuleKey, UserRole } from '@prisma/client';
 import { auth, type SessionUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { isClinicPaused, type PermissionAction } from '@/lib/domain';
+import { isSessionCurrent } from '@/lib/session-version';
 
 export class AuthError extends Error {
   constructor(
@@ -26,11 +27,15 @@ export async function requireSession(): Promise<SessionUser> {
       role: true,
       clinicId: true,
       isActive: true,
+      passwordHash: true,
       clinic: { select: { slug: true } },
     },
   });
   if (!dbUser || !dbUser.isActive) {
     throw new AuthError('Account is inactive or no longer exists', 401);
+  }
+  if (!isSessionCurrent(tokenUser.tokenVersion, dbUser.passwordHash)) {
+    throw new AuthError('Session revoked. Sign in again.', 401);
   }
 
   return {
@@ -69,6 +74,7 @@ export async function requireTenantSession(
       role: true,
       clinicId: true,
       isActive: true,
+      passwordHash: true,
       clinic: {
         select: {
           id: true,
@@ -116,6 +122,9 @@ export async function requireTenantSession(
 
   if (!dbUser || !dbUser.isActive) {
     throw new AuthError('Account is inactive or no longer exists', 401);
+  }
+  if (!isSessionCurrent(tokenUser.tokenVersion, dbUser.passwordHash)) {
+    throw new AuthError('Session revoked. Sign in again.', 401);
   }
   if (dbUser.role === 'SUPER_ADMIN' || !dbUser.clinicId || !dbUser.clinic) {
     throw new AuthError('Tenant hospital session required', 403);
