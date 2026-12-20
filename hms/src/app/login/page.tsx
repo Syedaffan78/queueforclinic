@@ -59,7 +59,7 @@ export default function LoginPage() {
       setRedirecting(true);
       const me = await fetch('/api/permissions/me').then((r) => r.json()).catch(() => null);
       const target = me?.user?.role === 'SUPER_ADMIN' ? '/superadmin' : '/app/dashboard';
-      window.location.assign(target); // hard nav: router.refresh() raced and bounced back to /login
+      await new Promise((r)=>setTimeout(r, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420)); window.location.assign(target);
     } catch {
       setError('Unable to sign in right now. Please try again.');
       setLoading(false);
@@ -67,7 +67,8 @@ export default function LoginPage() {
     }
   }
 
-  return (
+  return (<>
+    {redirecting && <div className="qfc-login-success fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--color-paper-warmth)] px-6 text-center">{clinic?.logoUrl ? <img src={clinic.logoUrl} alt={clinic.name} className="mb-4 h-20 w-20 rounded-3xl border bg-white object-contain p-1"/> : null}<p className="text-xl font-semibold">{clinic ? `${clinic.name} Reception Desk` : 'QueueForClinic'}</p><p className="mt-1 text-sm text-[var(--color-graphite)]">Opening…</p></div>}
     <div className="flex min-h-screen flex-col justify-between bg-[var(--color-paper-warmth)] px-4 py-8 text-[var(--color-charcoal)]">
       {/* Minimal Top Bar */}
       <header className="mx-auto flex w-full max-w-[1080px] items-center justify-between">
@@ -91,11 +92,11 @@ export default function LoginPage() {
       {/* Centered Apple / Frappe Minimal Sign-In */}
       <main className="mx-auto w-full max-w-[380px] py-12">
         <div className="mb-8 text-center">
-          {clinic?.logoUrl ? <img src={clinic.logoUrl} alt={clinic.name} className="mx-auto mb-3 h-16 w-16 rounded-2xl border bg-white object-contain p-1" /> : <ClinicMascot mood="wave" size="md" className="mx-auto mb-3" />}
-          <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-[var(--color-ink-black)]">
+          {clinic?.logoUrl ? <img src={clinic.logoUrl} alt={clinic.name} className="qfc-login-logo mx-auto mb-3 h-16 w-16 rounded-2xl border bg-white object-contain p-1" /> : <div className="qfc-login-logo"><ClinicMascot mood="wave" size="md" className="mx-auto mb-3" /></div>}
+          <h1 className="qfc-login-rise qfc-login-delay-1 text-[26px] font-semibold tracking-[-0.025em] text-[var(--color-ink-black)]">
             {clinic ? `${clinic.name} Reception Desk Login` : 'QueueForClinic Sign In'}
           </h1>
-          <p className="mt-1.5 text-[14px] text-[var(--color-graphite)]">
+          <p className="qfc-login-rise qfc-login-delay-2 mt-1.5 text-[14px] text-[var(--color-graphite)]">
             {clinic ? `Sign in to ${clinic.name} Reception Desk` : 'Sign in with your clinic Gmail and password'}
           </p>
         </div>
@@ -109,7 +110,7 @@ export default function LoginPage() {
           </div>
         ) : (
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <div className="space-y-1.5">
+          <div className="qfc-login-rise qfc-login-delay-2 space-y-1.5">
             <label
               htmlFor="login-email"
               className="block text-[13px] font-medium text-[var(--color-charcoal)]"
@@ -129,7 +130,7 @@ export default function LoginPage() {
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="qfc-login-rise qfc-login-delay-3 space-y-1.5">
             <label
               htmlFor="login-password"
               className="block text-[13px] font-medium text-[var(--color-charcoal)]"
@@ -174,7 +175,7 @@ export default function LoginPage() {
 
           <Button
             type="submit"
-            className="h-11 w-full text-[14px] font-semibold"
+            className="qfc-login-rise qfc-login-delay-4 qfc-login-button h-11 w-full text-[14px] font-semibold" data-loading={loading || redirecting}
             disabled={loading}
           >
             {redirecting ? 'Opening workspace…' : loading ? 'Signing in…' : 'Continue'}
@@ -201,6 +202,6 @@ export default function LoginPage() {
         {' · '}
         <Link href="/terms" className="underline">Terms</Link>
       </footer>
-    </div>
+    </div></>
   );
 }
