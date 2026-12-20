@@ -380,44 +380,7 @@ export async function PATCH(req: NextRequest) {
       });
     }
 
-    if (d.addReceptionist) {
-      const emailCheck = await verifyEmailDeliverable(d.addReceptionist.email);
-      if (!emailCheck.valid) {
-        return NextResponse.json({ error: emailCheck.reason || 'Invalid receptionist email' }, { status: 400 });
-      }
-      const recPw = d.addReceptionist.password || `Qfc-${crypto.randomBytes(6).toString('base64url')}`;
-      const pwHash = await bcrypt.hash(recPw, 10);
-      const recUser = await db.user.create({
-        data: {
-          email: emailCheck.email,
-          name: d.addReceptionist.name,
-          passwordHash: pwHash,
-          role: 'RECEPTIONIST',
-          clinicId: d.clinicId,
-        },
-      });
-      if (d.addReceptionist.permissions?.length) {
-        await db.userPermission.createMany({
-          data: d.addReceptionist.permissions.map((p) => ({
-            userId: recUser.id,
-            moduleKey: p.moduleKey,
-            canRead: p.canRead,
-            canCreate: p.canCreate,
-            canUpdate: p.canUpdate,
-            canDelete: p.canDelete,
-          })),
-        });
-      }
-      void sendWelcomeEmail({
-        to: emailCheck.email,
-        recipientName: d.addReceptionist.name,
-        role: 'RECEPTIONIST',
-        hospitalName: clinic.name,
-        hospitalSlug: clinic.slug,
-        temporaryPassword: recPw,
-        loginUrl: `${req.nextUrl.origin}/login`,
-      });
-    }
+    if (d.addReceptionist) return NextResponse.json({ error: 'One clinic login only. Doctor and receptionist share the clinic Gmail login.' }, { status: 410 });
 
     if (d.updateUserPermissions) {
       const targetUser = await db.user.findFirst({
