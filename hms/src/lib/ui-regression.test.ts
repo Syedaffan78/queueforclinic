@@ -55,12 +55,16 @@ describe('strict UI regressions', () => {
     expect(privacy).toContain('Contact and grievances');
   });
 
-  it('booking form shows consent line with privacy link before Get Token', () => {
+  it('patient self-booking removed, reception only, track kept', () => {
     const page = read('../app/book/[slug]/page.tsx');
-    const consentAt = page.indexOf('By tapping Get Token, you agree');
-    const buttonAt = page.indexOf("'Get Token'", consentAt);
-    expect(consentAt).toBeGreaterThan(-1);
-    expect(buttonAt).toBeGreaterThan(consentAt);
-    expect(page).toContain('href="/privacy"');
+    const queue = read('../app/api/public/queue/route.ts');
+    const desk = read('../app/app/desk/page.tsx');
+    expect(page).toContain('Tokens are issued by reception only');
+    expect(page).toContain('Track my token');
+    expect(page).not.toContain('Get Token');
+    expect(queue).toContain('status: 410');
+    expect(queue).not.toContain("source: 'QR'");
+    expect(desk).toContain('Patient Track');
+    expect(desk).not.toContain('/book/');
   });
 });

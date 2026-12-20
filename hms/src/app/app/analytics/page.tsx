@@ -144,7 +144,7 @@ export default function AnalyticsPage() {
               icon={BarChart3}
               mood="calm"
               title="No OPD pattern data yet"
-              description={`Once patients book tokens via Desk, QR, or WhatsApp over the next ${days} days, daily trends and shift patterns will appear here automatically.`}
+              description={`Once reception adds patients at the desk over the next ${days} days, daily trends and shift patterns will appear here automatically.`}
             />
           </Card>
         ) : (
@@ -244,7 +244,7 @@ export default function AnalyticsPage() {
                 <div className="space-y-3">
                   {[
                     { key: 'DESK' as const, label: 'Reception Desk', color: 'bg-[var(--color-notion-blue)]' },
-                    { key: 'QR' as const, label: 'QR Self-Booking', color: 'bg-[var(--color-marigold)]' },
+                    { key: 'QR' as const, label: 'Legacy QR', color: 'bg-[var(--color-marigold)]' },
                     { key: 'WHATSAPP' as const, label: 'WhatsApp Bot', color: 'bg-emerald-600' },
                   ].map((ch) => {
                     const count = data?.sourceSplit[ch.key] ?? 0;

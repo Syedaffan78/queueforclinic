@@ -424,7 +424,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <ClinicMascot mood="wave" size="sm" className="mb-1" />
             <DialogTitle>Start OPD Booking?</DialogTitle>
             <DialogDescription>
-              Online QR &amp; WhatsApp patient booking is currently paused for{' '}
+              Patient self-booking is disabled. Reception issues tokens for{' '}
               <strong>{data?.clinic?.name}</strong>. Enable it now, or toggle it anytime from the sidebar.
             </DialogDescription>
           </DialogHeader>

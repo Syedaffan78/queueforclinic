@@ -399,7 +399,7 @@ export default function SuperAdminPage() {
                           )}
                           <div>
                             <div className="font-medium text-[#111111]">{c.name}</div>
-                            <div className="text-[12px] text-[#707070]">/book/{c.slug}</div>
+                            <div className="text-[12px] text-[#707070]">/track/{c.slug}</div>
                           </div>
                         </div>
                       </TableCell>
@@ -1099,7 +1099,7 @@ export default function SuperAdminPage() {
                   <div>
                     <SheetTitle>{selected.name}</SheetTitle>
                     <SheetDescription>
-                      /book/{selected.slug} · {selected.plan} · {selected._count.patients} patients · {selected._count.queueTokens} tokens
+                      /track/{selected.slug} · {selected.plan} · {selected._count.patients} patients · {selected._count.queueTokens} tokens
                     </SheetDescription>
                   </div>
                 </div>

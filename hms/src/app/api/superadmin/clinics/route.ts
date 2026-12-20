@@ -316,7 +316,6 @@ const emailsToCheck=[clinicEmail];
     const loginUrl = `${origin}/login/${clinic.slug}`;
     void Promise.resolve().then(() => sendWelcomeEmail({ to: clinicEmail, recipientName: receptionistName, role: 'RECEPTIONIST', hospitalName: clinic.name, hospitalSlug: clinic.slug, temporaryPassword: recPasswords[0], loginUrl })).catch(() => undefined);
 
-    const bookingUrl = `${origin}/book/${clinic.slug}`;
     const trackUrl = `${origin}/track/${clinic.slug}`;
     const copyMessage = [
       `Namaste ${d.doctorName}, your QueueForClinic is ready for ${clinic.name}.`,
@@ -327,7 +326,7 @@ const emailsToCheck=[clinicEmail];
       `Patient link: ${trackUrl}`,
     ].join('\n');
     return NextResponse.json(
-      { clinic, bookingUrl, trackUrl, loginUrl, copyMessage, credentials: { clinic: { email: clinicEmail, password: recPasswords[0] }, adminPin } },
+      { clinic, trackUrl, loginUrl, copyMessage, credentials: { clinic: { email: clinicEmail, password: recPasswords[0] }, adminPin } },
       { status: 201 }
     );
   } catch (err) {
