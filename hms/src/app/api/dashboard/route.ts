@@ -1,10 +1,11 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { isAdminPinUnlocked } from '@/lib/admin-pin';
 import { db } from '@/lib/db';
 import { todayKey } from '@/lib/domain';
 import { getEffectivePermissions, requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const { user, clinicId } = await requireTenantSession();
     const clinic = await db.clinic.findUniqueOrThrow({
@@ -21,6 +22,7 @@ export async function GET() {
       },
     });
     const dateKey = todayKey(clinic.timezone);
+    const pinUnlocked = await isAdminPinUnlocked(req, clinicId);
 
     const [permissions, waitingCount, servingCount, doneCount, unpaidCount, revenueAgg, activeDoctors, recentLogs] =
       await Promise.all([
@@ -28,11 +30,8 @@ export async function GET() {
         db.queueToken.count({ where: { clinicId, dateKey, status: 'WAITING' } }),
         db.queueToken.count({ where: { clinicId, dateKey, status: 'SERVING' } }),
         db.queueToken.count({ where: { clinicId, dateKey, status: 'DONE' } }),
-        db.invoice.count({ where: { clinicId, status: { not: 'PAID' } } }),
-        db.invoice.aggregate({
-          where: { clinicId, status: 'PAID' },
-          _sum: { total: true },
-        }),
+        pinUnlocked ? db.invoice.count({ where: { clinicId, status: { not: 'PAID' } } }) : Promise.resolve(0),
+pinUnlocked ? db.invoice.aggregate({ where: { clinicId, status: 'PAID' }, _sum: { total: true } }) : Promise.resolve({ _sum: { total: null } }),
         db.doctor.count({ where: { clinicId, isActive: true } }),
         user.role === 'CLINIC_ADMIN'
           ? db.auditLog.findMany({
@@ -51,14 +50,14 @@ export async function GET() {
       CLINIC_ADMIN: [
         { label: 'Today Tokens', value: waitingCount + servingCount + doneCount, href: '/app/desk' },
         { label: 'Active Doctors', value: activeDoctors, href: '/app/settings' },
-        { label: 'Collected Revenue', value: `₹${revenueAgg._sum.total ?? 0}`, href: '/app/billing' },
-        { label: 'Pending Bills', value: unpaidCount, href: '/app/billing' },
+        pinUnlocked ? { label: 'Collected Revenue', value: `₹${revenueAgg._sum.total ?? 0}`, href: '/app/billing' } : { label: 'Revenue', value: 'Doctor PIN locked', href: '/app/billing' },
+        pinUnlocked ? { label: 'Pending Bills', value: unpaidCount, href: '/app/billing' } : { label: 'Patient History', value: 'Doctor PIN locked', href: '/app/patients' },
       ],
       RECEPTIONIST: [
         { label: 'Waiting', value: waitingCount, href: '/app/desk' },
         { label: 'Serving Now', value: servingCount, href: '/app/desk' },
         { label: 'Completed Today', value: doneCount, href: '/app/desk' },
-        { label: 'Unpaid Bills', value: unpaidCount, href: '/app/billing' },
+        pinUnlocked ? { label: 'Unpaid Bills', value: unpaidCount, href: '/app/billing' } : { label: 'Revenue', value: 'Doctor PIN locked', href: '/app/billing' },
       ],
       DOCTOR: [
         { label: 'Patients Waiting', value: waitingCount, href: '/app/doctor' },

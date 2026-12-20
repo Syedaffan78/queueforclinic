@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { ADMIN_PIN_COOKIE, adminPinCookie, canTenantSetAdminPin, consumeAdminPinCode, createAdminPinCode, getAdminPinHash, isAdminPinUnlocked, isValidAdminPin, setAdminPin, verifyAdminPin } from '@/lib/admin-pin';
+import { ADMIN_PIN_COOKIE, ADMIN_PIN_UNLOCK_MS, adminPinCookie, canTenantSetAdminPin, consumeAdminPinCode, createAdminPinCode, getAdminPinHash, isAdminPinUnlocked, isValidAdminPin, setAdminPin, verifyAdminPin } from '@/lib/admin-pin';
 import { db } from '@/lib/db';
 import { sendPasswordCodeEmail } from '@/lib/email';
 import { requireTenantSession } from '@/lib/guard';
@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
       if (!(await verifyAdminPin(clinicId, d.pin))) return NextResponse.json({ error: 'Wrong Doctor PIN' }, { status: 403 });
     }
     const res = NextResponse.json({ ok: true, hasPin: true, unlocked: true });
-    res.cookies.set(ADMIN_PIN_COOKIE, adminPinCookie(clinicId, hash!), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 8 * 3600 });
+    res.cookies.set(ADMIN_PIN_COOKIE, adminPinCookie(clinicId, hash!), { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: ADMIN_PIN_UNLOCK_MS / 1000 });
     return res;
   } catch (e) { return apiError(e); }
 }

@@ -15,7 +15,7 @@ export function AdminPinGate({ children }: { children: React.ReactNode }) {
   const submit = async () => { const { r, b } = await post(data?.hasPin && !code ? { pin, action: 'verify' } : { pin, code, action: 'set' }); if (!r.ok) { toast.error(b.error || 'Wrong Doctor PIN'); return; } setPin(''); setCode(''); qc.invalidateQueries({ queryKey: ['admin-pin'] }); };
   return <div className="mx-auto max-w-sm py-16"><Card surface="white" className="space-y-4 p-6">
     <h1 className="text-xl font-semibold">{data?.hasPin ? 'Enter Doctor PIN' : 'Doctor PIN not set'}</h1>
-    <p className="text-sm text-[#707070]">Settings, Reports and Billing are protected. Daily queue needs no PIN.{data?.hasPin ? '' : ' Only the doctor can set it, using a code sent to clinic Gmail.'}</p>
+    <p className="text-sm text-[#707070]">Patient history, revenue, Settings, Reports and Billing are protected for 30 minutes after unlock. Daily queue needs no PIN.{data?.hasPin ? '' : ' Only the doctor can set it, using a code sent to clinic Gmail.'}</p>
     {(!data?.hasPin || codeSent) && <><Button variant="outline" className="w-full" onClick={requestCode}>{codeSent ? 'Resend code to clinic Gmail' : 'Send code to clinic Gmail'}</Button>
     <Input inputMode="numeric" maxLength={6} placeholder="6-digit code from clinic Gmail" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /></>}
     <Input type="password" inputMode="numeric" maxLength={6} placeholder={data?.hasPin && !code ? '4-6 digit PIN' : 'New 4-6 digit Doctor PIN'} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => e.key === 'Enter' && submit()} />

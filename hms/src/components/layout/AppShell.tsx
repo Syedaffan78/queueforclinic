@@ -401,7 +401,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Sheet>
 
         <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-8 sm:py-8">
-          {['/app/settings','/app/analytics','/app/billing'].some((x)=>pathname.startsWith(x)) ? <AdminPinGate>{children}</AdminPinGate> : children}
+          {['/app/settings','/app/analytics','/app/billing','/app/patients'].some((x)=>pathname.startsWith(x)) ? <AdminPinGate>{children}</AdminPinGate> : children}
         </main>
       </div>
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { isValidPhone10, normalizePhone10 } from '@/lib/domain';
 import { requireTenantSession } from '@/lib/guard';
+import { isAdminPinUnlocked } from '@/lib/admin-pin';
 import { apiError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
@@ -34,6 +35,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ found: false, valid: true, phone });
     }
 
+    if (!(await isAdminPinUnlocked(req, clinicId))) return NextResponse.json({ found: true, valid: true, patient: { id: patient.id, name: patient.name, phone: patient.phone, preferredLang: patient.preferredLang } });
     return NextResponse.json({ found: true, valid: true, patient });
   } catch (err) {
     return apiError(err);
