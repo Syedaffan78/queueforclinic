@@ -710,6 +710,15 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                 </p>
               )}
 
+              <p className="text-center text-[12px] leading-5 text-[var(--color-stone)]">
+                By tapping Get Token, you agree that this clinic may use your name and mobile
+                number to issue your token and send queue updates, as explained in the{' '}
+                <Link href="/privacy" target="_blank" className="font-medium underline">
+                  Privacy Policy
+                </Link>
+                .
+              </p>
+
               <Button
                 type="submit"
                 size="lg"

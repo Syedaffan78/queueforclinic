@@ -42,4 +42,25 @@ describe('strict UI regressions', () => {
     expect(css).toContain('.qfc-login-rise{animation:qfc-login-fade .45s ease both}');
     expect(css).toContain('@media (prefers-reduced-motion:reduce){.qfc-login-logo,.qfc-login-rise,.qfc-login-success{animation:none}');
   });
+  it('privacy/terms name clinic controller, processor and business contact, no personal contact', () => {
+    const privacy = read('../app/privacy/page.tsx');
+    const terms = read('../app/terms/page.tsx');
+    for (const page of [privacy, terms]) {
+      expect(page).toContain('hello@tasweekind.com');
+      expect(page).toContain('data controller');
+      expect(page).toContain('data processor');
+      expect(page).not.toContain('markonestudio78');
+      expect(page).not.toContain('affanff78');
+    }
+    expect(privacy).toContain('Contact and grievances');
+  });
+
+  it('booking form shows consent line with privacy link before Get Token', () => {
+    const page = read('../app/book/[slug]/page.tsx');
+    const consentAt = page.indexOf('By tapping Get Token, you agree');
+    const buttonAt = page.indexOf("'Get Token'", consentAt);
+    expect(consentAt).toBeGreaterThan(-1);
+    expect(buttonAt).toBeGreaterThan(consentAt);
+    expect(page).toContain('href="/privacy"');
+  });
 });
