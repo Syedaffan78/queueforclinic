@@ -136,6 +136,7 @@ export async function sendPasswordCodeEmail(params: {
   to: string;
   recipientName: string;
   code: string;
+  purpose?: string;
 }): Promise<{ sent: boolean; configured: boolean }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return { sent: false, configured: false };
@@ -145,10 +146,10 @@ export async function sendPasswordCodeEmail(params: {
     const { error } = await resend.emails.send({
       from,
       to: params.to,
-      subject: 'Your QueueForClinic password code',
+      subject: `Your QueueForClinic ${params.purpose||'password'} code`,
       html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111111;">
         <p>Hi ${escapeHtml(params.recipientName)},</p>
-        <p>Your QueueForClinic password code is:</p>
+        <p>Your QueueForClinic ${escapeHtml(params.purpose||'password')} code is:</p>
         <p style="font-size:32px;font-weight:700;letter-spacing:6px;margin:16px 0;">${escapeHtml(params.code)}</p>
         <p>It expires in 10 minutes. If you did not ask for this, ignore this email.</p>
       </div>`,

@@ -139,6 +139,8 @@ const patchClinicSchema = z.object({
       newPassword: z.string().min(8, 'Password must be at least 8 characters').max(100),
     })
     .optional(),
+  adminPin: z.string().regex(/^\d{4,6}$/, 'Doctor PIN must be 4-6 digits').optional(),
+  migrateLegacySingleLogin: z.object({ adminPin: z.string().regex(/^\d{4,6}$/) }).optional(),
   updateUserEmail: z
     .object({
       userId: z.string().min(1),
@@ -495,6 +497,13 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
+    if (d.adminPin) await setAdminPin(d.clinicId, d.adminPin);
+    let migration: { deactivatedLegacyLogins: number } | undefined;
+    if (d.migrateLegacySingleLogin) {
+      await setAdminPin(d.clinicId, d.migrateLegacySingleLogin.adminPin);
+      const legacy = await db.user.updateMany({ where: { clinicId: d.clinicId, role: { in: ['DOCTOR', 'CLINIC_ADMIN'] }, isActive: true }, data: { isActive: false } });
+      migration = { deactivatedLegacyLogins: legacy.count };
+    }
     const updateData: Record<string, unknown> = {};
     if (d.status) updateData.status = d.status;
     const effectivePlan = d.plan ?? clinic.plan;
@@ -550,7 +559,7 @@ export async function PATCH(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ clinic: updated });
+    return NextResponse.json({ clinic: updated, ...(migration ? { migration } : {}) });
   } catch (err) {
     return apiError(err);
   }
@@ -575,7 +584,7 @@ export async function DELETE(req: NextRequest) {
       await tx.invoice.deleteMany({ where: { clinicId } });
       await tx.queueToken.deleteMany({ where: { clinicId } });
       await tx.patient.deleteMany({ where: { clinicId } });
-      await tx.clinic.delete({ where: { id: clinicId } });
+      await tx.$executeRawUnsafe(`DELETE FROM "ClinicAdminPin" WHERE "clinicId"=$1`, clinicId).catch(()=>undefined); await tx.$executeRawUnsafe(`DELETE FROM "ClinicAdminPinCode" WHERE "clinicId"=$1`, clinicId).catch(()=>undefined); await tx.clinic.delete({ where: { id: clinicId } });
     });
     return NextResponse.json({ deleted: true });
   } catch (err) {
