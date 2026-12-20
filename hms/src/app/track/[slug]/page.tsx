@@ -143,21 +143,21 @@ export default function PublicTrackPage() {
 
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
             <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse-soft" />
-            Live Sync
+            Live
           </span>
         </div>
 
         {/* Hero Live Queue Card */}
         <Card surface="white" className="animate-reveal-mask overflow-hidden p-0">
-          <div className="bg-[var(--color-sky-tint)]/70 px-6 py-7 text-center">
-            <div className="inline-flex items-center justify-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[var(--color-notion-blue)]">
+          <div className="bg-[var(--color-token-mint)] px-6 py-7 text-center">
+            <div className="inline-flex items-center justify-center gap-1.5 text-[12px] font-semibold uppercase tracking-wider text-[var(--color-token-green)]">
               <AnimatedIcon icon={Activity} motion="pulse" className="h-3.5 w-3.5" />
               <span>{heroLabel}</span>
             </div>
 
             <div className="mt-3 flex min-h-[76px] items-center justify-center">
               {heroToken ? (
-                <div className="text-[68px] font-bold leading-none tracking-[-0.04em] text-[var(--color-ink-black)] tabular-nums sm:text-[76px]">
+                <div className="text-[68px] font-bold leading-none tracking-[-0.04em] text-[var(--color-token-green)] tabular-nums sm:text-[76px]">
                   <NumberOdometer value={heroToken} digits={3} prefix="#" />
                 </div>
               ) : (
@@ -216,7 +216,7 @@ export default function PublicTrackPage() {
                 <p className="text-[12px] font-medium text-[var(--color-stone)]">
                   Your Token · {shift} Shift
                 </p>
-                <p className="text-[28px] font-bold text-[var(--color-notion-blue)] tabular-nums">
+                <p className="text-[40px] font-bold leading-none text-[var(--color-ink-black)] tabular-nums">
                   <NumberOdometer value={myToken} digits={3} prefix="#" />
                 </p>
               </div>
@@ -261,16 +261,16 @@ export default function PublicTrackPage() {
           ) : (
             <div className="space-y-3">
               {/* Active / Waiting */}
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-5 gap-2">
                 {data.servingToken && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-notion-blue)] px-3.5 py-1.5 text-[13px] font-semibold text-white tabular-nums">
+                  <span className="flex items-center justify-center rounded-[10px] bg-[var(--color-token-green)] px-2 py-2.5 text-[14px] font-bold text-white tabular-nums">
                     #{padToken(data.servingToken)} · Serving
                   </span>
                 )}
                 {waitingTokens.map((t, i) => (
                   <span
                     key={t.t}
-                    className={`rounded-full px-3.5 py-1.5 text-[13px] font-medium tabular-nums ${
+                    className={`rounded-[10px] border px-2 py-2.5 text-center text-[14px] font-semibold tabular-nums ${t.t === myToken ? 'border-[var(--color-notion-blue)] bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)]' : 'border-black/[0.06]'} ${
                       i === 0 && !data.servingToken
                         ? 'bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)] font-semibold'
                         : 'bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]'

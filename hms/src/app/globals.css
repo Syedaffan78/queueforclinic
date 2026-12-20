@@ -1,8 +1,10 @@
 @import "tailwindcss";
 
 @theme {
-  --color-notion-blue: #0075de;
-  --color-paper-warmth: #f6f5f4;
+  --color-notion-blue: #0066e8;
+  --color-paper-warmth: #f7f8f7;
+  --color-token-green: #047857;
+  --color-token-mint: #dcf5e8;
   --color-pure-white: #ffffff;
   --color-ink-black: #000000;
   --color-charcoal: #111111;
@@ -24,8 +26,10 @@
 }
 
 :root {
-  --color-notion-blue: #0075de;
-  --color-paper-warmth: #f6f5f4;
+  --color-notion-blue: #0066e8;
+  --color-paper-warmth: #f7f8f7;
+  --color-token-green: #047857;
+  --color-token-mint: #dcf5e8;
   --color-pure-white: #ffffff;
   --color-ink-black: #000000;
   --color-charcoal: #111111;
@@ -42,12 +46,43 @@
 
 html,
 body {
-  background-color: #f6f5f4;
+  background-color: #f7f8f7;
+  background-attachment: fixed;
   color: #111111;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
+}
+
+::selection {
+  background: rgba(0, 117, 222, 0.18);
+}
+
+:focus-visible {
+  outline: 2px solid rgba(0, 117, 222, 0.55);
+  outline-offset: 2px;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  transition: transform 180ms var(--ease-notion), box-shadow 180ms var(--ease-notion),
+    background-color 180ms var(--ease-notion), border-color 180ms var(--ease-notion);
+}
+
+button:active,
+a:active {
+  transform: scale(0.985);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  box-shadow: 0 0 0 4px rgba(0, 117, 222, 0.12);
 }
 
 .tabular-nums {
