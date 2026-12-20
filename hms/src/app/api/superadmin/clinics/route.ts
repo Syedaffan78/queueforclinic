@@ -19,6 +19,7 @@ import { requireSuperAdmin } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { verifyEmailDeliverable } from '@/lib/email-server';
 import { resolvePublicBaseUrl } from '@/lib/whatsapp';
+import { setAdminPin } from '@/lib/admin-pin';
 
 async function sendWelcomeEmail(params: Parameters<typeof import('@/lib/email').sendWelcomeEmail>[0]) {
   try { const m = await import('@/lib/email'); return await m.sendWelcomeEmail(params); } catch { return { sent: false }; }
@@ -78,7 +79,10 @@ const createClinicSchema = z.object({
     .optional(),
   doctorFee: z.number().int().min(0).max(50000).optional(),
   doctorDefaultMins: z.number().int().min(2).max(60).optional(),
-  doctorEmail: z.string().trim().email('Enter a valid doctor email'),
+  doctorEmail: z.string().trim().email('Enter a valid doctor email').optional(),
+  clinicEmail: z.string().trim().email('Enter clinic Gmail').optional(),
+  clinicPassword: z.string().min(8).max(100).optional(),
+  adminPin: z.string().regex(/^\d{4,6}$/, 'Admin PIN must be 4-6 digits').optional(),
   doctorPassword: z.string().min(8).max(100).optional(),
   receptionists: z.array(receptionistInputSchema).optional(),
 });
@@ -197,14 +201,10 @@ export async function POST(req: NextRequest) {
 
     const d = parsed.data;
     const genPassword = () => `Qfc-${crypto.randomBytes(6).toString('base64url')}`;
-    const receptionists = d.receptionists?.length
-      ? d.receptionists
-      : d.receptionistName && d.receptionistEmail
-        ? [{ name: d.receptionistName, email: d.receptionistEmail, password: undefined, permissions: undefined }]
-        : [];
-    if (!receptionists.length) {
-      return NextResponse.json({ error: 'Receptionist name and email are required' }, { status: 400 });
-    }
+    const clinicEmail = (d.clinicEmail || d.receptionistEmail || d.receptionists?.[0]?.email || d.doctorEmail || '').toLowerCase().trim();
+    const receptionistName = d.receptionistName || d.receptionists?.[0]?.name || d.doctorName;
+    if (!clinicEmail) return NextResponse.json({ error: 'Clinic Gmail is required' }, { status: 400 });
+    const receptionists = [{ name: receptionistName, email: clinicEmail, password: d.clinicPassword || d.receptionists?.[0]?.password, permissions: undefined }];
     const whatsappNumber = normalizePhone10(d.whatsappNumber || d.phone || '');
     if ((d.whatsappNumber || d.phone) && !isValidPhone10(whatsappNumber)) {
       return NextResponse.json({ error: 'Enter a valid Indian WhatsApp number (10 digits starting 6, 7, 8 or 9)' }, { status: 400 });
@@ -213,13 +213,9 @@ export async function POST(req: NextRequest) {
     if (await db.clinic.findUnique({ where: { slug }, select: { id: true } })) {
       slug = `${slug.slice(0, 34)}-${crypto.randomBytes(2).toString('hex')}`;
     }
-    const doctorPassword = d.doctorPassword || genPassword();
+    const adminPin = d.adminPin || String(crypto.randomInt(1000,10000));
     const recPasswords = receptionists.map((r) => r.password || genPassword());
-    const emailsToCheck = [
-      d.doctorEmail,
-      ...(d.adminEmail ? [d.adminEmail] : []),
-      ...receptionists.map((r) => r.email),
-    ];
+const emailsToCheck=[clinicEmail];
     const emailChecks = await Promise.all(emailsToCheck.map((em) => verifyEmailDeliverable(em)));
     const badEmail = emailChecks.find((c) => !c.valid);
     if (badEmail) {
@@ -231,9 +227,8 @@ export async function POST(req: NextRequest) {
     const opdHours = d.timings || formatOpdHoursFromShifts(shiftTimings);
     const enabledSet = new Set(d.enabledModules?.length ? d.enabledModules : ent.defaultModules);
 
-    const docHash = await bcrypt.hash(doctorPassword, 10);
     const recHashes = await Promise.all(recPasswords.map((pw) => bcrypt.hash(pw, 10)));
-    const adminHash = d.adminPassword ? await bcrypt.hash(d.adminPassword, 10) : null;
+    const adminHash = null;
 
     const clinic = await db.$transaction(async (tx) => {
       const created = await tx.clinic.create({
@@ -270,32 +265,10 @@ export async function POST(req: NextRequest) {
         data: buildDefaultRolePermissions(created.id),
       });
 
-      if (d.adminEmail && adminHash) {
-        await tx.user.create({
-          data: {
-            email: d.adminEmail.toLowerCase().trim(),
-            name: `${d.name} Admin`,
-            passwordHash: adminHash,
-            role: 'CLINIC_ADMIN',
-            clinicId: created.id,
-          },
-        });
-      }
-
-      const docUser = await tx.user.create({
-        data: {
-          email: d.doctorEmail.toLowerCase().trim(),
-          name: d.doctorName,
-          passwordHash: docHash,
-          role: 'DOCTOR',
-          clinicId: created.id,
-        },
-      });
 
       await tx.doctor.create({
         data: {
           clinicId: created.id,
-          userId: docUser.id,
           name: d.doctorName,
           specialty: d.doctorSpecialty ?? 'General Physician',
           consultationFee: d.doctorFee ?? 500,
@@ -315,18 +288,7 @@ export async function POST(req: NextRequest) {
             clinicId: created.id,
           },
         });
-        if (rec.permissions?.length) {
-          await tx.userPermission.createMany({
-            data: rec.permissions.map((p) => ({
-              userId: recUser.id,
-              moduleKey: p.moduleKey,
-              canRead: p.canRead,
-              canCreate: p.canCreate,
-              canUpdate: p.canUpdate,
-              canDelete: p.canDelete,
-            })),
-          });
-        }
+        await tx.userPermission.createMany({ data: MODULE_CATALOG.map((m) => ({ userId: recUser.id, moduleKey: m.key, canRead: true, canCreate: true, canUpdate: true, canDelete: true })) });
       }
 
       await tx.auditLog.create({
@@ -347,42 +309,23 @@ export async function POST(req: NextRequest) {
       return created;
     });
 
+    await setAdminPin(clinic.id, adminPin);
     const origin = resolvePublicBaseUrl(req.nextUrl.origin);
-    const loginUrl = `${origin}/login`;
-    void Promise.resolve().then(() => sendWelcomeEmail({
-      to: d.doctorEmail.toLowerCase().trim(),
-      recipientName: d.doctorName,
-      role: 'DOCTOR',
-      hospitalName: clinic.name,
-      hospitalSlug: clinic.slug,
-      temporaryPassword: doctorPassword,
-      loginUrl,
-      plan: clinic.plan,
-      renewsAt: clinic.renewsAt,
-    })).catch(() => undefined);
-    receptionists.forEach((rec, i) => {
-      void Promise.resolve().then(() => sendWelcomeEmail({
-        to: rec.email.toLowerCase().trim(),
-        recipientName: rec.name,
-        role: 'RECEPTIONIST',
-        hospitalName: clinic.name,
-        hospitalSlug: clinic.slug,
-        temporaryPassword: recPasswords[i],
-        loginUrl,
-      })).catch(() => undefined);
-    });
+    const loginUrl = `${origin}/login/${clinic.slug}`;
+    void Promise.resolve().then(() => sendWelcomeEmail({ to: clinicEmail, recipientName: receptionistName, role: 'RECEPTIONIST', hospitalName: clinic.name, hospitalSlug: clinic.slug, temporaryPassword: recPasswords[0], loginUrl })).catch(() => undefined);
 
     const bookingUrl = `${origin}/book/${clinic.slug}`;
     const trackUrl = `${origin}/track/${clinic.slug}`;
     const copyMessage = [
       `Namaste ${d.doctorName}, your QueueForClinic is ready for ${clinic.name}.`,
-      `Login: ${loginUrl}`,
-      `Doctor: ${d.doctorEmail.toLowerCase().trim()} / ${doctorPassword}`,
-      ...receptionists.map((r, i) => `Receptionist: ${r.email.toLowerCase().trim()} / ${recPasswords[i]}`),
+      `${clinic.name} Reception Desk: ${loginUrl}`,
+      `Clinic login: ${clinicEmail} / ${recPasswords[0]}`,
+      `Doctor PIN: ${adminPin}`,
+      `Reception number: ${whatsappNumber || 'Not set'}`,
       `Patient link: ${trackUrl}`,
     ].join('\n');
     return NextResponse.json(
-      { clinic, bookingUrl, trackUrl, loginUrl, copyMessage, credentials: { doctor: { email: d.doctorEmail.toLowerCase().trim(), password: doctorPassword }, receptionists: receptionists.map((r, i) => ({ name: r.name, email: r.email.toLowerCase().trim(), password: recPasswords[i] })) } },
+      { clinic, bookingUrl, trackUrl, loginUrl, copyMessage, credentials: { clinic: { email: clinicEmail, password: recPasswords[0] }, adminPin } },
       { status: 201 }
     );
   } catch (err) {

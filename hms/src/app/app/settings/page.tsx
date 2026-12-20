@@ -136,7 +136,7 @@ export default function SettingsPage() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="text-[20px] font-semibold">Role Permission Matrix</h2>
-                  <p className="text-[14px] text-[#707070]">Only modules enabled by Super Admin appear here.</p>
+                  <p className="text-[14px] text-[#707070]">Only enabled modules appear here.</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {ROLES.map((r) => (

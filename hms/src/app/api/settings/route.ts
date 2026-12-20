@@ -7,6 +7,7 @@ import { formatOpdHoursFromShifts, isSafeLogoUrl, MAX_LOGO_DATA_URI_LEN } from '
 import { sendWelcomeEmail } from '@/lib/email';
 import { verifyEmailDeliverable } from '@/lib/email-server';
 import { requireTenantSession } from '@/lib/guard';
+import { requireAdminPin } from '@/lib/admin-pin';
 import { apiError } from '@/lib/http';
 
 const patchSettingsSchema = z.discriminatedUnion('kind', [
@@ -57,9 +58,9 @@ const patchSettingsSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('SETTINGS', 'canRead');
+    const { clinicId } = await requireTenantSession('SETTINGS', 'canRead'); await requireAdminPin(req, clinicId);
     const [clinic, doctors, staff, modules, rolePermissions] = await Promise.all([
       db.clinic.findUniqueOrThrow({ where: { id: clinicId } }),
       db.doctor.findMany({ where: { clinicId }, orderBy: { createdAt: 'asc' } }),
@@ -94,7 +95,7 @@ export async function PATCH(req: NextRequest) {
     const d = parsed.data;
 
     if (d.kind === 'SHIFT_TIMINGS') {
-      const { clinicId } = await requireTenantSession('SETTINGS', 'canUpdate');
+      const { clinicId } = await requireTenantSession('SETTINGS', 'canUpdate'); await requireAdminPin(req, clinicId);
       const opdHours = formatOpdHoursFromShifts(d.shiftTimings);
       const clinic = await db.clinic.update({
         where: { id: clinicId },
@@ -106,8 +107,8 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ clinic });
     }
 
-    const { clinicId, user } = await requireTenantSession('SETTINGS', 'canUpdate');
-    if (user.role !== 'CLINIC_ADMIN' && user.role !== 'DOCTOR') {
+    const { clinicId, user } = await requireTenantSession('SETTINGS', 'canUpdate'); await requireAdminPin(req, clinicId);
+    if (false) {
       return NextResponse.json({ error: 'Clinic Admin access required' }, { status: 403 });
     }
 
@@ -158,42 +159,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ doctor: outcome.doctor }, { status: 201 });
     }
 
-    if (d.kind === 'ADD_STAFF') {
-      const emailCheck = await verifyEmailDeliverable(d.email);
-      if (!emailCheck.valid) {
-        return NextResponse.json({ error: emailCheck.reason || 'Invalid email address' }, { status: 400 });
-      }
-      const pwHash = await bcrypt.hash(d.password, 10);
-      const [staff, clinic] = await Promise.all([
-        db.user.create({
-          data: {
-            clinicId,
-            name: d.name,
-            email: emailCheck.email,
-            passwordHash: pwHash,
-            role: d.role,
-          },
-          select: { id: true, name: true, email: true, role: true },
-        }),
-        db.clinic.findUniqueOrThrow({
-          where: { id: clinicId },
-          select: { name: true, slug: true, plan: true, renewsAt: true },
-        }),
-      ]);
-
-      void sendWelcomeEmail({
-        to: emailCheck.email,
-        recipientName: d.name,
-        role: d.role === 'DOCTOR' ? 'DOCTOR' : 'RECEPTIONIST',
-        hospitalName: clinic.name,
-        hospitalSlug: clinic.slug,
-        temporaryPassword: d.password,
-        loginUrl: `${req.nextUrl.origin}/login`,
-        ...(d.role === 'DOCTOR' ? { plan: clinic.plan, renewsAt: clinic.renewsAt } : {}),
-      });
-
-      return NextResponse.json({ staff }, { status: 201 });
-    }
+    if (d.kind === 'ADD_STAFF') return NextResponse.json({ error: 'Single clinic login only. Doctor and receptionist share the same Gmail and password.' }, { status: 400 });
 
     if (d.kind === 'PERMISSION') {
       const updated = await db.rolePermission.upsert({

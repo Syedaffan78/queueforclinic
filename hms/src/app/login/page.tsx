@@ -19,6 +19,8 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
   const [forgot, setForgot] = useState(false);
+  const [clinic,setClinic]=useState<{name:string;logoUrl?:string;slug:string}|null>(null);
+  useEffect(()=>{const slug=window.location.pathname.split('/')[2];if(!slug)return;fetch(`/api/public/clinics?q=${encodeURIComponent(slug)}`).then(r=>r.json()).then(b=>setClinic((b.clinics||[]).find((c:any)=>c.slug===slug)||null)).catch(()=>{});},[]);
   useEffect(() => { fetch('/api/health').catch(() => {}); }, []); // wake Neon while typing
 
   async function handleSubmit(e: React.FormEvent) {
@@ -89,12 +91,12 @@ export default function LoginPage() {
       {/* Centered Apple / Frappe Minimal Sign-In */}
       <main className="mx-auto w-full max-w-[380px] py-12">
         <div className="mb-8 text-center">
-          <ClinicMascot mood="wave" size="md" className="mx-auto mb-3" />
+          {clinic?.logoUrl ? <img src={clinic.logoUrl} alt={clinic.name} className="mx-auto mb-3 h-16 w-16 rounded-2xl border bg-white object-contain p-1" /> : <ClinicMascot mood="wave" size="md" className="mx-auto mb-3" />}
           <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-[var(--color-ink-black)]">
-            Sign in to QueueForClinic
+            {clinic ? `${clinic.name} Reception Desk Login` : 'QueueForClinic Sign In'}
           </h1>
           <p className="mt-1.5 text-[14px] text-[var(--color-graphite)]">
-            Direct workspace sign-in for all hospitals &amp; Super Admin
+            {clinic ? `Sign in to ${clinic.name} Reception Desk` : 'Sign in with your clinic Gmail and password'}
           </p>
         </div>
 
@@ -112,7 +114,7 @@ export default function LoginPage() {
               htmlFor="login-email"
               className="block text-[13px] font-medium text-[var(--color-charcoal)]"
             >
-              Work Email
+              Clinic Gmail
             </label>
             <Input
               id="login-email"
@@ -122,7 +124,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="name@hospital.hms"
+              placeholder="clinic@gmail.com"
               className="h-11 bg-[var(--color-pure-white)]"
             />
           </div>
@@ -183,7 +185,7 @@ export default function LoginPage() {
 
         {!forgot && (
           <p className="mt-6 text-center text-[12px] text-[var(--color-stone)]">
-            Automatically routes you to your hospital&apos;s OPD workspace.
+            This opens your hospital Reception Desk.
             <br />
             <button type="button" onClick={() => setForgot(true)} className="font-medium text-[var(--color-notion-blue)] cursor-pointer">
               Forgot password? Get a code on email
