@@ -31,15 +31,15 @@ describe('strict UI regressions', () => {
     expect(page).toContain("autoComplete={isClinicLogin ? 'off' : 'current-password'}");
     expect(page).toContain('Use the clinic Gmail given for this hospital.');
   });
-  it('login intro is full-page green, centred logo, then clean form with no overlap transforms', () => {
+  it('login has no intro overlay, only smooth clean form animation', () => {
     const page = read('../app/login/page.tsx');
     const css = read('../app/globals.css');
-    expect(page).toContain('qfc-login-intro fixed inset-0 z-40 flex items-center justify-center bg-[#047857]');
+    expect(page).not.toContain('qfc-login-intro');
+    expect(page).not.toContain('introDone');
     expect(page).toContain('Forgot password? Get a code on email');
     expect(page).not.toContain('autoFocus');
-    expect(css).toContain('@keyframes qfc-login-intro-logo');
-    expect(css).toContain('translateY(calc(-50vh + 112px)) scale(.57)');
-    expect(css).not.toContain('qfc-login-rise{animation:qfc-login-rise');
-    expect(css).toContain('@media (prefers-reduced-motion:reduce){.qfc-login-intro{display:none}');
+    expect(css).not.toContain('qfc-login-intro');
+    expect(css).toContain('.qfc-login-rise{animation:qfc-login-fade .45s ease both}');
+    expect(css).toContain('@media (prefers-reduced-motion:reduce){.qfc-login-logo,.qfc-login-rise,.qfc-login-success{animation:none}');
   });
 });

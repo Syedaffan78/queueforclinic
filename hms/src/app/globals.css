@@ -222,16 +222,12 @@ textarea:focus {
   }
 }
 
-@keyframes qfc-login-intro{0%,52%{opacity:1}100%{opacity:0;visibility:hidden}}
-@keyframes qfc-login-intro-logo{0%{opacity:0;transform:translateY(0) scale(.82)}16%,52%{opacity:1;transform:translateY(0) scale(1)}88%{opacity:1;transform:translateY(calc(-50vh + 112px)) scale(.57)}100%{opacity:0;transform:translateY(calc(-50vh + 112px)) scale(.57)}}
 @keyframes qfc-login-fade{from{opacity:0}to{opacity:1}}
 @keyframes qfc-login-success{from{opacity:0}to{opacity:1}}
-.qfc-login-intro{animation:qfc-login-intro 1.8s cubic-bezier(.22,1,.36,1) both;will-change:opacity}
-.qfc-login-intro-logo{animation:qfc-login-intro-logo 1.8s cubic-bezier(.22,1,.36,1) both;will-change:transform,opacity}
-.qfc-login-logo{animation:qfc-login-fade .3s ease 1.52s both}
+.qfc-login-logo{animation:qfc-login-fade .3s ease both}
 .qfc-login-rise{animation:qfc-login-fade .45s ease both}
-.qfc-login-delay-1{animation-delay:1.22s}.qfc-login-delay-2{animation-delay:1.3s}.qfc-login-delay-3{animation-delay:1.38s}.qfc-login-delay-4{animation-delay:1.46s}
+.qfc-login-delay-1{animation-delay:.06s}.qfc-login-delay-2{animation-delay:.12s}.qfc-login-delay-3{animation-delay:.18s}.qfc-login-delay-4{animation-delay:.24s}
 .qfc-login-button{transition:opacity .2s,border-radius .25s}
 .qfc-login-button[data-loading='true']{border-radius:999px;opacity:.92}
 .qfc-login-success{animation:qfc-login-success .35s ease both}
-@media (prefers-reduced-motion:reduce){.qfc-login-intro{display:none}.qfc-login-logo,.qfc-login-rise,.qfc-login-success{animation:none}.qfc-login-button{transition:none}}
+@media (prefers-reduced-motion:reduce){.qfc-login-logo,.qfc-login-rise,.qfc-login-success{animation:none}.qfc-login-button{transition:none}}

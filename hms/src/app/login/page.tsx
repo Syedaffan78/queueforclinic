@@ -24,8 +24,6 @@ export default function LoginPage() {
   const [redirecting, setRedirecting] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [clinic,setClinic]=useState<{name:string;logoUrl?:string;slug:string}|null>(null);
-  const [introDone,setIntroDone]=useState(false);
-  useEffect(()=>{const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;const t=setTimeout(()=>setIntroDone(true),reduced?0:1800);return()=>clearTimeout(t);},[]);
   useEffect(()=>{if(!clinicSlug)return;fetch(`/api/public/clinics?q=${encodeURIComponent(clinicSlug)}`).then(r=>r.json()).then(b=>setClinic((b.clinics||[]).find((c:any)=>c.slug===clinicSlug)||null)).catch(()=>{});},[clinicSlug]);
   useEffect(() => { fetch('/api/health').catch(() => {}); }, []); // wake Neon while typing
 
@@ -74,11 +72,6 @@ export default function LoginPage() {
   }
 
   return (<>
-    {!introDone && <div aria-hidden="true" className="qfc-login-intro fixed inset-0 z-40 flex items-center justify-center bg-[#047857] px-6">
-      <div className="qfc-login-intro-logo flex h-28 w-28 items-center justify-center overflow-hidden rounded-[32px] bg-white shadow-2xl">
-        {clinic?.logoUrl ? <img src={clinic.logoUrl} alt="" className="h-full w-full object-contain p-2"/> : <span className="text-6xl font-bold leading-none text-[#047857]">+</span>}
-      </div>
-    </div>}
     {redirecting && <div className="qfc-login-success fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--color-paper-warmth)] px-6 text-center">{clinic?.logoUrl ? <img src={clinic.logoUrl} alt={clinic.name} className="mb-4 h-20 w-20 rounded-3xl border bg-white object-contain p-1"/> : null}<p className="text-xl font-semibold">{clinic ? `${clinic.name} Reception Desk` : 'QueueForClinic'}</p><p className="mt-1 text-sm text-[var(--color-graphite)]">Opening…</p></div>}
     <div className="flex min-h-screen flex-col justify-between bg-[var(--color-paper-warmth)] px-4 py-8 text-[var(--color-charcoal)]">
       {/* Minimal Top Bar */}
