@@ -90,7 +90,7 @@ export default function SelectHospitalTrackPage() {
             description={
               q
                 ? `No hospital matched "${q}". Try another name or clear your search.`
-                : 'Hospitals added by Super Admin will appear here automatically.'
+                : 'Hospitals will appear here automatically.'
             }
           />
         ) : (
