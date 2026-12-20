@@ -145,6 +145,8 @@ describe('hardened auth, webhook & WhatsApp security', () => {
     const prev = process.env.NEXT_PUBLIC_APP_URL;
     process.env.NEXT_PUBLIC_APP_URL = 'https://preview.trycloudflare.com/';
     expect(resolvePublicBaseUrl('http://localhost:3000')).toBe('https://preview.trycloudflare.com');
+    process.env.NEXT_PUBLIC_APP_URL = 'https://queueforclinic.tasweekind.com/';
+    expect(resolvePublicBaseUrl('https://queueforclinic-preview.vercel.app')).toBe('https://queueforclinic.tasweekind.com');
     process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000';
     expect(resolvePublicBaseUrl('https://clinic.example.com')).toBe('https://clinic.example.com');
     process.env.NEXT_PUBLIC_APP_URL = prev;

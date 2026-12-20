@@ -146,6 +146,8 @@ export default function SuperAdminPage() {
   const [emailTarget, setEmailTarget] = useState<{ id: string; name: string; email: string } | null>(null);
   const [newEmail, setNewEmail] = useState('');
   const [emailError, setEmailError] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deleteError, setDeleteError] = useState('');
 
   const [form, setForm] = useState({
     name: '',
@@ -268,8 +270,8 @@ export default function SuperAdminPage() {
       if (!res.ok) throw new Error(typeof body?.error === 'string' ? body.error : 'Could not delete hospital');
       return body;
     },
-    onSuccess: () => { setSelectedId(null); qc.invalidateQueries({ queryKey: ['superadmin-clinics'] }); toast.success('Hospital deleted'); },
-    onError: (err: Error) => toast.error(err.message),
+    onSuccess: (_body, clinicId) => { const name = deleteTarget?.id === clinicId ? deleteTarget.name : 'Hospital'; setDeleteTarget(null); setDeleteError(''); setSelectedId(null); qc.invalidateQueries({ queryKey: ['superadmin-clinics'] }); toast.success(`${name} deleted`); },
+    onError: (err: Error) => { setDeleteError(err.message); toast.error(err.message); },
   });
 
   const patchMutation = useMutation({
@@ -1201,11 +1203,7 @@ export default function SuperAdminPage() {
                       size="sm"
                       variant="danger"
                       disabled={deleteMutation.isPending}
-                      onClick={() => {
-                        if (window.confirm(`Delete ${selected.name} permanently? All patients, tokens, invoices and logins will be deleted.`)) {
-                          deleteMutation.mutate(selected.id);
-                        }
-                      }}
+                      onClick={() => { setDeleteError(''); setDeleteTarget({ id: selected.id, name: selected.name }); }}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       {deleteMutation.isPending ? 'Deleting…' : 'Delete hospital'}
@@ -1436,6 +1434,25 @@ export default function SuperAdminPage() {
       </Sheet>
 
       {/* Reset Staff Password Dialog */}
+      <Dialog open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open && !deleteMutation.isPending) { setDeleteTarget(null); setDeleteError(''); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete {deleteTarget?.name}?</DialogTitle>
+            <DialogDescription>
+              This permanently deletes the hospital, its clinic login, patients, tokens and invoices. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError ? <p role="alert" className="rounded-[8px] bg-red-50 px-3 py-2 text-[13px] font-medium text-red-700">{deleteError}</p> : null}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="subtle" disabled={deleteMutation.isPending} onClick={() => { setDeleteTarget(null); setDeleteError(''); }}>Cancel</Button>
+            <Button type="button" variant="danger" disabled={!deleteTarget || deleteMutation.isPending} onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)}>
+              <Trash2 className="h-3.5 w-3.5" />
+              {deleteMutation.isPending ? 'Deleting…' : 'Delete permanently'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={Boolean(resetTarget)} onOpenChange={(open) => !open && setResetTarget(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader>

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
@@ -12,6 +13,9 @@ import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { isValidEmail } from '@/lib/domain';
 
 export default function LoginPage() {
+  const pathname = usePathname();
+  const clinicSlug = pathname?.startsWith('/login/') ? pathname.split('/')[2] : '';
+  const isClinicLogin = Boolean(clinicSlug);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -20,7 +24,7 @@ export default function LoginPage() {
   const [redirecting, setRedirecting] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [clinic,setClinic]=useState<{name:string;logoUrl?:string;slug:string}|null>(null);
-  useEffect(()=>{const slug=window.location.pathname.split('/')[2];if(!slug)return;fetch(`/api/public/clinics?q=${encodeURIComponent(slug)}`).then(r=>r.json()).then(b=>setClinic((b.clinics||[]).find((c:any)=>c.slug===slug)||null)).catch(()=>{});},[]);
+  useEffect(()=>{if(!clinicSlug)return;fetch(`/api/public/clinics?q=${encodeURIComponent(clinicSlug)}`).then(r=>r.json()).then(b=>setClinic((b.clinics||[]).find((c:any)=>c.slug===clinicSlug)||null)).catch(()=>{});},[clinicSlug]);
   useEffect(() => { fetch('/api/health').catch(() => {}); }, []); // wake Neon while typing
 
   async function handleSubmit(e: React.FormEvent) {
@@ -109,7 +113,7 @@ export default function LoginPage() {
             </button>
           </div>
         ) : (
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate autoComplete={isClinicLogin ? 'off' : undefined} className="space-y-4">
           <div className="qfc-login-rise qfc-login-delay-2 space-y-1.5">
             <label
               htmlFor="login-email"
@@ -119,15 +123,21 @@ export default function LoginPage() {
             </label>
             <Input
               id="login-email"
+              name={isClinicLogin ? 'clinic-gmail' : 'email'}
               type="email"
               autoFocus
-              autoComplete="email"
+              autoComplete={isClinicLogin ? 'off' : 'email'}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-describedby={isClinicLogin ? 'clinic-email-hint' : undefined}
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="clinic@gmail.com"
               className="h-11 bg-[var(--color-pure-white)]"
             />
+            {isClinicLogin ? <p id="clinic-email-hint" className="text-[12px] text-[var(--color-graphite)]">Use the clinic Gmail given for this hospital.</p> : null}
           </div>
 
           <div className="qfc-login-rise qfc-login-delay-3 space-y-1.5">
@@ -140,8 +150,9 @@ export default function LoginPage() {
             <div className="relative">
               <Input
                 id="login-password"
+                name={isClinicLogin ? 'clinic-password' : 'password'}
                 type={showPass ? 'text' : 'password'}
-                autoComplete="current-password"
+                autoComplete={isClinicLogin ? 'off' : 'current-password'}
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
