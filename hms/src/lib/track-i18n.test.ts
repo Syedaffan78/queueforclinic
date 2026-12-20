@@ -32,6 +32,19 @@ describe('track i18n', () => {
     }
   });
 
+  it('token-not-found text exists and is translated in all 6 languages', () => {
+    for (const { code } of TRACK_LANGS) {
+      expect(TRACK_STRINGS[code].tokenNotFound.length).toBeGreaterThan(0);
+      expect(TRACK_STRINGS[code].tokenNotFoundSub.length).toBeGreaterThan(0);
+      expect(TRACK_STRINGS[code].tokenSkipped.length).toBeGreaterThan(0);
+    }
+    for (const code of ['hi', 'kn', 'ur', 'te', 'mr'] as const) {
+      expect(TRACK_STRINGS[code].tokenNotFound).not.toBe(TRACK_STRINGS.en.tokenNotFound);
+      expect(TRACK_STRINGS[code].tokenNotFoundSub).not.toBe(TRACK_STRINGS.en.tokenNotFoundSub);
+    }
+    expect(TRACK_STRINGS.en.tokenNotFoundSub).toContain('reception');
+  });
+
   it('activity + break banner translate, doctor name kept', () => {
     expect(trackActivityLabel(TRACK_STRINGS.hi, 'break')).toBe(TRACK_STRINGS.hi.onBreak);
     expect(trackActivityLabel(TRACK_STRINGS.ur, 'in')).toBe(TRACK_STRINGS.ur.inOpd);

@@ -12,7 +12,7 @@ import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { EmptyState } from '@/components/ui/empty-state';
 import { NumberOdometer } from '@/components/ui/number-odometer';
 import { Skeleton } from '@/components/ui/skeleton';
-import { estimateWaitMins, formatEstWait, padToken } from '@/lib/domain';
+import { estimateWaitMins, formatEstWait, freshTrackDate, padToken, trackTokenView } from '@/lib/domain';
 import {
   TRACK_LANGS,
   TRACK_LANG_STORAGE_KEY,
@@ -97,7 +97,8 @@ export default function PublicTrackPage() {
   const { slug } = useParams<{ slug: string }>();
   const search = useSearchParams();
   const myToken = Number(search.get('token') || search.get('t') || 0);
-  const dt = search.get('dt') || '';
+  // Stale/hand-typed dates never scope the queue: only today counts.
+  const dt = freshTrackDate(search.get('dt') || '');
   const initialShift = search.get('shift')?.toLowerCase() === 'evening' ? 'Evening' : 'Morning';
   const [shift, setShift] = useState<'Morning' | 'Evening'>(initialShift);
   const [lang, setLang] = useState<TrackLang>('en');
@@ -171,20 +172,17 @@ export default function PublicTrackPage() {
     );
   }
 
-  const waitingTokens = data.tokens.filter((t) => t.s === 'WAITING');
-  const completedTokens = data.tokens.filter((t) => t.s === 'DONE');
   const stateBanner = trackStateBanner(t, data.activeDoctor?.doctorState, data.activeDoctor?.name);
-  // People ahead of my token (waiting before me + serving). Est. Wait = ahead x avg per patient.
-  const myStatus = myToken > 0 ? data.tokens.find((t) => t.t === myToken)?.s : undefined;
-  const peopleAhead =
-    myToken > 0 && myStatus !== 'DONE'
-      ? waitingTokens.filter((t) => t.t < myToken).length +
-        (data.servingToken && data.servingToken < myToken ? 1 : 0)
-      : data.waitingCount;
+  // Spotlight/ahead/est-wait only when the token exists in today's queue.
+  // Est. Wait = people ahead x avg per patient; not-found shows no fake wait.
+  const tokenView = trackTokenView(myToken, data.tokens, data.servingToken, data.waitingCount);
+  const peopleAhead = tokenView.peopleAhead;
   const estWaitLabel =
-    myToken > 0 && myStatus === 'DONE'
+    tokenView.state === 'done'
       ? t.seen
-      : formatEstWait(estimateWaitMins(peopleAhead, data.avgWaitMin));
+      : tokenView.state === 'not-found' || tokenView.state === 'skipped'
+        ? '—'
+        : formatEstWait(estimateWaitMins(peopleAhead, data.avgWaitMin));
   const doctorName = data.activeDoctor?.name?.trim() || 'Doctor';
   const hero = data.servingToken
     ? { kind: 'serving' as const, label: `${t.nowServing} · ${doctorName}`, big: padToken(data.servingToken), sub: '' }
@@ -331,20 +329,29 @@ export default function PublicTrackPage() {
           </div>
         </Card>
 
-        {/* Your Token Spotlight */}
-        {myToken > 0 && (
+        {/* Your Token Spotlight — only for a token in today's queue */}
+        {tokenView.state === 'not-found' && (
+          <Card surface="white" className="animate-reveal-mask flex items-center gap-3 border-2 border-amber-500 bg-amber-500/5 p-5">
+            <ClinicMascot mood="search" size="sm" />
+            <div className="min-w-0">
+              <p className="text-[17px] font-semibold text-[var(--color-ink-black)]">{t.tokenNotFound}</p>
+              <p className="mt-0.5 text-[14px] text-[var(--color-graphite)]">{t.tokenNotFoundSub}</p>
+            </div>
+          </Card>
+        )}
+        {tokenView.state !== 'none' && tokenView.state !== 'not-found' && (
           <Card
             surface="white"
             className={`animate-reveal-mask flex items-center justify-between p-5 ${
-              data.servingToken === myToken
+              tokenView.state === 'serving'
                 ? 'border-2 border-emerald-600 bg-emerald-500/5 animate-pulse-confirm'
-                : data.servingToken && myToken - data.servingToken === 1
+                : tokenView.state === 'waiting' && data.servingToken && myToken - data.servingToken === 1
                 ? 'border-2 border-amber-500 bg-amber-500/5'
                 : ''
             }`}
           >
             <div className="flex items-center gap-3">
-              {data.servingToken === myToken && <ClinicMascot mood="celebrate" size="sm" />}
+              {tokenView.state === 'serving' && <ClinicMascot mood="celebrate" size="sm" />}
               <div>
                 <p className="text-[12px] font-medium text-[var(--color-stone)]">
                   {t.yourToken} · {shift === 'Morning' ? t.morningShift : t.eveningShift}
@@ -356,17 +363,19 @@ export default function PublicTrackPage() {
             </div>
             <Badge
               variant={
-                data.servingToken === myToken
+                tokenView.state === 'serving'
                   ? 'success'
-                  : data.servingToken && myToken - data.servingToken === 1
+                  : tokenView.state === 'waiting' && data.servingToken && myToken - data.servingToken === 1
                   ? 'marigold'
                   : 'blue'
               }
             >
-              {data.servingToken === myToken
+              {tokenView.state === 'serving'
                 ? t.yourTurnNow
-                : myStatus === 'DONE'
+                : tokenView.state === 'done'
                 ? t.seen
+                : tokenView.state === 'skipped'
+                ? t.tokenSkipped
                 : peopleAhead === 0
                 ? t.youAreNext
                 : t.ahead(peopleAhead)}

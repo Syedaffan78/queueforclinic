@@ -6,6 +6,8 @@ import {
   doctorStateBanner,
   trackHeroState,
   estimateWaitMins,
+  freshTrackDate,
+  trackTokenView,
   formatEstWait,
   formatInvoiceNo,
   formatOpdHoursFromShifts,
@@ -103,6 +105,41 @@ describe('domain rules', () => {
     const serving = trackHeroState({ servingToken: 2, waitingCount: 99, seenToday: 1, doctorState: 'in', doctorName: 'Dr Demo Test' });
     expect(serving).toEqual({ kind: 'serving', label: 'Now Serving · Dr Demo Test', big: '002' });
     expect(serving.big).not.toContain('#');
+  });
+
+  it('stale track link: token not in today queue is not-found, never next', () => {
+    // Empty queue, hand-typed ?token=7 (the reported bug)
+    expect(trackTokenView(7, [], null, 0)).toEqual({ state: 'not-found', peopleAhead: 0 });
+    // Hand-typed number beyond today's tokens
+    const today = [{ t: 1, s: 'SERVING' }, { t: 2, s: 'WAITING' }, { t: 3, s: 'WAITING' }];
+    expect(trackTokenView(999, today, 1, 2).state).toBe('not-found');
+    expect(trackTokenView(7.5, today, 1, 2).state).toBe('not-found');
+    // No token in link: general queue view, ahead = waiting count
+    expect(trackTokenView(0, today, 1, 2)).toEqual({ state: 'none', peopleAhead: 2 });
+    expect(trackTokenView(Number.NaN, today, 1, 2).state).toBe('none');
+  });
+
+  it('stale track link: old/future/hand-typed dates never scope the queue', () => {
+    expect(freshTrackDate('2026-12-20', '2026-12-20')).toBe('2026-12-20');
+    expect(freshTrackDate('2026-12-19', '2026-12-20')).toBe(''); // yesterday link -> today
+    expect(freshTrackDate('2026-12-21', '2026-12-20')).toBe('');
+    expect(freshTrackDate('garbage', '2026-12-20')).toBe('');
+    expect(freshTrackDate('', '2026-12-20')).toBe('');
+    expect(freshTrackDate(null, '2026-12-20')).toBe('');
+  });
+
+  it('valid track token states preserved: waiting/serving/done/skipped', () => {
+    const q = [
+      { t: 1, s: 'DONE' }, { t: 2, s: 'SERVING' },
+      { t: 3, s: 'WAITING' }, { t: 4, s: 'WAITING' }, { t: 5, s: 'SKIPPED' },
+    ];
+    expect(trackTokenView(4, q, 2, 2)).toEqual({ state: 'waiting', peopleAhead: 2 }); // 3 + serving 2
+    expect(trackTokenView(3, q, 2, 2)).toEqual({ state: 'waiting', peopleAhead: 1 });
+    expect(trackTokenView(2, q, 2, 2)).toEqual({ state: 'serving', peopleAhead: 0 });
+    expect(trackTokenView(1, q, 2, 2)).toEqual({ state: 'done', peopleAhead: 0 });
+    expect(trackTokenView(5, q, 2, 2)).toEqual({ state: 'skipped', peopleAhead: 0 });
+    // Not started yet: first waiting token is next, nobody ahead
+    expect(trackTokenView(1, [{ t: 1, s: 'WAITING' }], null, 1)).toEqual({ state: 'waiting', peopleAhead: 0 });
   });
 
   it('builds default OPD RBAC matrix and receptionist presets', () => {

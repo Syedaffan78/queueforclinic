@@ -19,6 +19,9 @@ export interface MePermissionsResponse {
     logoUrl?: string;
     brandColor?: string;
     opdBookingOpen?: boolean;
+    status?: string;
+    renewsAt?: string;
+    graceDays?: number;
   } | null;
   permissions: Array<{
     moduleKey: string;
