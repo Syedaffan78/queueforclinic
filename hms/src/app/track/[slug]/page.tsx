@@ -99,6 +99,7 @@ export default function PublicTrackPage() {
   const myToken = Number(search.get('token') || search.get('t') || 0);
   // Stale/hand-typed dates never scope the queue: only today counts.
   const dt = freshTrackDate(search.get('dt') || '');
+  const doctorId = search.get('doctorId') || '';
   const initialShift = search.get('shift')?.toLowerCase() === 'evening' ? 'Evening' : 'Morning';
   const [shift, setShift] = useState<'Morning' | 'Evening'>(initialShift);
   const [lang, setLang] = useState<TrackLang>('en');
@@ -118,11 +119,11 @@ export default function PublicTrackPage() {
   useQueueStream({ slug, queryKey: ['public-queue'] });
 
   const { data, isLoading, error, refetch, isFetching } = useQuery<PublicQueueData>({
-    queryKey: ['public-queue', slug, dt, shift],
+    queryKey: ['public-queue', slug, dt, shift, doctorId],
     enabled: Boolean(slug),
     queryFn: async () => {
       const res = await fetch(
-        `/api/public/queue?slug=${encodeURIComponent(slug)}&dt=${encodeURIComponent(dt)}&shift=${encodeURIComponent(shift)}`,
+        `/api/public/queue?slug=${encodeURIComponent(slug)}&dt=${encodeURIComponent(dt)}&shift=${encodeURIComponent(shift)}${doctorId ? `&doctorId=${encodeURIComponent(doctorId)}` : ''}`,
         { cache: 'no-store' }
       );
       if (!res.ok) throw new Error('Queue unavailable');

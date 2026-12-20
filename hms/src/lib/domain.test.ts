@@ -192,6 +192,7 @@ describe('domain rules', () => {
       patientName: 'Aarav',
       patientPhone: '9845011223',
       doctorName: 'Dr. Rakesh Sharma',
+      doctorId: 'doc-2',
       tokenNumber: 12,
       shift: 'Morning',
       dateKey: '2026-12-16',
@@ -205,6 +206,7 @@ describe('domain rules', () => {
     expect(payload.invoiceUrl).toBeNull();
 
     expect(payload.whatsappUrl).toContain('https://wa.me/919845011223?text=');
+    expect(payload.trackUrl).toContain('doctorId=doc-2');
     expect(payload.trackUrl).toContain('/track/sharma-clinic?token=12');
 
     const sig = signInvoicePublicAccess('inv-123');

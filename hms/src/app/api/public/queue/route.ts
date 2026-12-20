@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { computeAvgMins, isClinicPaused, isCloudApiEnabled, isPaymentEnabled, isValidPhone10, todayKey } from '@/lib/domain';
+import { computeAvgMins, freshTrackDate, isClinicPaused, isCloudApiEnabled, isPaymentEnabled, isValidPhone10, todayKey } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
@@ -38,8 +38,8 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
     }
 
-    const rawDt = req.nextUrl.searchParams.get('dt') || '';
-    const dateKey = /^\d{4}-\d{2}-\d{2}$/.test(rawDt) ? rawDt : todayKey(clinic.timezone);
+    // Public board is today-only: past/future dt never enumerates history.
+    const dateKey = freshTrackDate(req.nextUrl.searchParams.get('dt') || '', todayKey(clinic.timezone));
     // Parallel: doctors and tokens (when doctor known) in one round-trip batch
     const [doctors, prefetchedTokens] = await Promise.all([
       db.doctor.findMany({

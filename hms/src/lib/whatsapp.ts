@@ -143,6 +143,7 @@ export interface BookingWhatsAppParams {
   patientName: string;
   patientPhone: string;
   doctorName: string;
+  doctorId?: string | null;
   tokenNumber: number;
   shift: string;
   dateKey: string;
@@ -157,7 +158,7 @@ export interface BookingWhatsAppParams {
 
 export function buildBookingWhatsAppPayload(p: BookingWhatsAppParams) {
   const base = buildAppBaseUrl(p.baseUrl);
-  const trackUrl = `${base}/track/${p.clinicSlug}?token=${p.tokenNumber}&dt=${encodeURIComponent(p.dateKey)}&shift=${encodeURIComponent(p.shift)}`;
+  const trackUrl = `${base}/track/${p.clinicSlug}?token=${p.tokenNumber}&dt=${encodeURIComponent(p.dateKey)}&shift=${encodeURIComponent(p.shift)}${p.doctorId ? `&doctorId=${encodeURIComponent(p.doctorId)}` : ''}`;
   const invoiceUrl = p.includeInvoice && p.invoiceId
     ? `${base}/api/billing/${p.invoiceId}/pdf?sig=${signInvoicePublicAccess(p.invoiceId)}`
     : null;

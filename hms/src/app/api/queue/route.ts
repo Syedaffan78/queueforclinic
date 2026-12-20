@@ -170,6 +170,7 @@ export async function POST(req: NextRequest) {
       patientName: result.token.patient.name,
       patientPhone: result.token.patient.phone,
       doctorName: result.token.doctor.name,
+      doctorId: result.token.doctorId,
       tokenNumber: result.token.tokenNumber,
       shift: result.token.shift,
       dateKey: result.dateKey,
