@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Building2, KeyRound, Mail, Plus, Power, RefreshCw, ShieldCheck, Trash2, Upload, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { validateEmailSyntax } from '@/lib/email-validator';
+import { clinicsNeedingRenewalAttention, renewalNotice } from '@/lib/renewal';
 import { AppShell } from '@/components/layout/AppShell';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
@@ -76,6 +77,7 @@ interface ClinicRow {
   plan: 'BASIC' | 'PRO' | 'ULTRA';
   status: 'ACTIVE' | 'SUSPENDED';
   renewsAt: string;
+  graceDays?: number;
   modules: Array<{ moduleKey: string; enabled: boolean }>;
   doctors: Array<{ id: string; name: string; specialty: string; consultationFee: number; doctorState: string }>;
   users: StaffRow[];
@@ -210,6 +212,7 @@ export default function SuperAdminPage() {
   });
 
   const selected = (data?.clinics ?? []).find((c) => c.id === selectedId) ?? null;
+  const renewalAttention = clinicsNeedingRenewalAttention(data?.clinics ?? []);
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -319,6 +322,35 @@ export default function SuperAdminPage() {
           </div>
         </div>
 
+        {renewalAttention.length > 0 && (
+          <Card surface="white" className="space-y-3 border-amber-500/40 bg-amber-500/5 p-4">
+            <h2 className="text-[18px] font-semibold">
+              Renewals needing attention ({renewalAttention.length})
+            </h2>
+            <p className="text-[13px] text-[#707070]">
+              Plans ending within 7 days, in grace period, or expired. Tap a clinic to open it and extend the plan.
+            </p>
+            <div className="space-y-2">
+              {renewalAttention.map(({ clinic: c, notice }) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setSelectedId(c.id)}
+                  className="flex w-full flex-wrap items-center justify-between gap-2 rounded-[9px] border border-black/[0.08] bg-white px-3 py-2 text-left cursor-pointer hover:border-amber-500/50"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-[14px] font-medium text-[#111111]">{c.name}</span>
+                    <span className="block text-[12px] text-[#707070]">
+                      {c.plan} · renews {new Date(c.renewsAt).toLocaleDateString()}
+                    </span>
+                  </span>
+                  <Badge variant={notice.state === 'expired' ? 'ember' : 'marigold'}>{notice.badgeLabel}</Badge>
+                </button>
+              ))}
+            </div>
+          </Card>
+        )}
+
         <Card surface="white" className="space-y-3 p-4">
           <h2 className="text-[18px] font-semibold">Create clinic (superadmin only)</h2>
           <p className="text-[13px] text-[#707070]">Fill hospital details, one submit creates one clinic login shared by doctor + receptionist, Admin PIN and patient track link. Basic/Pro: wa.me, no payment. Ultra is coming soon.</p>
@@ -412,7 +444,18 @@ export default function SuperAdminPage() {
                         {enabledCount} / {MODULE_CATALOG.length}
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-[#707070]">
-                        {new Date(c.renewsAt).toLocaleDateString()}
+                        <div>{new Date(c.renewsAt).toLocaleDateString()}</div>
+                        {(() => {
+                          const notice = renewalNotice(c);
+                          return notice ? (
+                            <Badge
+                              variant={notice.state === 'expired' ? 'ember' : 'marigold'}
+                              className="mt-1 text-[10px]"
+                            >
+                              {notice.badgeLabel}
+                            </Badge>
+                          ) : null;
+                        })()}
                       </TableCell>
                     </TableRow>
                   );

@@ -33,6 +33,7 @@ import { Switch } from '@/components/ui/switch';
 import { CommandPalette } from '@/components/layout/CommandPalette';
 import { AdminPinGate } from '@/components/layout/AdminPinGate';
 import { usePermissions, type MePermissionsResponse } from '@/lib/use-permissions';
+import { renewalNotice } from '@/lib/renewal';
 import { cn } from '@/lib/utils';
 
 const NAV_LINKS = [
@@ -58,6 +59,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const canViewOpdStatus = !isSuperAdmin && can('OPD_QUEUE', 'canRead');
   const canToggleOpd = !isSuperAdmin && !isDoctor && can('OPD_QUEUE', 'canUpdate');
   const opdBookingOpen = data?.clinic?.opdBookingOpen ?? true;
+  const renewal = !isSuperAdmin && data?.clinic ? renewalNotice(data.clinic) : null;
   const visibleLinks = NAV_LINKS.filter((l) => canAccessPage(l.href));
 
   const toggleOpdMutation = useMutation({
@@ -401,6 +403,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Sheet>
 
         <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-8 sm:py-8">
+          {renewal && (
+            <div
+              role="alert"
+              className={
+                renewal.state === 'expired'
+                  ? 'mb-5 rounded-[10px] border border-red-500/30 bg-red-500/10 px-4 py-3 text-[14px] font-medium text-red-800'
+                  : 'mb-5 rounded-[10px] border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[14px] font-medium text-amber-900'
+              }
+            >
+              {renewal.message}
+            </div>
+          )}
           {['/app/settings','/app/analytics','/app/billing','/app/patients'].some((x)=>pathname.startsWith(x)) ? <AdminPinGate>{children}</AdminPinGate> : children}
         </main>
       </div>
