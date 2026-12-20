@@ -9,7 +9,7 @@ export function generatePasswordCode(): string {
 
 /** Store only this hash in DB. Peppered with AUTH_SECRET so a DB leak alone cannot brute-force 6 digits offline easily. */
 export function hashPasswordCode(userId: string, code: string): string {
-  const pepper = process.env.AUTH_SECRET || '';
+  const pepper = process.env.AUTH_SECRET || ''; if (!pepper && process.env.NODE_ENV === 'production') throw new Error('AUTH_SECRET must be configured in production');
   return createHash('sha256').update(`${pepper}:${userId}:${code}`).digest('hex');
 }
 

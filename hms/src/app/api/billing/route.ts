@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
     }
     const d = parsed.data;
     const subtotal = d.items.reduce((acc, i) => acc + i.qty * i.rate, 0);
-    const total = Math.max(0, subtotal - d.discount);
+    const discount = Math.min(subtotal, d.discount); const total = subtotal - discount;
     const isPaid = Boolean(d.markPaid && d.paymentMethod);
 
     const invoice = await db.$transaction(async (tx) => {
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
           invoiceNo,
           items: d.items,
           subtotal,
-          discount: d.discount,
+          discount,
           total,
           status: isPaid ? 'PAID' : 'UNPAID',
           paymentMethod: isPaid ? d.paymentMethod : null,

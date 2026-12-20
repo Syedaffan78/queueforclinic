@@ -49,7 +49,8 @@ describe('SSRF & logo URL safety', () => {
   it('allows public HTTPS URLs and safe raster data URIs', () => {
     expect(isSafeLogoUrl('https://cdn.example.com/logo.png')).toBe(true);
     expect(isSafeLogoUrl('data:image/png;base64,iVBORw0KGgo=')).toBe(true);
-    const realisticLogoDataUri = `data:image/png;base64,${'A'.repeat(24_000)}`;
+    const realisticLogoDataUri = `data:image/png;base64,iVBORw0KGgo${'A'.repeat(24_000)}`;
+    expect(isSafeLogoUrl(`data:image/png;base64,${'A'.repeat(100)}`)).toBe(false);
     expect(isSafeLogoUrl(realisticLogoDataUri)).toBe(true);
     expect(isSafeLogoUrl('/illustrations/doctors-empty.png', { allowRelative: true })).toBe(true);
     expect(isSafeLogoUrl('', { allowEmpty: true })).toBe(true);
