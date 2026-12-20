@@ -49,7 +49,8 @@ describe('SSRF & logo URL safety', () => {
   it('allows public HTTPS URLs and safe raster data URIs', () => {
     expect(isSafeLogoUrl('https://cdn.example.com/logo.png')).toBe(true);
     expect(isSafeLogoUrl('data:image/png;base64,iVBORw0KGgo=')).toBe(true);
-    const realisticLogoDataUri = `data:image/png;base64,${'A'.repeat(24_000)}`;
+    const realisticLogoDataUri = `data:image/png;base64,iVBORw0KGgo${'A'.repeat(24_000)}`;
+    expect(isSafeLogoUrl(`data:image/png;base64,${'A'.repeat(100)}`)).toBe(false);
     expect(isSafeLogoUrl(realisticLogoDataUri)).toBe(true);
     expect(isSafeLogoUrl('/illustrations/doctors-empty.png', { allowRelative: true })).toBe(true);
     expect(isSafeLogoUrl('', { allowEmpty: true })).toBe(true);
@@ -145,6 +146,8 @@ describe('hardened auth, webhook & WhatsApp security', () => {
     const prev = process.env.NEXT_PUBLIC_APP_URL;
     process.env.NEXT_PUBLIC_APP_URL = 'https://preview.trycloudflare.com/';
     expect(resolvePublicBaseUrl('http://localhost:3000')).toBe('https://preview.trycloudflare.com');
+    process.env.NEXT_PUBLIC_APP_URL = 'https://queueforclinic.tasweekind.com/';
+    expect(resolvePublicBaseUrl('https://queueforclinic-preview.vercel.app')).toBe('https://queueforclinic.tasweekind.com');
     process.env.NEXT_PUBLIC_APP_URL = 'http://localhost:3000';
     expect(resolvePublicBaseUrl('https://clinic.example.com')).toBe('https://clinic.example.com');
     process.env.NEXT_PUBLIC_APP_URL = prev;

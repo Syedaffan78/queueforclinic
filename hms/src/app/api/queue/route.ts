@@ -31,7 +31,7 @@ const createTokenSchema = z.object({
   shift: z.enum(['Morning', 'Evening']).optional(),
   paymentMethod: z.nativeEnum(PaymentMethod).optional(),
   paymentStatus: z.nativeEnum(InvoiceStatus).optional(),
-  discount: z.number().int().min(0).optional(),
+  discount: z.number().int().min(0).max(50000).optional(),
 });
 
 const patchQueueSchema = z.object({

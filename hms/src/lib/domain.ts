@@ -374,8 +374,16 @@ export function isSafeLogoUrl(
   const v = String(raw || '').trim();
   if (!v) return allowEmpty;
 
-  if (/^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(v)) {
-    return v.length <= MAX_LOGO_DATA_URI_LEN;
+  const dataUri = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)$/i.exec(v);
+  if (dataUri) {
+    if (v.length > MAX_LOGO_DATA_URI_LEN) return false;
+    try {
+      const bytes = Buffer.from(dataUri[2].slice(0, 32), 'base64');
+      const kind = dataUri[1].toLowerCase();
+      if (kind === 'png') return bytes.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]));
+      if (kind === 'jpeg' || kind === 'jpg') return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      return bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP';
+    } catch { return false; }
   }
   if (v.length > 2048) return false;
   if (allowRelative && v.startsWith('/') && !v.startsWith('//')) {

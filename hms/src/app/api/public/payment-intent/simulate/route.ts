@@ -13,7 +13,7 @@ const simulateSchema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
-    if (process.env.PAYMENT_TEST_MODE !== 'true') {
+    if (process.env.NODE_ENV === 'production' || process.env.PAYMENT_TEST_MODE !== 'true') {
       return NextResponse.json({ error: 'Payment test mode is disabled.' }, { status: 404 });
     }
 

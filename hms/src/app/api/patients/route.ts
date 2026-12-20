@@ -4,6 +4,7 @@ import { acquireTxLock, db } from '@/lib/db';
 import { isValidPhone10, normalizePhone10 } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
 import { requireTenantSession } from '@/lib/guard';
+import { requireAdminPin } from '@/lib/admin-pin';
 import { apiError } from '@/lib/http';
 import { nextClinicMrn } from '@/lib/queue';
 
@@ -19,7 +20,7 @@ const createPatientSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canRead');
+    const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canRead'); await requireAdminPin(req, clinicId);
     const q = (req.nextUrl.searchParams.get('q') || '').trim();
 
     const patients = await db.patient.findMany({
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canCreate');
+    const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canCreate'); await requireAdminPin(req, clinicId);
     const parsed = createPatientSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest) {
     const d = parsed.data;
     const cleanPhone = normalizePhone10(d.phone);
     if (!isValidPhone10(cleanPhone)) {
-      return NextResponse.json({ error: 'Enter a valid 10-digit mobile number' }, { status: 400 });
+      return NextResponse.json({ error: 'Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9)' }, { status: 400 });
     }
 
     const patient = await db.$transaction(async (tx) => {
@@ -104,7 +105,7 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canDelete');
+    const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canDelete'); await requireAdminPin(req, clinicId);
     const id = req.nextUrl.searchParams.get('id') || '';
     if (!id) {
       return NextResponse.json({ error: 'Patient id is required' }, { status: 400 });

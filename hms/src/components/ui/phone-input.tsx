@@ -8,15 +8,15 @@ import { cn } from '@/lib/utils';
 
 export interface LookedUpPatient {
   id: string;
-  mrn: string;
+  mrn?: string;
   name: string;
   phone: string;
-  gender: string;
-  age: number | null;
-  bloodGroup: string;
-  allergies: string;
+  gender?: string;
+  age?: number | null;
+  bloodGroup?: string;
+  allergies?: string;
   preferredLang: string;
-  _count: { queueTokens: number; invoices?: number };
+  _count?: { queueTokens: number; invoices?: number };
 }
 
 interface PhoneInputProps {
@@ -120,7 +120,7 @@ export function PhoneInput({
       )}
 
       {lookingUp && (
-        <p className="text-[12px] text-[#0075de]">Checking past patient records…</p>
+        <p className="text-[12px] text-[#0075de]">Checking patient…</p>
       )}
 
       {matched && (
@@ -128,12 +128,9 @@ export function PhoneInput({
           <UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#0075de]" />
           <div>
             <div className="font-semibold">
-              Returning Patient · {matched.name} ({matched.mrn})
+              Returning Patient · {matched.name}{matched.mrn ? ` (${matched.mrn})` : ''}
             </div>
-            <div className="text-[12px] text-[#615d59] tabular-nums">
-              {matched._count.queueTokens} past {matched._count.queueTokens === 1 ? 'visit' : 'visits'} ·{' '}
-              {matched._count.invoices ?? 0} {(matched._count.invoices ?? 0) === 1 ? 'invoice' : 'invoices'}
-            </div>
+            {matched._count ? <div className="text-[12px] text-[#615d59] tabular-nums">{matched._count.queueTokens} past {matched._count.queueTokens === 1 ? 'visit' : 'visits'} · {matched._count.invoices ?? 0} {(matched._count.invoices ?? 0) === 1 ? 'invoice' : 'invoices'}</div> : <div className="text-[12px] text-[#615d59]">Patient history is Doctor PIN locked.</div>}
           </div>
         </div>
       )}

@@ -9,6 +9,7 @@ vi.mock('@/lib/db', () => ({
 }));
 
 import { requireSuperAdmin, requireTenantSession } from '@/lib/guard';
+import { sessionVersionFor } from '@/lib/session-version';
 
 function dbUser(overrides: Record<string, unknown> = {}) {
   return {
@@ -18,6 +19,7 @@ function dbUser(overrides: Record<string, unknown> = {}) {
     role: 'RECEPTIONIST',
     clinicId: 'clinic-a',
     isActive: true,
+    passwordHash: 'hash-a',
     clinic: {
       id: 'clinic-a',
       slug: 'clinic-a',
@@ -38,7 +40,7 @@ describe('tenant isolation guard', () => {
   beforeEach(() => {
     authMock.mockReset();
     findUniqueMock.mockReset();
-    authMock.mockResolvedValue({ user: { id: 'user-a' } });
+    authMock.mockResolvedValue({ user: { id: 'user-a', tokenVersion: sessionVersionFor('hash-a') } });
   });
 
   it('derives clinicId from DB user, never from client input', async () => {
@@ -64,6 +66,12 @@ describe('tenant isolation guard', () => {
     (paused.clinic as Record<string, unknown>).status = 'SUSPENDED';
     findUniqueMock.mockResolvedValue(paused);
     await expect(requireTenantSession('OPD_QUEUE', 'canRead')).rejects.toMatchObject({ status: 402 });
+  });
+
+  it('rejects session issued before password change (revoked)', async () => {
+    findUniqueMock.mockResolvedValue(dbUser({ passwordHash: 'hash-b' }));
+    await expect(requireTenantSession('OPD_QUEUE', 'canRead')).rejects.toMatchObject({ status: 401 });
+    await expect(requireSuperAdmin()).rejects.toMatchObject({ status: 401 });
   });
 
   it('rejects missing module permission for receptionist', async () => {

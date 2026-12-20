@@ -269,6 +269,7 @@ export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppPara
   }
 }
 
+// Intentional: configured production domain wins on preview too, so hospital/patient links never point to a temporary preview URL.
 export function resolvePublicBaseUrl(fallbackOrigin: string): string {
   const configured = (process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
   if (configured && !configured.includes('localhost')) return configured;

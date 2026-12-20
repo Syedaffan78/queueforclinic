@@ -19,7 +19,7 @@ import { requireSuperAdmin } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { verifyEmailDeliverable } from '@/lib/email-server';
 import { resolvePublicBaseUrl } from '@/lib/whatsapp';
-import { setAdminPin } from '@/lib/admin-pin';
+import { ensureAdminPinTables, setAdminPin } from '@/lib/admin-pin';
 
 async function sendWelcomeEmail(params: Parameters<typeof import('@/lib/email').sendWelcomeEmail>[0]) {
   try { const m = await import('@/lib/email'); return await m.sendWelcomeEmail(params); } catch { return { sent: false }; }
@@ -139,6 +139,8 @@ const patchClinicSchema = z.object({
       newPassword: z.string().min(8, 'Password must be at least 8 characters').max(100),
     })
     .optional(),
+  adminPin: z.string().regex(/^\d{4,6}$/, 'Doctor PIN must be 4-6 digits').optional(),
+  migrateLegacySingleLogin: z.object({ adminPin: z.string().regex(/^\d{4,6}$/) }).optional(),
   updateUserEmail: z
     .object({
       userId: z.string().min(1),
@@ -378,44 +380,7 @@ export async function PATCH(req: NextRequest) {
       });
     }
 
-    if (d.addReceptionist) {
-      const emailCheck = await verifyEmailDeliverable(d.addReceptionist.email);
-      if (!emailCheck.valid) {
-        return NextResponse.json({ error: emailCheck.reason || 'Invalid receptionist email' }, { status: 400 });
-      }
-      const recPw = d.addReceptionist.password || `Qfc-${crypto.randomBytes(6).toString('base64url')}`;
-      const pwHash = await bcrypt.hash(recPw, 10);
-      const recUser = await db.user.create({
-        data: {
-          email: emailCheck.email,
-          name: d.addReceptionist.name,
-          passwordHash: pwHash,
-          role: 'RECEPTIONIST',
-          clinicId: d.clinicId,
-        },
-      });
-      if (d.addReceptionist.permissions?.length) {
-        await db.userPermission.createMany({
-          data: d.addReceptionist.permissions.map((p) => ({
-            userId: recUser.id,
-            moduleKey: p.moduleKey,
-            canRead: p.canRead,
-            canCreate: p.canCreate,
-            canUpdate: p.canUpdate,
-            canDelete: p.canDelete,
-          })),
-        });
-      }
-      void sendWelcomeEmail({
-        to: emailCheck.email,
-        recipientName: d.addReceptionist.name,
-        role: 'RECEPTIONIST',
-        hospitalName: clinic.name,
-        hospitalSlug: clinic.slug,
-        temporaryPassword: recPw,
-        loginUrl: `${req.nextUrl.origin}/login`,
-      });
-    }
+    if (d.addReceptionist) return NextResponse.json({ error: 'One clinic login only. Doctor and receptionist share the clinic Gmail login.' }, { status: 410 });
 
     if (d.updateUserPermissions) {
       const targetUser = await db.user.findFirst({
@@ -495,6 +460,13 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
+    if (d.adminPin) await setAdminPin(d.clinicId, d.adminPin);
+    let migration: { deactivatedLegacyLogins: number } | undefined;
+    if (d.migrateLegacySingleLogin) {
+      await setAdminPin(d.clinicId, d.migrateLegacySingleLogin.adminPin);
+      const legacy = await db.user.updateMany({ where: { clinicId: d.clinicId, role: { in: ['DOCTOR', 'CLINIC_ADMIN'] }, isActive: true }, data: { isActive: false } });
+      migration = { deactivatedLegacyLogins: legacy.count };
+    }
     const updateData: Record<string, unknown> = {};
     if (d.status) updateData.status = d.status;
     const effectivePlan = d.plan ?? clinic.plan;
@@ -550,7 +522,7 @@ export async function PATCH(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ clinic: updated });
+    return NextResponse.json({ clinic: updated, ...(migration ? { migration } : {}) });
   } catch (err) {
     return apiError(err);
   }
@@ -570,11 +542,22 @@ export async function DELETE(req: NextRequest) {
     }
     const clinicId = req.nextUrl.searchParams.get('clinicId') || '';
     if (!clinicId) return NextResponse.json({ error: 'clinicId required' }, { status: 400 });
+    // Runtime PIN tables may not exist yet. Create them before the transaction:
+    // a failed raw DELETE inside Postgres aborts the whole transaction (25P02),
+    // and a JS .catch() cannot recover it.
+    await ensureAdminPinTables();
     await db.$transaction(async (tx) => {
       await tx.paymentIntent.deleteMany({ where: { clinicId } });
       await tx.invoice.deleteMany({ where: { clinicId } });
       await tx.queueToken.deleteMany({ where: { clinicId } });
       await tx.patient.deleteMany({ where: { clinicId } });
+      await tx.auditLog.deleteMany({ where: { clinicId } });
+      await tx.rolePermission.deleteMany({ where: { clinicId } });
+      await tx.clinicModule.deleteMany({ where: { clinicId } });
+      await tx.doctor.deleteMany({ where: { clinicId } });
+      await tx.user.deleteMany({ where: { clinicId } });
+      await tx.$executeRawUnsafe(`DELETE FROM "ClinicAdminPinCode" WHERE "clinicId"=$1`, clinicId);
+      await tx.$executeRawUnsafe(`DELETE FROM "ClinicAdminPin" WHERE "clinicId"=$1`, clinicId);
       await tx.clinic.delete({ where: { id: clinicId } });
     });
     return NextResponse.json({ deleted: true });

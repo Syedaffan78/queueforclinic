@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
@@ -12,6 +13,9 @@ import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { isValidEmail } from '@/lib/domain';
 
 export default function LoginPage() {
+  const pathname = usePathname();
+  const clinicSlug = pathname?.startsWith('/login/') ? pathname.split('/')[2] : '';
+  const isClinicLogin = Boolean(clinicSlug);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -20,7 +24,7 @@ export default function LoginPage() {
   const [redirecting, setRedirecting] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [clinic,setClinic]=useState<{name:string;logoUrl?:string;slug:string}|null>(null);
-  useEffect(()=>{const slug=window.location.pathname.split('/')[2];if(!slug)return;fetch(`/api/public/clinics?q=${encodeURIComponent(slug)}`).then(r=>r.json()).then(b=>setClinic((b.clinics||[]).find((c:any)=>c.slug===slug)||null)).catch(()=>{});},[]);
+  useEffect(()=>{if(!clinicSlug)return;fetch(`/api/public/clinics?q=${encodeURIComponent(clinicSlug)}`).then(r=>r.json()).then(b=>setClinic((b.clinics||[]).find((c:any)=>c.slug===clinicSlug)||null)).catch(()=>{});},[clinicSlug]);
   useEffect(() => { fetch('/api/health').catch(() => {}); }, []); // wake Neon while typing
 
   async function handleSubmit(e: React.FormEvent) {
@@ -59,7 +63,7 @@ export default function LoginPage() {
       setRedirecting(true);
       const me = await fetch('/api/permissions/me').then((r) => r.json()).catch(() => null);
       const target = me?.user?.role === 'SUPER_ADMIN' ? '/superadmin' : '/app/dashboard';
-      window.location.assign(target); // hard nav: router.refresh() raced and bounced back to /login
+      await new Promise((r)=>setTimeout(r, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420)); window.location.assign(target);
     } catch {
       setError('Unable to sign in right now. Please try again.');
       setLoading(false);
@@ -67,7 +71,8 @@ export default function LoginPage() {
     }
   }
 
-  return (
+  return (<>
+    {redirecting && <div className="qfc-login-success fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--color-paper-warmth)] px-6 text-center">{clinic?.logoUrl ? <img src={clinic.logoUrl} alt={clinic.name} className="mb-4 h-20 w-20 rounded-3xl border bg-white object-contain p-1"/> : null}<p className="text-xl font-semibold">{clinic ? `${clinic.name} Reception Desk` : 'QueueForClinic'}</p><p className="mt-1 text-sm text-[var(--color-graphite)]">Opening…</p></div>}
     <div className="flex min-h-screen flex-col justify-between bg-[var(--color-paper-warmth)] px-4 py-8 text-[var(--color-charcoal)]">
       {/* Minimal Top Bar */}
       <header className="mx-auto flex w-full max-w-[1080px] items-center justify-between">
@@ -91,11 +96,11 @@ export default function LoginPage() {
       {/* Centered Apple / Frappe Minimal Sign-In */}
       <main className="mx-auto w-full max-w-[380px] py-12">
         <div className="mb-8 text-center">
-          {clinic?.logoUrl ? <img src={clinic.logoUrl} alt={clinic.name} className="mx-auto mb-3 h-16 w-16 rounded-2xl border bg-white object-contain p-1" /> : <ClinicMascot mood="wave" size="md" className="mx-auto mb-3" />}
-          <h1 className="text-[26px] font-semibold tracking-[-0.025em] text-[var(--color-ink-black)]">
+          {clinic?.logoUrl ? <img src={clinic.logoUrl} alt={clinic.name} className="qfc-login-logo mx-auto mb-3 h-16 w-16 rounded-2xl border bg-white object-contain p-1" /> : <div className="qfc-login-logo"><ClinicMascot mood="wave" size="md" className="mx-auto mb-3" /></div>}
+          <h1 className="qfc-login-rise qfc-login-delay-1 text-[26px] font-semibold tracking-[-0.025em] text-[var(--color-ink-black)]">
             {clinic ? `${clinic.name} Reception Desk Login` : 'QueueForClinic Sign In'}
           </h1>
-          <p className="mt-1.5 text-[14px] text-[var(--color-graphite)]">
+          <p className="qfc-login-rise qfc-login-delay-2 mt-1.5 text-[14px] text-[var(--color-graphite)]">
             {clinic ? `Sign in to ${clinic.name} Reception Desk` : 'Sign in with your clinic Gmail and password'}
           </p>
         </div>
@@ -108,8 +113,8 @@ export default function LoginPage() {
             </button>
           </div>
         ) : (
-        <form onSubmit={handleSubmit} noValidate className="space-y-4">
-          <div className="space-y-1.5">
+        <form onSubmit={handleSubmit} noValidate autoComplete={isClinicLogin ? 'off' : undefined} className="space-y-4">
+          <div className="qfc-login-rise qfc-login-delay-2 space-y-1.5">
             <label
               htmlFor="login-email"
               className="block text-[13px] font-medium text-[var(--color-charcoal)]"
@@ -118,18 +123,23 @@ export default function LoginPage() {
             </label>
             <Input
               id="login-email"
+              name={isClinicLogin ? 'clinic-gmail' : 'email'}
               type="email"
-              autoFocus
-              autoComplete="email"
+              autoComplete={isClinicLogin ? 'off' : 'email'}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-describedby={isClinicLogin ? 'clinic-email-hint' : undefined}
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="clinic@gmail.com"
               className="h-11 bg-[var(--color-pure-white)]"
             />
+            {isClinicLogin ? <p id="clinic-email-hint" className="text-[12px] text-[var(--color-graphite)]">Use the clinic Gmail given for this hospital.</p> : null}
           </div>
 
-          <div className="space-y-1.5">
+          <div className="qfc-login-rise qfc-login-delay-3 space-y-1.5">
             <label
               htmlFor="login-password"
               className="block text-[13px] font-medium text-[var(--color-charcoal)]"
@@ -139,8 +149,9 @@ export default function LoginPage() {
             <div className="relative">
               <Input
                 id="login-password"
+                name={isClinicLogin ? 'clinic-password' : 'password'}
                 type={showPass ? 'text' : 'password'}
-                autoComplete="current-password"
+                autoComplete={isClinicLogin ? 'off' : 'current-password'}
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -174,7 +185,7 @@ export default function LoginPage() {
 
           <Button
             type="submit"
-            className="h-11 w-full text-[14px] font-semibold"
+            className="qfc-login-rise qfc-login-delay-4 qfc-login-button h-11 w-full text-[14px] font-semibold" data-loading={loading || redirecting}
             disabled={loading}
           >
             {redirecting ? 'Opening workspace…' : loading ? 'Signing in…' : 'Continue'}
@@ -201,6 +212,6 @@ export default function LoginPage() {
         {' · '}
         <Link href="/terms" className="underline">Terms</Link>
       </footer>
-    </div>
+    </div></>
   );
 }

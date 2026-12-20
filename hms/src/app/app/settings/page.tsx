@@ -34,7 +34,7 @@ interface SettingsResponse {
   }>;
 }
 
-const ROLES = ['DOCTOR', 'RECEPTIONIST'] as const;
+const ROLES = ['RECEPTIONIST'] as const;
 
 export default function SettingsPage() {
   const qc = useQueryClient();
@@ -212,7 +212,7 @@ export default function SettingsPage() {
             <Card surface="white" className="space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-[20px] font-semibold">Doctors</h2>
-                {isClinicAdmin && (
+                {false && (
                   <Button size="sm" onClick={() => setDocDialog(true)}>
                     <AnimatedIcon icon={Plus} className="h-4 w-4" />
                     Add Doctor
@@ -244,8 +244,8 @@ export default function SettingsPage() {
           <TabsContent value="staff">
             <Card surface="white" className="space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-[20px] font-semibold">Staff Accounts</h2>
-                {isClinicAdmin && (
+                <h2 className="text-[20px] font-semibold">Clinic Login</h2><p className="text-sm text-[#707070]">Doctor and receptionist share one clinic Gmail and password.</p>
+                {false && (
                   <Button size="sm" onClick={() => setStaffDialog(true)}>
                     <AnimatedIcon icon={Plus} className="h-4 w-4" />
                     Add Staff
@@ -312,7 +312,7 @@ export default function SettingsPage() {
                   <label htmlFor="clinic-hours" className="mb-1 block text-[12px] font-medium text-[#615d59]">OPD Hours</label>
                   <Input id="clinic-hours" value={clinicForm.opdHours} onChange={(e) => setClinicForm({ ...clinicForm, opdHours: e.target.value })} />
                 </div>
-                {isClinicAdmin && (
+                {false && (
                   <div className="flex items-center gap-3 pt-1">
                     <Button type="submit" disabled={patch.isPending}>
                       {patch.isPending ? 'Saving…' : 'Save Profile'}
@@ -346,7 +346,7 @@ export default function SettingsPage() {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={staffDialog} onOpenChange={setStaffDialog}>
+        <Dialog open={false && staffDialog} onOpenChange={setStaffDialog}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Add Staff Login</DialogTitle>
