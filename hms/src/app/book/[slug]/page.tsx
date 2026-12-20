@@ -579,6 +579,13 @@ export default function PublicBookPage({ params }: { params: Promise<{ slug: str
                   </a>
                   )}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => { setBooked(null); setIntent(null); setStep('details'); setName(''); setPaymentRef(''); setFormError(''); setIdempotencyKey(typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `idem-${Date.now()}`); }}
+                  className={buttonVariants({ variant: 'subtle', size: 'lg', className: 'w-full' })}
+                >
+                  Book another patient
+                </button>
               </div>
             </div>
           </Card>

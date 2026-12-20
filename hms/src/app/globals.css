@@ -1,8 +1,10 @@
 @import "tailwindcss";
 
 @theme {
-  --color-notion-blue: #0075de;
-  --color-paper-warmth: #f6f5f4;
+  --color-notion-blue: #0066e8;
+  --color-paper-warmth: #f7f8f7;
+  --color-token-green: #047857;
+  --color-token-mint: #dcf5e8;
   --color-pure-white: #ffffff;
   --color-ink-black: #000000;
   --color-charcoal: #111111;
@@ -24,8 +26,10 @@
 }
 
 :root {
-  --color-notion-blue: #0075de;
-  --color-paper-warmth: #f6f5f4;
+  --color-notion-blue: #0066e8;
+  --color-paper-warmth: #f7f8f7;
+  --color-token-green: #047857;
+  --color-token-mint: #dcf5e8;
   --color-pure-white: #ffffff;
   --color-ink-black: #000000;
   --color-charcoal: #111111;
@@ -42,10 +46,7 @@
 
 html,
 body {
-  background-color: #f6f5f4;
-  background-image:
-    radial-gradient(ellipse 90% 55% at 50% -10%, rgba(255, 177, 16, 0.10), transparent 60%),
-    radial-gradient(ellipse 70% 45% at 100% 0%, rgba(0, 117, 222, 0.07), transparent 55%);
+  background-color: #f7f8f7;
   background-attachment: fixed;
   color: #111111;
   font-family: var(--font-sans);

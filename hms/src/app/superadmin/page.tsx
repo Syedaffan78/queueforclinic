@@ -260,6 +260,17 @@ export default function SuperAdminPage() {
     onError: (err: Error) => setFormError(err.message),
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: async (clinicId: string) => {
+      const res = await fetch(`/api/superadmin/clinics?clinicId=${encodeURIComponent(clinicId)}`, { method: 'DELETE' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(typeof body?.error === 'string' ? body.error : 'Could not delete hospital');
+      return body;
+    },
+    onSuccess: () => { setSelectedId(null); qc.invalidateQueries({ queryKey: ['superadmin-clinics'] }); toast.success('Hospital deleted'); },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
   const patchMutation = useMutation({
     mutationFn: async (payload: Record<string, unknown>) => {
       const res = await fetch('/api/superadmin/clinics', {
@@ -1188,6 +1199,24 @@ export default function SuperAdminPage() {
                         </div>
                       );
                     })}
+                  </div>
+
+                  <div className="space-y-2 rounded-[10px] border border-red-200 bg-red-50/60 p-3">
+                    <div className="text-[14px] font-semibold text-red-800">Delete hospital</div>
+                    <p className="text-[12px] text-red-700">Permanently deletes {selected.name}, its logins, patients, tokens and invoices. Cannot undo.</p>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => {
+                        if (window.confirm(`Delete ${selected.name} permanently? All patients, tokens, invoices and logins will be deleted.`)) {
+                          deleteMutation.mutate(selected.id);
+                        }
+                      }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {deleteMutation.isPending ? 'Deleting…' : 'Delete hospital'}
+                    </Button>
                   </div>
                 </TabsContent>
 

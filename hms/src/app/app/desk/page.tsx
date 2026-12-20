@@ -678,7 +678,7 @@ export default function ReceptionDeskPage() {
             </div>
             {serving ? (
               <div>
-                <div className="text-[76px] leading-none font-bold tracking-tight tabular-nums text-[#0075de]">
+                <div className="text-[76px] leading-none font-bold tracking-tight tabular-nums text-[#047857]">
                   #{padToken(serving.tokenNumber)}
                 </div>
                 <div className="text-[18px] font-semibold text-[#111111]">{serving.patient.name}</div>
