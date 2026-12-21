@@ -170,7 +170,22 @@ export function buildBookingWhatsAppPayload(p: BookingWhatsAppParams) {
   ].join('\n');
   const digits = `${p.countryCode.replace(/\D/g, '') || '91'}${p.patientPhone.replace(/\D/g, '')}`;
   const whatsappUrl = `https://wa.me/${digits}?text=${encodeURIComponent(messageText)}`;
-  return { trackUrl, invoiceUrl, messageText, whatsappUrl, recipientDigits: digits };
+  const reminder = buildReminderWhatsAppPayload({ ...p, trackUrl });
+  return { trackUrl, invoiceUrl, messageText, whatsappUrl, reminderMessageText: reminder.messageText, reminderWhatsappUrl: reminder.whatsappUrl, recipientDigits: digits };
+}
+
+/** Second WhatsApp message after booking already sent: you-are-next warning, never repeat booking text. */
+export function buildReminderWhatsAppPayload(p: BookingWhatsAppParams & { trackUrl?: string }) {
+  const base = buildAppBaseUrl(p.baseUrl);
+  const trackUrl = p.trackUrl ?? `${base}/track/${p.clinicSlug}?token=${p.tokenNumber}&shift=${encodeURIComponent(p.shift)}${p.doctorId ? `&doctorId=${encodeURIComponent(p.doctorId)}` : ''}`;
+  const messageText = [
+    `You are next at ${p.clinicName}. Please come to OPD now, or your token may be put on hold.`,
+    `Name: ${p.patientName}`,
+    `Token: #${padToken(p.tokenNumber)}`,
+    `Link: ${trackUrl}`,
+  ].join('\n');
+  const digits = `${p.countryCode.replace(/\D/g, '') || '91'}${p.patientPhone.replace(/\D/g, '')}`;
+  return { trackUrl, messageText, whatsappUrl: `https://wa.me/${digits}?text=${encodeURIComponent(messageText)}`, recipientDigits: digits };
 }
 
 /** Canonical Meta Cloud API env: WHATSAPP_TOKEN + WHATSAPP_PHONE_ID only. */

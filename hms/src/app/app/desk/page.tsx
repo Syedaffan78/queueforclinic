@@ -77,11 +77,13 @@ interface QueueResponse {
 }
 
 interface LastIssuedInfo {
+  tokenId: string;
   tokenNumber: number;
   patientName: string;
   invoiceId?: string | null;
   invoiceNo?: string | null;
   whatsappUrl: string;
+  reminderWhatsappUrl: string;
   autoSent: boolean;
 }
 
@@ -164,12 +166,15 @@ export default function ReceptionDeskPage() {
     onSuccess: (res, job) => {
       const waUrl = res.whatsapp?.whatsappUrl ?? '';
       const autoSent = Boolean(res.whatsapp?.autoSent);
+      if (autoSent) markWaSent(res.token.id);
       setLastIssued({
+        tokenId: res.token.id,
         tokenNumber: res.token.tokenNumber,
         patientName: res.token.patient.name,
         invoiceId: res.invoice?.id ?? null,
         invoiceNo: res.invoice?.invoiceNo ?? null,
         whatsappUrl: waUrl,
+        reminderWhatsappUrl: res.whatsapp?.reminderWhatsappUrl ?? '',
         autoSent,
       });
       // Immediately append issued token into cache so UI updates without waiting for full refetch
@@ -657,13 +662,14 @@ export default function ReceptionDeskPage() {
                 )}
                 {lastIssued.whatsappUrl && (
                   <a
-                    href={lastIssued.whatsappUrl}
+                    href={waSent[lastIssued.tokenId] && lastIssued.reminderWhatsappUrl ? lastIssued.reminderWhatsappUrl : lastIssued.whatsappUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[#16a34a] px-5 text-[16px] font-semibold text-white"
+                    onClick={() => markWaSent(lastIssued.tokenId)}
+                    className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[#16a34a] px-5 text-center text-[16px] font-semibold text-white"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    Send on WhatsApp
+                    <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                    {waSent[lastIssued.tokenId] ? 'WhatsApp Reminder' : 'Send on WhatsApp'}
                   </a>
                 )}
               </div>
@@ -806,13 +812,14 @@ export default function ReceptionDeskPage() {
                 </TableHeader>
                 <TableBody>
                   {visibleTokens.map((t) => {
-                    const waText = encodeURIComponent(
-                      `Thank you for booking appointment in ${data?.clinic?.name}
-Name: ${t.patient.name}
-Token: #${padToken(t.tokenNumber)}
-Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '')}/track/${data?.clinic?.slug}?token=${t.tokenNumber}&shift=${shift}`
-                    );
-                    const waHref = `https://wa.me/${data?.clinic?.countryCode ?? '91'}${t.patient.phone}?text=${waText}`;
+                    const trackLink = `${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '')}/track/${data?.clinic?.slug}?token=${t.tokenNumber}&shift=${shift}${t.doctorId ? `&doctorId=${t.doctorId}` : ''}`;
+                    const alreadySent = Boolean(waSent[t.id]);
+                    const isNext = t.status === 'SERVING' || waiting[0]?.id === t.id;
+                    const waMessage = alreadySent
+                      ? `You are next at ${data?.clinic?.name}. Please come to OPD now, or your token may be put on hold.\nName: ${t.patient.name}\nToken: #${padToken(t.tokenNumber)}\nLink: ${trackLink}`
+                      : `Thank you for booking appointment in ${data?.clinic?.name}\nName: ${t.patient.name}\nToken: #${padToken(t.tokenNumber)}\nLink: ${trackLink}`;
+                    const waHref = `https://wa.me/${data?.clinic?.countryCode ?? '91'}${t.patient.phone}?text=${encodeURIComponent(waMessage)}`;
+                    const waLabel = alreadySent ? (isNext ? 'WhatsApp: You Are Next' : 'WhatsApp Reminder') : 'WhatsApp';
                     return (
                       <TableRow key={t.id}>
                         <TableCell className="font-mono font-semibold tabular-nums">
@@ -925,11 +932,11 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                             href={waHref}
                             target="_blank"
                             rel="noreferrer"
-                            title="WhatsApp"
+                            title={waLabel}
                             onClick={() => markWaSent(t.id)}
-                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-[#16a34a] px-3 text-[14px] font-semibold text-white"
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-normal break-words rounded-full bg-[#16a34a] px-3 py-2 text-center text-[13px] font-semibold leading-tight text-white"
                           >
-                            <MessageCircle className="h-4 w-4" /> WhatsApp
+                            <MessageCircle className="h-4 w-4 shrink-0" /> {waLabel}
                           </a>
                         </div></TableCell>
                       </TableRow>
