@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireReportsPlan, requireTenantSession } from '@/lib/guard';
+import { requireReportsPlan, requireTenantSession, requireDoctor } from '@/lib/guard';
 import { db } from '@/lib/db';
-import { requireAdminPin } from '@/lib/admin-pin';
 import { apiError } from '@/lib/http';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
 import { verifyInvoicePublicAccess } from '@/lib/whatsapp';
@@ -18,7 +17,7 @@ export async function GET(
     let clinicId: string | undefined;
     if (!isPublicSigned) {
       const session = await requireTenantSession('OPD_BILLING', 'canRead');
-      clinicId = session.clinicId; await requireAdminPin(req, clinicId);
+      clinicId = session.clinicId; requireDoctor(session.user);
     }
 
     const invClinic = clinicId
@@ -43,7 +42,7 @@ export async function GET(
     if ((req.headers.get('accept') || '').includes('text/html')) {
       const status = err && typeof err === 'object' && 'status' in err ? Number((err as { status: unknown }).status) || 500 : 500;
       const msg = status === 403
-        ? 'Doctor PIN is locked. Go back, unlock with Doctor PIN, then open the invoice again.'
+        ? 'Doctor login required to open this invoice.'
         : 'Invoice could not be opened. Please go back and try again, or ask reception for help.';
       return new NextResponse(
         `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;padding:32px 20px;text-align:center;color:#111"><h1 style="font-size:22px">Invoice unavailable</h1><p style="color:#555">${msg}</p><p><a href="javascript:history.back()" style="color:#0075de;font-weight:600">Go back</a></p></body>`,

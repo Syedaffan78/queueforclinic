@@ -130,7 +130,7 @@ export function PhoneInput({
             <div className="font-semibold">
               Returning Patient · {matched.name}{matched.mrn ? ` (${matched.mrn})` : ''}
             </div>
-            {matched._count ? <div className="text-[12px] text-[#615d59] tabular-nums">{matched._count.queueTokens} past {matched._count.queueTokens === 1 ? 'visit' : 'visits'} · {matched._count.invoices ?? 0} {(matched._count.invoices ?? 0) === 1 ? 'invoice' : 'invoices'}</div> : <div className="text-[12px] text-[#615d59]">Patient history is Doctor PIN locked.</div>}
+            {matched._count ? <div className="text-[12px] text-[#615d59] tabular-nums">{matched._count.queueTokens} past {matched._count.queueTokens === 1 ? 'visit' : 'visits'} · {matched._count.invoices ?? 0} {(matched._count.invoices ?? 0) === 1 ? 'invoice' : 'invoices'}</div> : <div className="text-[12px] text-[#615d59]">Patient history is Doctor login only.</div>}
           </div>
         </div>
       )}

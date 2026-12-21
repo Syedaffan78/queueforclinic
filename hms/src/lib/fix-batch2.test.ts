@@ -53,11 +53,11 @@ describe('fix-batch2 track expiry', () => {
 });
 
 describe('fix-batch2 fee + desk UI', () => {
-  it('fee editable via PIN-gated settings, validated int >=0, fee 0 respected', () => {
+  it('fee editable via Doctor-only settings, validated int >=0, fee 0 respected', () => {
     const api = read('../app/api/settings/route.ts');
     expect(api).toContain("kind: z.literal('UPDATE_DOCTOR_FEE')");
     expect(api).toContain('consultationFee: z.number().int().min(0).max(50000)');
-    expect(api).toContain('requireAdminPin');
+    expect(api).toContain('requireDoctor');
     expect(read('../app/app/settings/page.tsx')).toContain('Save Fee');
     expect(read('./queue.ts')).toContain('doctor.consultationFee ?? 500');
     expect(read('../app/app/desk/page.tsx')).toContain('activeDoc?.consultationFee ?? 500');
@@ -98,7 +98,7 @@ describe('fix-batch2 invoice pdf', () => {
   it('friendly html error, no raw json for browser', () => {
     const route = read('../app/api/billing/[invoiceId]/pdf/route.ts');
     expect(route).toContain('Invoice unavailable');
-    expect(route).toContain('Doctor PIN is locked');
+    expect(route).toContain('Doctor login required');
   });
 });
 
@@ -113,11 +113,12 @@ describe('whatsapp reminder second message', () => {
     expect(first.reminderMessageText).toContain('Name: Aarav'); expect(first.reminderMessageText).toContain('Token: #004');
     expect(first.reminderMessageText).toContain(first.trackUrl); expect(first.reminderMessageText).not.toContain('Thank you for booking');
     expect(decodeURIComponent(first.reminderWhatsappUrl)).toContain('You are next');
-    expect(buildReminderWhatsAppPayload(p).messageText).toContain('Link: https://x.example/track/sharma?token=4&shift=Morning&doctorId=d1');
+    expect(buildReminderWhatsAppPayload(p).messageText).toContain('Link: https://x.example/track/sharma?token=4&dt=2026-12-21&shift=Morning&doctorId=d1');
   });
   it('desk switches label/message after sent, no duplicate first', () => {
     const desk = read('../app/app/desk/page.tsx');
     expect(desk).toContain('alreadySent'); expect(desk).toContain("'WhatsApp: You Are Next'"); expect(desk).toContain("'WhatsApp Reminder'");
     expect(desk).toContain('markWaSent(lastIssued.tokenId)'); expect(desk).toContain('reminderWhatsappUrl');
+    expect(desk).toContain('&dt=${data?.dateKey'); // desk WhatsApp link carries dt
   });
 });

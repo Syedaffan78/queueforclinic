@@ -33,12 +33,12 @@ describe('Doctor PIN unlock expiry and reset', () => {
     expect(isAdminPinUnlockTokenValid(newToken, 'clinic2', 'hash-new', 'secret', now)).toBe(false);
   });
 });
-describe('Doctor PIN private data locks', () => {
-  it('patient history UI/API and revenue dashboard are PIN locked', () => {
+describe('Doctor login private data locks', () => {
+  it('patient history UI/API and revenue dashboard are Doctor-login locked', () => {
     expect(read('../components/layout/AppShell.tsx')).toContain("'/app/patients'");
-    expect(read('../app/api/patients/route.ts').match(/requireAdminPin/g)?.length).toBeGreaterThanOrEqual(3);
-    expect(read('../app/api/patients/lookup/route.ts')).toContain('isAdminPinUnlocked');
-    expect(read('../app/api/dashboard/route.ts')).toContain('Doctor PIN locked');
+    expect(read('../app/api/patients/route.ts').match(/requireDoctor/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(read('../app/api/patients/lookup/route.ts')).toContain('isDoctorRole');
+    expect(read('../app/api/dashboard/route.ts')).toContain('Doctor login only');
     expect(read('../app/api/dashboard/route.ts')).toContain('pinUnlocked ? db.invoice.aggregate');
   });
 });

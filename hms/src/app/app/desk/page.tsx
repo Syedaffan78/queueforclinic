@@ -31,7 +31,7 @@ import { Input } from '@/components/ui/input';
 import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DEFAULT_SHIFT_TIMINGS, hasReportsPlan, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
+import { DEFAULT_SHIFT_TIMINGS, formatBookedAt, hasReportsPlan, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { useBookingQueue } from '@/lib/use-booking-queue';
 import { usePermissions } from '@/lib/use-permissions';
@@ -42,6 +42,7 @@ interface QueueResponse {
     slug: string;
     name: string;
     countryCode: string;
+    timezone?: string;
     dailyTokenCap: number;
     opdHours: string;
     shiftTimings?: ShiftTimingsMap;
@@ -64,6 +65,7 @@ interface QueueResponse {
     tokenNumber: number;
     status: 'WAITING' | 'SERVING' | 'DONE' | 'SKIPPED' | 'CANCELLED';
     source: string;
+    createdAt?: string;
     doctorId: string;
     patient: { id: string; mrn: string; name: string; phone: string; age?: number | null; gender?: string };
     invoice?: {
@@ -515,12 +517,12 @@ export default function ReceptionDeskPage() {
 
         {/* 1-Click Inline Walk-in + Cash/UPI Invoice Bar */}
         {canCreateQueue && (
-        <Card surface="white" className="space-y-3">
+        <Card surface="white" className="space-y-3 bg-[#0075de] text-white">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-[#0075de]" />
+              <Zap className="h-4 w-4 text-white" />
               <span className="text-[14px] font-semibold">New patient</span>
-              <span className="text-[12px] text-[#707070]">
+              <span className="text-[12px] text-white/80">
                 Fee: ₹{activeDoc?.consultationFee ?? 500}
               </span>
             </div>
@@ -528,7 +530,7 @@ export default function ReceptionDeskPage() {
               <button
                 type="button"
                 onClick={() => setShowMoreFields((v) => !v)}
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0075de]"
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-white"
               >
                 {showMoreFields ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                 {showMoreFields ? 'Less' : 'Age / Gender / Notes'}
@@ -816,7 +818,7 @@ export default function ReceptionDeskPage() {
                 </TableHeader>
                 <TableBody>
                   {visibleTokens.map((t) => {
-                    const trackLink = `${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '')}/track/${data?.clinic?.slug}?token=${t.tokenNumber}&shift=${shift}${t.doctorId ? `&doctorId=${t.doctorId}` : ''}`;
+                    const trackLink = `${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '')}/track/${data?.clinic?.slug}?token=${t.tokenNumber}&dt=${data?.dateKey ?? ''}&shift=${shift}${t.doctorId ? `&doctorId=${t.doctorId}` : ''}`;
                     const alreadySent = Boolean(waSent[t.id]);
                     const isNext = t.status === 'SERVING' || waiting[0]?.id === t.id;
                     const waMessage = alreadySent
@@ -834,6 +836,7 @@ export default function ReceptionDeskPage() {
                           <div className="text-[11px] text-[#707070]">
                             {t.patient.phone} · {t.source === 'QR' ? 'Online' : 'Desk'}
                           </div>
+                          {t.createdAt && <div className="break-words text-[11px] leading-snug text-[#707070]">{formatBookedAt(t.createdAt, data?.clinic?.timezone)}</div>}
                           <div className="mt-1 sm:hidden"><Badge variant={t.status === 'SERVING' ? 'blue' : t.status === 'DONE' ? 'success' : t.status === 'SKIPPED' ? 'marigold' : 'neutral'}>{t.status === 'SKIPPED' ? 'ON HOLD' : t.status}</Badge></div>
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">

@@ -47,6 +47,7 @@ export default function SettingsPage() {
   const [clinicForm, setClinicForm] = useState({ name: '', phone: '', upiId: '', opdHours: '' });
   const [profileSaved, setProfileSaved] = useState(false);
   const [feeDraft, setFeeDraft] = useState<Record<string, string>>({});
+  const [receptionForm, setReceptionForm] = useState({ name: '', email: '' });
 
   const { data, isLoading, isError, error, refetch } = useQuery<SettingsResponse>({
     queryKey: ['clinic-settings'],
@@ -263,7 +264,7 @@ export default function SettingsPage() {
           <TabsContent value="staff">
             <Card surface="white" className="space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-[20px] font-semibold">Clinic Login</h2><p className="text-sm text-[#707070]">Doctor and receptionist share one clinic Gmail and password.</p>
+                <h2 className="text-[20px] font-semibold">Reception Login</h2><p className="text-sm text-[#707070]">Change receptionist Gmail when staff leaves. Old login stops immediately, new Gmail gets password mail.</p>
                 {false && (
                   <Button size="sm" onClick={() => setStaffDialog(true)}>
                     <AnimatedIcon icon={Plus} className="h-4 w-4" />
@@ -289,6 +290,11 @@ export default function SettingsPage() {
                   ))}
                 </TableBody>
               </Table>
+              <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e)=>{e.preventDefault(); patch.mutate({kind:'CHANGE_RECEPTION_EMAIL',...receptionForm},{onSuccess:()=>{toast.success('Reception login changed. Password mail sent.'); setReceptionForm({name:'',email:''});}});}}>
+                <Input placeholder="New receptionist name" value={receptionForm.name} onChange={(e)=>setReceptionForm({...receptionForm,name:e.target.value})} required />
+                <Input placeholder="New reception Gmail" type="email" value={receptionForm.email} onChange={(e)=>setReceptionForm({...receptionForm,email:e.target.value})} required />
+                <Button type="submit" disabled={patch.isPending}>{patch.isPending?'Changing…':'Change Reception Login'}</Button>
+              </form>
             </Card>
           </TabsContent>
 

@@ -8,6 +8,7 @@ import {
   estimateWaitMins,
   freshTrackDate,
   trackTokenView,
+  formatBookedAt,
   formatEstWait,
   formatInvoiceNo,
   formatOpdHoursFromShifts,
@@ -124,8 +125,14 @@ describe('domain rules', () => {
     expect(freshTrackDate('2026-12-19', '2026-12-20')).toBe(''); // yesterday link -> today
     expect(freshTrackDate('2026-12-21', '2026-12-20')).toBe('');
     expect(freshTrackDate('garbage', '2026-12-20')).toBe('');
-    expect(freshTrackDate('', '2026-12-20')).toBe('');
-    expect(freshTrackDate(null, '2026-12-20')).toBe('');
+    expect(freshTrackDate('', '2026-12-20')).toBe('2026-12-20'); // missing dt = today
+    expect(freshTrackDate(null, '2026-12-20')).toBe('2026-12-20');
+    expect(freshTrackDate(undefined, '2026-12-20')).toBe('2026-12-20');
+  });
+  it('booked-at format DD-MM-YYYY Weekday h:mmam/pm IST', () => {
+    expect(formatBookedAt('2026-12-21T07:00:00.000Z')).toBe('21-12-2026 Monday 12:30pm');
+    expect(formatBookedAt('2026-12-21T03:35:00.000Z')).toBe('21-12-2026 Monday 9:05am');
+    expect(formatBookedAt(null)).toBe(''); expect(formatBookedAt('garbage')).toBe('');
   });
 
   it('valid track token states preserved: waiting/serving/done/skipped', () => {
@@ -147,7 +154,7 @@ describe('domain rules', () => {
     const recBilling = rows.find((r) => r.role === 'RECEPTIONIST' && r.moduleKey === 'OPD_BILLING');
     const docQueue = rows.find((r) => r.role === 'DOCTOR' && r.moduleKey === 'OPD_QUEUE');
 
-    expect(recBilling?.canCreate).toBe(true);
+    expect(recBilling?.canCreate).toBe(false);
     expect(docQueue?.canUpdate).toBe(true);
     expect(PLAN_ENTITLEMENTS.ULTRA.dailyTokenCap).toBe(400);
     expect(padToken(7)).toBe('007');
@@ -275,7 +282,7 @@ describe('domain rules', () => {
       renewsAt: new Date('2027-01-17T00:00:00Z'),
     });
     expect(docHtml).toContain('Sanjeevani Hospital');
-    expect(docHtml).toContain('QueueFlow HMS');
+    expect(docHtml).toContain('QueueForClinic');
     expect(docHtml).toContain('Subscription Plan · ULTRA');
 
     const recHtml = buildWelcomeEmailHtml({

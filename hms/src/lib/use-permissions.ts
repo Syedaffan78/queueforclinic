@@ -64,10 +64,10 @@ export function usePermissions() {
     if (href === '/app/change-password') return true;
     if (href === '/app/desk') return can('OPD_QUEUE', 'canRead');
     if (href === '/app/doctor') return can('OPD_QUEUE', 'canRead');
-    if (href === '/app/patients') return can('PATIENT_MASTER', 'canRead');
-if (href === '/app/billing') return hasReportsPlan(query.data?.clinic?.plan) && can('OPD_BILLING', 'canRead');
-    if (href === '/app/analytics') return hasReportsPlan(query.data?.clinic?.plan) && can('OPD_QUEUE', 'canRead');
-    if (href === '/app/settings') return can('SETTINGS', 'canRead');
+    if (href === '/app/patients') return isClinicAdmin && can('PATIENT_MASTER', 'canRead');
+if (href === '/app/billing') return isClinicAdmin && hasReportsPlan(query.data?.clinic?.plan) && can('OPD_BILLING', 'canRead');
+    if (href === '/app/analytics') return isClinicAdmin && hasReportsPlan(query.data?.clinic?.plan) && can('OPD_QUEUE', 'canRead');
+    if (href === '/app/settings') return isClinicAdmin && can('SETTINGS', 'canRead');
     return false;
   };
 
