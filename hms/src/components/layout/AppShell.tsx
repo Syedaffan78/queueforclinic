@@ -32,7 +32,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { CommandPalette } from '@/components/layout/CommandPalette';
-import { AdminPinGate } from '@/components/layout/AdminPinGate';
 import { usePermissions, type MePermissionsResponse } from '@/lib/use-permissions';
 import { renewalNotice } from '@/lib/renewal';
 import { planLabel } from '@/lib/domain';
@@ -423,7 +422,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {renewal.message}
             </div>
           )}
-          {['/app/settings','/app/analytics','/app/billing','/app/patients'].some((x)=>pathname.startsWith(x)) ? <AdminPinGate>{children}</AdminPinGate> : children}
+          {children}
         </main>
       </div>
 

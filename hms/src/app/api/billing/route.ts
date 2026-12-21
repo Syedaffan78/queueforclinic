@@ -4,8 +4,7 @@ import { PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
 import { todayKey } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
-import { requireReportsPlan, requireTenantSession } from '@/lib/guard';
-import { requireAdminPin } from '@/lib/admin-pin';
+import { requireReportsPlan, requireTenantSession, requireDoctor } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { nextClinicInvoiceNo, QueueError } from '@/lib/queue';
 
@@ -33,7 +32,7 @@ const settleInvoiceSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('OPD_BILLING', 'canRead'); await requireReportsPlan(clinicId); await requireAdminPin(req, clinicId);
+    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canRead'); await requireReportsPlan(clinicId); requireDoctor(user);
     const [clinic, invoices] = await Promise.all([
       db.clinic.findUniqueOrThrow({
         where: { id: clinicId },
@@ -74,7 +73,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('OPD_BILLING', 'canCreate'); await requireReportsPlan(clinicId); await requireAdminPin(req, clinicId);
+    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canCreate'); await requireReportsPlan(clinicId); requireDoctor(user);
     const parsed = createInvoiceSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
@@ -121,7 +120,7 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canUpdate'); await requireReportsPlan(clinicId); await requireAdminPin(req, clinicId);
+    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canUpdate'); await requireReportsPlan(clinicId); requireDoctor(user);
     const parsed = settleInvoiceSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });

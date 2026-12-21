@@ -3,8 +3,7 @@ import { z } from 'zod';
 import { acquireTxLock, db } from '@/lib/db';
 import { hasReportsPlan, isValidPhone10, normalizePhone10 } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
-import { requireTenantSession } from '@/lib/guard';
-import { requireAdminPin } from '@/lib/admin-pin';
+import { requireTenantSession, requireDoctor } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { nextClinicMrn } from '@/lib/queue';
 
@@ -20,7 +19,7 @@ const createPatientSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canRead'); await requireAdminPin(req, clinicId);
+    const { clinicId, user } = await requireTenantSession('PATIENT_MASTER', 'canRead'); requireDoctor(user);
     const q = (req.nextUrl.searchParams.get('q') || '').trim();
 
     const clinic = await db.clinic.findUnique({ where: { id: clinicId }, select: { plan: true } });
@@ -52,7 +51,7 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canCreate'); await requireAdminPin(req, clinicId);
+    const { clinicId, user } = await requireTenantSession('PATIENT_MASTER', 'canCreate'); requireDoctor(user);
     const parsed = createPatientSchema.safeParse(await req.json());
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
@@ -106,7 +105,7 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canDelete'); await requireAdminPin(req, clinicId);
+    const { clinicId, user } = await requireTenantSession('PATIENT_MASTER', 'canDelete'); requireDoctor(user);
     const id = req.nextUrl.searchParams.get('id') || '';
     if (!id) {
       return NextResponse.json({ error: 'Patient id is required' }, { status: 400 });

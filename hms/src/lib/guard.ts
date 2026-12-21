@@ -183,7 +183,7 @@ export async function getEffectivePermissions(clinicId: string, role: UserRole, 
   const userPermMap = new Map(userPerms.map((p) => [p.moduleKey, p]));
 
   return modules
-    .filter((m) => m.enabled && (hasReportsPlan(clinic?.plan) || m.moduleKey !== 'OPD_BILLING'))
+    .filter((m) => m.enabled && (hasReportsPlan(clinic?.plan) || m.moduleKey !== 'OPD_BILLING') && (role!=='RECEPTIONIST' || m.moduleKey==='OPD_QUEUE'))
     .map((m) => {
       const p = userPermMap.get(m.moduleKey) ?? rolePermMap.get(m.moduleKey);
       return {
@@ -196,6 +196,8 @@ export async function getEffectivePermissions(clinicId: string, role: UserRole, 
     });
 }
 
+export function isDoctorRole(role:string){return role==='DOCTOR'||role==='CLINIC_ADMIN';}
+export function requireDoctor(user:SessionUser){if(!isDoctorRole(user.role))throw new AuthError('Doctor login required',403);}
 export async function requireReportsPlan(clinicId: string) {
   const clinic = await db.clinic.findUnique({ where: { id: clinicId }, select: { plan: true } });
   if (!clinic || !hasReportsPlan(clinic.plan)) {

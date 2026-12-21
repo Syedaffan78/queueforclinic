@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAdminPinUnlocked } from '@/lib/admin-pin';
 import { db } from '@/lib/db';
 import { hasReportsPlan, todayKey } from '@/lib/domain';
-import { getEffectivePermissions, requireTenantSession } from '@/lib/guard';
+import { getEffectivePermissions, requireTenantSession, isDoctorRole } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
@@ -22,7 +21,7 @@ export async function GET(req: NextRequest) {
       },
     });
     const dateKey = todayKey(clinic.timezone);
-    const pinUnlocked = hasReportsPlan(clinic.plan) && (await isAdminPinUnlocked(req, clinicId));
+    const pinUnlocked = hasReportsPlan(clinic.plan) && isDoctorRole(user.role);
 
     const [permissions, waitingCount, servingCount, doneCount, unpaidCount, revenueAgg, activeDoctors, recentLogs] =
       await Promise.all([
@@ -50,14 +49,14 @@ pinUnlocked ? db.invoice.aggregate({ where: { clinicId, status: 'PAID' }, _sum: 
       CLINIC_ADMIN: [
         { label: 'Today Tokens', value: waitingCount + servingCount + doneCount, href: '/app/desk' },
         { label: 'Active Doctors', value: activeDoctors, href: '/app/settings' },
-        pinUnlocked ? { label: 'Collected Revenue', value: `₹${revenueAgg._sum.total ?? 0}`, href: '/app/billing' } : { label: 'Revenue', value: 'Doctor PIN locked', href: '/app/billing' },
-        pinUnlocked ? { label: 'Pending Bills', value: unpaidCount, href: '/app/billing' } : { label: 'Patient History', value: 'Doctor PIN locked', href: '/app/patients' },
+        pinUnlocked ? { label: 'Collected Revenue', value: `₹${revenueAgg._sum.total ?? 0}`, href: '/app/billing' } : { label: 'Revenue', value: 'Doctor login only', href: '/app/billing' },
+        pinUnlocked ? { label: 'Pending Bills', value: unpaidCount, href: '/app/billing' } : { label: 'Patient History', value: 'Doctor login only', href: '/app/patients' },
       ],
       RECEPTIONIST: [
         { label: 'Waiting', value: waitingCount, href: '/app/desk' },
         { label: 'Serving Now', value: servingCount, href: '/app/desk' },
         { label: 'Completed Today', value: doneCount, href: '/app/desk' },
-        pinUnlocked ? { label: 'Unpaid Bills', value: unpaidCount, href: '/app/billing' } : { label: 'Revenue', value: 'Doctor PIN locked', href: '/app/billing' },
+        pinUnlocked ? { label: 'Unpaid Bills', value: unpaidCount, href: '/app/billing' } : { label: 'Revenue', value: 'Doctor login only', href: '/app/billing' },
       ],
       DOCTOR: [
         { label: 'Patients Waiting', value: waitingCount, href: '/app/doctor' },

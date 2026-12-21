@@ -212,14 +212,14 @@ export function buildDefaultRolePermissions(clinicId: string) {
           canDelete: true,
         });
       } else if (role === 'RECEPTIONIST') {
-        const frontDesk = ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR'].includes(mod.key);
+        const frontDesk = ['OPD_QUEUE'].includes(mod.key);
         rows.push({
           clinicId,
           role,
           moduleKey: mod.key,
-          canRead: frontDesk || mod.key === 'SETTINGS',
+          canRead: frontDesk,
           canCreate: frontDesk,
-          canUpdate: frontDesk || mod.key === 'SETTINGS',
+          canUpdate: frontDesk,
           canDelete: false,
         });
       }
@@ -329,6 +329,22 @@ export function dateKeyFor(date: Date, timeZone = 'Asia/Kolkata'): string {
 
 export function todayKey(timeZone = 'Asia/Kolkata'): string {
   return dateKeyFor(new Date(), timeZone);
+}
+
+/** Booked-at label: 12-04-2026 Wednesday 12:30pm (DD-MM-YYYY Weekday h:mmam/pm, clinic tz). */
+export function formatBookedAt(value: Date | string | null | undefined, timeZone = 'Asia/Kolkata'): string {
+  if (!value) return '';
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone, day: '2-digit', month: '2-digit', year: 'numeric', weekday: 'long',
+      hour: 'numeric', minute: '2-digit', hour12: true,
+    }).formatToParts(date);
+    const get = (t: string) => parts.find((x) => x.type === t)?.value ?? '';
+    const ampm = get('dayPeriod').toLowerCase().replace(/\./g, '');
+    return `${get('day')}-${get('month')}-${get('year')} ${get('weekday')} ${get('hour')}:${get('minute')}${ampm}`;
+  } catch { return ''; }
 }
 
 const PRIVATE_IPV4_RE =
@@ -469,11 +485,14 @@ export function formatEstWait(mins: number): string {
 }
 
 /**
- * Track link date guard: only today's date may scope the queue. A stale
- * (yesterday), future or hand-typed dt is dropped so the API returns today —
- * an old link must never validate against an old day's tokens.
+ * Track link date guard: a missing dt means today (desk WhatsApp links were
+ * built without dt and showed an empty queue). Only today's date may scope
+ * the queue; a stale (yesterday), future or hand-typed dt returns '' so the
+ * token reads not-found/expired — an old link must never validate against
+ * an old day's tokens or show another day's queue.
  */
 export function freshTrackDate(dt: string | null | undefined, today: string = todayKey()): string {
+  if (!dt) return today;
   return dt === today ? dt : '';
 }
 

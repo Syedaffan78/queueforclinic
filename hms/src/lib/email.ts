@@ -34,12 +34,12 @@ export function buildWelcomeEmailHtml(p: WelcomeEmailParams): string {
 <html>
 <body style="margin:0;padding:32px 16px;background:#f6f5f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#111111;">
   <div style="max-width:480px;margin:0 auto;background:#ffffff;border:1px solid rgba(0,0,0,0.08);border-radius:14px;padding:28px;">
-    <div style="font-size:13px;font-weight:700;color:#0075de;letter-spacing:-0.01em;">QueueFlow HMS</div>
+    <div style="font-size:13px;font-weight:700;color:#0075de;letter-spacing:-0.01em;">QueueForClinic</div>
     <h1 style="margin:10px 0 6px;font-size:22px;font-weight:600;letter-spacing:-0.02em;color:#000000;">
       ${p.isEmailUpdate ? 'Your workspace email was updated' : `Welcome to ${escapeHtml(p.hospitalName)}`}
     </h1>
     <p style="margin:0 0 20px;font-size:14px;line-height:1.55;color:#615d59;">
-      Hi ${escapeHtml(p.recipientName)}, your <strong>${roleLabel}</strong> account on <strong>QueueFlow HMS</strong> for <strong>${escapeHtml(p.hospitalName)}</strong> is ready.
+      Hi ${escapeHtml(p.recipientName)}, your <strong>${roleLabel} login</strong> for <strong>${escapeHtml(p.hospitalName)}</strong> is ready. ${p.role==='DOCTOR'?'You can see Queue Desk, Patients, Billing, Analytics and Settings.':'You can see Queue Desk and Your Plan only. Billing, Analytics, Settings and patient history are Doctor login only.'}
     </p>
 
     <div style="background:#f6f5f4;border-radius:10px;padding:14px 16px;margin-bottom:20px;font-size:13px;">
@@ -62,11 +62,11 @@ export function buildWelcomeEmailHtml(p: WelcomeEmailParams): string {
     }
 
     <a href="${escapeHtml(p.loginUrl)}" style="display:inline-block;background:#0075de;color:#ffffff;text-decoration:none;font-size:14px;font-weight:600;padding:11px 20px;border-radius:8px;">
-      Sign in to Workspace →
+      ${p.role==='DOCTOR'?'Sign in as Doctor →':'Sign in as Reception →'}
     </a>
 
     <p style="margin:24px 0 0;font-size:12px;color:#757575;">
-      Sent by QueueFlow HMS on behalf of ${escapeHtml(p.hospitalName)}.
+      Sent by QueueForClinic on behalf of ${escapeHtml(p.hospitalName)}.
     </p>
   </div>
 </body>
@@ -86,12 +86,12 @@ export async function sendWelcomeEmail(params: WelcomeEmailParams): Promise<{ se
 
   try {
     const resend = new Resend(apiKey);
-    const from = process.env.RESEND_FROM_EMAIL || 'QueueFlow HMS <onboarding@resend.dev>';
+    const from = process.env.RESEND_FROM_EMAIL || 'QueueForClinic <onboarding@resend.dev>';
     const subject = params.isEmailUpdate
-      ? `Email updated — ${params.hospitalName} (QueueFlow HMS)`
+      ? `Email updated — ${params.hospitalName} (QueueForClinic)`
       : params.role === 'DOCTOR' && params.plan
-      ? `Welcome to ${params.hospitalName} (${params.plan} Plan) — QueueFlow HMS`
-      : `Welcome to ${params.hospitalName} — QueueFlow HMS`;
+      ? `Doctor login ready — ${params.hospitalName} (${params.plan} Plan)`
+      : params.role==='DOCTOR' ? `Doctor login ready — ${params.hospitalName}` : `Reception login ready — ${params.hospitalName}`;
 
     const attachments: Array<{ filename: string; content: Buffer }> = [];
     if (params.role === 'DOCTOR' && params.plan && params.renewsAt && !params.isEmailUpdate) {

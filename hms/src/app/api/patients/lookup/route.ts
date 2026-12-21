@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { hasReportsPlan, isValidPhone10, normalizePhone10 } from '@/lib/domain';
-import { requireTenantSession } from '@/lib/guard';
-import { isAdminPinUnlocked } from '@/lib/admin-pin';
+import { requireTenantSession, isDoctorRole } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
   try {
-    const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canRead');
+    const { clinicId, user } = await requireTenantSession('OPD_QUEUE', 'canRead');
     const rawPhone = req.nextUrl.searchParams.get('phone') || '';
     const phone = normalizePhone10(rawPhone);
 
@@ -35,7 +34,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ found: false, valid: true, phone });
     }
 
-    if (!(await isAdminPinUnlocked(req, clinicId))) return NextResponse.json({ found: true, valid: true, patient: { id: patient.id, name: patient.name, phone: patient.phone, preferredLang: patient.preferredLang } });
+    if (!isDoctorRole(user.role)) return NextResponse.json({ found: true, valid: true, patient: { id: patient.id, name: patient.name, phone: patient.phone, preferredLang: patient.preferredLang } });
     const clinic = await db.clinic.findUnique({ where: { id: clinicId }, select: { plan: true } });
     return NextResponse.json({ found: true, valid: true, patient: hasReportsPlan(clinic?.plan) ? patient : { ...patient, _count: { ...patient._count, invoices: 0 } } });
   } catch (err) {
