@@ -100,8 +100,8 @@ export default function PublicTrackPage() {
   // Stale/hand-typed dates never scope the queue: only today counts.
   const dt = freshTrackDate(search.get('dt') || '');
   const doctorId = search.get('doctorId') || '';
-  const initialShift = search.get('shift')?.toLowerCase() === 'evening' ? 'Evening' : 'Morning';
-  const [shift, setShift] = useState<'Morning' | 'Evening'>(initialShift);
+  // Patient sees only their own shift from the link — no shift toggle.
+  const shift: 'Morning' | 'Evening' = search.get('shift')?.toLowerCase() === 'evening' ? 'Evening' : 'Morning';
   const [lang, setLang] = useState<TrackLang>('en');
   const t = TRACK_STRINGS[lang];
   const isRtl = lang === 'ur';
@@ -181,7 +181,7 @@ export default function PublicTrackPage() {
   const estWaitLabel =
     tokenView.state === 'done'
       ? t.seen
-      : tokenView.state === 'not-found' || tokenView.state === 'skipped'
+      : tokenView.state === 'not-found' || tokenView.state === 'skipped' || tokenView.state === 'cancelled'
         ? '—'
         : formatEstWait(estimateWaitMins(peopleAhead, data.avgWaitMin));
   const doctorName = data.activeDoctor?.name?.trim() || 'Doctor';
@@ -235,43 +235,32 @@ export default function PublicTrackPage() {
       </header>
 
       <main className="mx-auto max-w-xl space-y-4 px-4 py-6">
-        {/* Shift Switcher + Live Indicator */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex rounded-[10px] border border-black/[0.08] bg-[var(--color-pure-white)] p-1">
-            {(['Morning', 'Evening'] as const).map((s) => (
-              <button
-                key={s}
-                type="button"
-                onClick={() => setShift(s)}
-                className={`rounded-[7px] px-3.5 py-1.5 text-[13px] font-medium transition cursor-pointer ${
-                  shift === s
-                    ? 'bg-[var(--color-notion-blue)] text-white'
-                    : 'text-[var(--color-graphite)] hover:text-[var(--color-ink-black)]'
-                }`}
-              >
-                {s === 'Morning' ? t.morningShift : t.eveningShift}
-              </button>
-            ))}
-          </div>
-
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              role="status"
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-                doctorIn
-                  ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700'
-                  : 'border-amber-500/40 bg-amber-500/10 text-amber-800'
-              }`}
-            >
+        {/* Own shift only (read-only) + Live Indicator */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-[var(--color-pure-white)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--color-graphite)]">
+            {shift === 'Morning' ? t.morningShift : t.eveningShift}
+          </span>
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <span role="status" className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${doctorIn ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700' : 'border-amber-500/40 bg-amber-500/10 text-amber-800'}`}>
               <span className={`h-2 w-2 rounded-full ${doctorIn ? 'bg-emerald-500 animate-pulse-soft' : 'bg-amber-500'}`} />
               {activity}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
-              {t.live}
-            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">{t.live}</span>
           </span>
         </div>
 
+        {(tokenView.state === 'done' || tokenView.state === 'cancelled' || tokenView.state === 'not-found') ? (
+          <Card surface="white" className="animate-reveal-mask space-y-3 p-6 text-center">
+            <ClinicMascot mood={tokenView.state === 'done' ? 'celebrate' : 'search'} size="md" className="mx-auto" />
+            <p className="text-[12px] font-medium text-[var(--color-stone)]">{t.yourToken} · {shift === 'Morning' ? t.morningShift : t.eveningShift} · #{padToken(myToken)}</p>
+            <h2 className="text-[24px] font-semibold leading-snug text-[var(--color-ink-black)]">
+              {tokenView.state === 'done' ? t.metDoctor : tokenView.state === 'cancelled' ? t.tokenCancelled : t.tokenNotFound}
+            </h2>
+            <p className="text-[15px] text-[var(--color-graphite)]">
+              {tokenView.state === 'done' ? t.metDoctorSub : tokenView.state === 'cancelled' ? t.tokenCancelledSub : t.tokenNotFoundSub}
+            </p>
+          </Card>
+        ) : (<>
         {stateBanner && (
           <div
             role="status"
@@ -331,16 +320,7 @@ export default function PublicTrackPage() {
         </Card>
 
         {/* Your Token Spotlight — only for a token in today's queue */}
-        {tokenView.state === 'not-found' && (
-          <Card surface="white" className="animate-reveal-mask flex items-center gap-3 border-2 border-amber-500 bg-amber-500/5 p-5">
-            <ClinicMascot mood="search" size="sm" />
-            <div className="min-w-0">
-              <p className="text-[17px] font-semibold text-[var(--color-ink-black)]">{t.tokenNotFound}</p>
-              <p className="mt-0.5 text-[14px] text-[var(--color-graphite)]">{t.tokenNotFoundSub}</p>
-            </div>
-          </Card>
-        )}
-        {tokenView.state !== 'none' && tokenView.state !== 'not-found' && (
+        {tokenView.state !== 'none' && (
           <Card
             surface="white"
             className={`animate-reveal-mask flex items-center justify-between p-5 ${
@@ -373,8 +353,6 @@ export default function PublicTrackPage() {
             >
               {tokenView.state === 'serving'
                 ? t.yourTurnNow
-                : tokenView.state === 'done'
-                ? t.seen
                 : tokenView.state === 'skipped'
                 ? t.tokenSkipped
                 : peopleAhead === 0
@@ -426,14 +404,15 @@ export default function PublicTrackPage() {
           )}
         </Card>
 
+        </>)}
         {data.clinic.phone && (
           <div className="pt-1">
             <a
               href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`}
-              className={buttonVariants({ size: 'lg', className: 'w-full min-w-0 min-h-[52px] whitespace-normal text-center text-[15px] leading-snug' })}
+              className={buttonVariants({ size: 'lg', className: 'h-auto w-full min-w-0 min-h-[52px] whitespace-normal px-4 py-3 text-center text-[15px] leading-snug' })}
             >
               <Phone className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 break-all">{t.callReceptionHelp} · {data.clinic.phone}</span>
+              <span className="min-w-0 whitespace-normal break-words">{t.callReceptionHelp} · {data.clinic.phone}</span>
             </a>
           </div>
         )}

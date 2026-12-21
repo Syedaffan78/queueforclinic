@@ -41,6 +41,11 @@ const patchSettingsSchema = z.discriminatedUnion('kind', [
     defaultMins: z.number().int().min(2).max(60).default(10),
   }),
   z.object({
+    kind: z.literal('UPDATE_DOCTOR_FEE'),
+    doctorId: z.string().min(1),
+    consultationFee: z.number().int().min(0).max(50000),
+  }),
+  z.object({
     kind: z.literal('ADD_STAFF'),
     name: z.string().trim().min(2).max(80),
     email: z.string().trim().email(),
@@ -157,6 +162,15 @@ export async function PATCH(req: NextRequest) {
         );
       }
       return NextResponse.json({ doctor: outcome.doctor }, { status: 201 });
+    }
+
+    if (d.kind === 'UPDATE_DOCTOR_FEE') {
+      const updated = await db.doctor.updateMany({
+        where: { id: d.doctorId, clinicId },
+        data: { consultationFee: d.consultationFee },
+      });
+      if (updated.count === 0) return NextResponse.json({ error: 'Doctor not found' }, { status: 404 });
+      return NextResponse.json({ ok: true, consultationFee: d.consultationFee });
     }
 
     if (d.kind === 'ADD_STAFF') return NextResponse.json({ error: 'Single clinic login only. Doctor and receptionist share the same Gmail and password.' }, { status: 400 });

@@ -267,7 +267,7 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
 
   let invoice = null;
   if (createInvoice) {
-    const fee = Math.max(0, doctor.consultationFee || 500);
+    const fee = Math.max(0, doctor.consultationFee ?? 500);
     const safeDiscount = Math.min(fee, Math.max(0, discount));
     const total = fee - safeDiscount;
     const invoiceNo = await nextClinicInvoiceNo(tx, clinicId, clinic.name, dateKey, patient.mrn);

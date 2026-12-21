@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Phone, UserCheck } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { isValidPhone10, normalizePhone10 } from '@/lib/domain';
+import { capPhoneInput, isValidPhone10 } from '@/lib/domain';
 import { cn } from '@/lib/utils';
 
 export interface LookedUpPatient {
@@ -39,7 +39,7 @@ export function PhoneInput({
   const [lookingUp, setLookingUp] = useState(false);
   const [matched, setMatched] = useState<LookedUpPatient | null>(null);
 
-  const digits = normalizePhone10(value).slice(0, 10);
+  const digits = capPhoneInput(value);
   const isTenDigits = digits.length === 10;
   const isComplete = isTenDigits && isValidPhone10(digits);
   const isInvalidTen = isTenDigits && !isComplete;
@@ -81,10 +81,10 @@ export function PhoneInput({
           type="tel"
           inputMode="numeric"
           pattern="[0-9]{10}"
-          maxLength={13}
+          maxLength={10}
           autoFocus={autoFocus}
           value={digits}
-          onChange={(e) => onChange(normalizePhone10(e.target.value).slice(0, 10))}
+          onChange={(e) => onChange(capPhoneInput(e.target.value))}
           placeholder={placeholder}
           aria-label="10-digit mobile number"
           className={cn(

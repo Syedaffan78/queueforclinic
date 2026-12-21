@@ -353,13 +353,15 @@ export default function ReceptionDeskPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ kind: 'SHIFT_TIMINGS', shiftTimings: shiftDraft }),
       });
-      if (!res.ok) throw new Error('Failed to update shift timings');
+      if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(typeof b?.error === 'string' ? b.error : 'Failed to update shift timings'); }
       return res.json();
     },
     onSuccess: () => {
+      toast.success('Shift timings saved');
       setTimingsOpen(false);
       return qc.refetchQueries({ queryKey: ['queue'] });
     },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const mutateQueue = actionMutation.mutate;
@@ -797,7 +799,7 @@ export default function ReceptionDeskPage() {
                   <TableRow>
                     <TableHead>Token</TableHead>
                     <TableHead>Patient</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead className="hidden sm:table-cell">Status</TableHead>
                     <TableHead className="hidden sm:table-cell">Invoice</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
@@ -821,8 +823,9 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                           <div className="text-[11px] text-[#707070]">
                             {t.patient.phone} · {t.source === 'QR' ? 'Online' : 'Desk'}
                           </div>
+                          <div className="mt-1 sm:hidden"><Badge variant={t.status === 'SERVING' ? 'blue' : t.status === 'DONE' ? 'success' : t.status === 'SKIPPED' ? 'marigold' : 'neutral'}>{t.status === 'SKIPPED' ? 'ON HOLD' : t.status}</Badge></div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="hidden sm:table-cell">
                           <Badge
                             variant={
                               t.status === 'SERVING'
@@ -855,11 +858,12 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                             <span className="text-[12px] text-[#707070]">—</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-right space-x-1">
+                        <TableCell className="text-right"><div className="ml-auto flex w-[124px] max-w-full flex-col items-stretch gap-1.5">
                           {canManageActiveDoc && t.status === 'WAITING' && (
                             <>
                               <Button
                                 size="sm"
+                                className="w-full"
                                 variant="subtle"
                                 title="Call now (puts earlier waiting tokens On Hold)"
                                 disabled={actionMutation.isPending}
@@ -876,12 +880,13 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                               </Button>
                               <Button
                                 size="sm"
+                                className="w-full"
                                 variant="ghost"
                                 title="Put On Hold"
                                 disabled={actionMutation.isPending}
                                 onClick={() => actionMutation.mutate({ action: 'SKIP', tokenId: t.id })}
                               >
-                                <PauseCircle className="h-3.5 w-3.5" />
+                                <PauseCircle className="h-3.5 w-3.5" /> Hold
                               </Button>
                             </>
                           )}
@@ -889,6 +894,7 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                             <>
                               <Button
                                 size="sm"
+                                className="w-full"
                                 variant="subtle"
                                 title="Call patient directly now"
                                 disabled={actionMutation.isPending}
@@ -905,12 +911,13 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                               </Button>
                               <Button
                                 size="sm"
+                                className="w-full"
                                 variant="ghost"
                                 title="Return to Waiting Queue"
                                 disabled={actionMutation.isPending}
                                 onClick={() => actionMutation.mutate({ action: 'RECALL', tokenId: t.id })}
                               >
-                                <RotateCcw className="h-3.5 w-3.5" />
+                                <RotateCcw className="h-3.5 w-3.5" /> Recall
                               </Button>
                             </>
                           )}
@@ -920,11 +927,11 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                             rel="noreferrer"
                             title="WhatsApp"
                             onClick={() => markWaSent(t.id)}
-                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#16a34a] px-4 text-[14px] font-semibold text-white"
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-[#16a34a] px-3 text-[14px] font-semibold text-white"
                           >
                             <MessageCircle className="h-4 w-4" /> WhatsApp
                           </a>
-                        </TableCell>
+                        </div></TableCell>
                       </TableRow>
                     );
                   })}
@@ -960,7 +967,7 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
       </div>
 
       <Dialog open={timingsOpen} onOpenChange={setTimingsOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md overflow-x-hidden p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Hospital OPD Shift Timings</DialogTitle>
             <DialogDescription>
@@ -969,7 +976,7 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
           </DialogHeader>
           <div className="space-y-4">
             {(['Morning', 'Evening'] as const).map((s) => (
-              <div key={s} className="rounded-lg border p-3 space-y-2">
+              <div key={s} className="min-w-0 overflow-hidden rounded-lg border p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[14px]">{s} Shift</span>
                   <label className="flex items-center gap-2 text-[12px]">
@@ -986,10 +993,11 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                     Active
                   </label>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
+                <div className="grid min-w-0 grid-cols-2 gap-2">
+                  <div className="min-w-0">
                     <label className="text-[11px] text-[#615d59] block mb-1">Start</label>
                     <Input
+                      className="min-w-0 max-w-full px-2 text-[15px]"
                       type="time"
                       value={shiftDraft[s].start}
                       onChange={(e) =>
@@ -1000,9 +1008,10 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                       }
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="text-[11px] text-[#615d59] block mb-1">End</label>
                     <Input
+                      className="min-w-0 max-w-full px-2 text-[15px]"
                       type="time"
                       value={shiftDraft[s].end}
                       onChange={(e) =>
@@ -1016,11 +1025,11 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                 </div>
               </div>
             ))}
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button variant="subtle" onClick={() => setTimingsOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={() => timingsMutation.mutate()} disabled={timingsMutation.isPending}>
+              <Button className="min-w-0 flex-1 whitespace-normal sm:flex-none" onClick={() => timingsMutation.mutate()} disabled={timingsMutation.isPending}>
                 Save Shift Timings
               </Button>
             </div>
