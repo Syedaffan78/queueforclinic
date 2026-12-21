@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { computeAvgMins, freshTrackDate, isClinicPaused, isCloudApiEnabled, isPaymentEnabled, isValidPhone10, todayKey } from '@/lib/domain';
+import { computeAvgMins, formatBookedAt, freshTrackDate, isClinicPaused, isCloudApiEnabled, isPaymentEnabled, isValidPhone10, todayKey } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 
 export async function GET(req: NextRequest) {
@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
         ? db.queueToken.findMany({
             where: { clinicId: clinic.id, doctorId: doctorIdParam, dateKey, shift },
             orderBy: { tokenNumber: 'asc' },
-            select: { tokenNumber: true, status: true, calledAt: true, doneAt: true },
+            select: { tokenNumber: true, status: true, calledAt: true, doneAt: true, createdAt: true },
           })
         : Promise.resolve(null),
     ]);
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
         ? await db.queueToken.findMany({
             where: { clinicId: clinic.id, doctorId: activeDoctor.id, dateKey, shift },
             orderBy: { tokenNumber: 'asc' },
-            select: { tokenNumber: true, status: true, calledAt: true, doneAt: true },
+            select: { tokenNumber: true, status: true, calledAt: true, doneAt: true, createdAt: true },
           })
         : [];
 
@@ -97,6 +97,7 @@ export async function GET(req: NextRequest) {
       seenToday,
       avgWaitMin,
       paymentTestMode: process.env.PAYMENT_TEST_MODE === 'true',
+      bookedAt: (() => { const mine = tokens.find((t) => t.tokenNumber === Number(req.nextUrl.searchParams.get('token') || 0)); return mine ? formatBookedAt(mine.createdAt, clinic.timezone) : null; })(),
       tokens: tokens.map((t) => ({ t: t.tokenNumber, s: t.status })),
     });
   } catch (err) {
