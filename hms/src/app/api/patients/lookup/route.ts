@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { isValidPhone10, normalizePhone10 } from '@/lib/domain';
+import { hasReportsPlan, isValidPhone10, normalizePhone10 } from '@/lib/domain';
 import { requireTenantSession } from '@/lib/guard';
 import { isAdminPinUnlocked } from '@/lib/admin-pin';
 import { apiError } from '@/lib/http';
@@ -36,7 +36,8 @@ export async function GET(req: NextRequest) {
     }
 
     if (!(await isAdminPinUnlocked(req, clinicId))) return NextResponse.json({ found: true, valid: true, patient: { id: patient.id, name: patient.name, phone: patient.phone, preferredLang: patient.preferredLang } });
-    return NextResponse.json({ found: true, valid: true, patient });
+    const clinic = await db.clinic.findUnique({ where: { id: clinicId }, select: { plan: true } });
+    return NextResponse.json({ found: true, valid: true, patient: hasReportsPlan(clinic?.plan) ? patient : { ...patient, _count: { ...patient._count, invoices: 0 } } });
   } catch (err) {
     return apiError(err);
   }

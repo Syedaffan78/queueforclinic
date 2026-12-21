@@ -11,6 +11,7 @@ import {
   Search,
   Settings,
   Shield,
+  Sparkles,
   Stethoscope,
   Users,
 } from 'lucide-react';
@@ -30,6 +31,7 @@ const ITEMS: Array<PaletteItem & { icon: typeof Activity }> = [
   { label: 'Patient Master Registry', href: '/app/patients', moduleKey: 'PATIENT_MASTER', icon: Users },
   { label: 'OPD Billing & Invoices', href: '/app/billing', moduleKey: 'OPD_BILLING', icon: CreditCard },
   { label: 'Queue & Revenue Analytics', href: '/app/analytics', moduleKey: 'OPD_QUEUE', icon: BarChart3 },
+  { label: 'Your Plan', href: '/app/plan', icon: Sparkles },
   { label: 'Hospital Branding & Shifts', href: '/app/settings', moduleKey: 'SETTINGS', icon: Settings },
 ];
 

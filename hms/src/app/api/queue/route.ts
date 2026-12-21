@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { InvoiceStatus, PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { computeAvgMins, isCloudApiEnabled, isPaymentEnabled, todayKey } from '@/lib/domain';
+import { computeAvgMins, hasReportsPlan, isCloudApiEnabled, isPaymentEnabled, planEntitlements, todayKey } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
@@ -78,6 +78,7 @@ export async function GET(req: NextRequest) {
         timezone: true,
         countryCode: true,
         dailyTokenCap: true,
+        plan: true,
       },
     });
     const dateKey = todayKey(clinic.timezone);
@@ -119,13 +120,14 @@ export async function GET(req: NextRequest) {
     const targetDoc = doctorId ? doctors.find((d) => d.id === doctorId) : doctors[0];
     const avgMins = computeAvgMins(tokens, targetDoc?.defaultMins ?? 10);
 
+    const reports = hasReportsPlan(clinic.plan);
     return NextResponse.json({
-      clinic,
+      clinic: { ...clinic, dailyTokenCap: planEntitlements(clinic.plan).dailyTokenCap },
       dateKey,
       shift,
       avgMins,
       doctors,
-      tokens,
+      tokens: reports ? tokens : tokens.map((t) => ({ ...t, invoice: null })),
       currentUserId: user.id,
       currentUserRole: user.role,
     });

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { computeAvgMins, dateKeyFor, todayKey } from '@/lib/domain';
-import { getEffectivePermissions, requireTenantSession } from '@/lib/guard';
+import { getEffectivePermissions, requireReportsPlan, requireTenantSession } from '@/lib/guard';
 import { requireAdminPin } from '@/lib/admin-pin';
 import { apiError } from '@/lib/http';
 
@@ -17,7 +17,7 @@ function buildDateRange(days: number, timeZone: string): string[] {
 
 export async function GET(req: NextRequest) {
   try {
-    const { clinicId, user } = await requireTenantSession('OPD_QUEUE', 'canRead'); await requireAdminPin(req, clinicId);
+    const { clinicId, user } = await requireTenantSession('OPD_QUEUE', 'canRead'); await requireReportsPlan(clinicId); await requireAdminPin(req, clinicId);
     const daysParam = Number(req.nextUrl.searchParams.get('days') || '7');
     const days = [7, 14, 30].includes(daysParam) ? daysParam : 7;
 

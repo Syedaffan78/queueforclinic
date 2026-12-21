@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireTenantSession } from '@/lib/guard';
+import { requireReportsPlan, requireTenantSession } from '@/lib/guard';
+import { db } from '@/lib/db';
 import { requireAdminPin } from '@/lib/admin-pin';
 import { apiError } from '@/lib/http';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
@@ -20,6 +21,10 @@ export async function GET(
       clinicId = session.clinicId; await requireAdminPin(req, clinicId);
     }
 
+    const invClinic = clinicId
+      ? { clinicId }
+      : await db.invoice.findUnique({ where: { id: invoiceId }, select: { clinicId: true } });
+    if (invClinic) await requireReportsPlan(invClinic.clinicId);
     const pdf = await generateInvoicePdfById(invoiceId, clinicId);
     if (!pdf) {
       return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });

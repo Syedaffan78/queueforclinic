@@ -1,11 +1,12 @@
 import { Prisma, type InvoiceStatus, type PaymentMethod, type TokenSource } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { formatInvoiceNo, isClinicPaused, isValidPhone10, normalizePhone10, todayKey } from '@/lib/domain';
+import { dailyLimitMessage, formatInvoiceNo, isClinicPaused, isValidPhone10, normalizePhone10, planEntitlements, todayKey } from '@/lib/domain';
 
 export class QueueError extends Error {
   constructor(
     message: string,
-    public status: number = 400
+    public status: number = 400,
+    public code?: string
   ) {
     super(message);
   }
@@ -193,8 +194,9 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
       (SELECT mrn FROM "Patient" WHERE "clinicId" = ${clinicId} AND mrn LIKE 'MRN-%' ORDER BY mrn DESC LIMIT 1) AS "lastMrn"
   `;
 
-  if ((counters?.todayCount ?? 0) >= clinic.dailyTokenCap) {
-    throw new QueueError(`Daily token cap (${clinic.dailyTokenCap}) reached`, 429);
+  const dailyCap = planEntitlements(clinic.plan).dailyTokenCap;
+  if ((counters?.todayCount ?? 0) >= dailyCap) {
+    throw new QueueError(dailyLimitMessage(clinic.plan), 429, 'DAILY_LIMIT_EXCEEDED');
   }
 
   let patient = clinic.patients[0] ?? null;

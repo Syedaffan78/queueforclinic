@@ -12,12 +12,12 @@ export const PLAN_ENTITLEMENTS: Record<
   BASIC: {
     priceMonthlyInr: 2499,
     maxDoctors: 1,
-    dailyTokenCap: 60,
-    defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR', 'SETTINGS'],
+    dailyTokenCap: 70,
+    defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'WHATSAPP_QR', 'SETTINGS'],
   },
   PRO: {
     priceMonthlyInr: 4999,
-    maxDoctors: 2,
+    maxDoctors: 1,
     dailyTokenCap: 150,
     defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR', 'SETTINGS'],
   },
@@ -27,6 +27,16 @@ export const PLAN_ENTITLEMENTS: Record<
     dailyTokenCap: 400,
     defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR', 'SETTINGS'],
   },
+};
+
+export const planLabel = (plan?: string | null) =>
+  plan === 'PRO' ? 'Pro' : plan === 'ULTRA' ? 'Ultra' : 'Basic';
+export const hasReportsPlan = (plan?: string | null) => plan === 'PRO' || plan === 'ULTRA';
+export const planEntitlements = (plan?: string | null) =>
+  PLAN_ENTITLEMENTS[(plan === 'PRO' || plan === 'ULTRA' ? plan : 'BASIC') as PlanTier];
+export const dailyLimitMessage = (plan?: string | null) => {
+  const ent = planEntitlements(plan);
+  return `Daily limit exceeded. Your ${planLabel(plan)} plan allows ${ent.dailyTokenCap} patients per day. Upgrade your plan to add more patients.`;
 };
 
 // Online payment + WhatsApp Cloud API are Ultra-only AND superadmin-toggle controlled.

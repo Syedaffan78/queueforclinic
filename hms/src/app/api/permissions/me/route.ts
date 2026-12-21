@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getEffectivePermissions, requireSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
+import { planEntitlements } from '@/lib/domain';
 
 export async function GET() {
   try {
@@ -44,7 +45,12 @@ export async function GET() {
       getEffectivePermissions(user.clinicId, user.role, user.id),
     ]);
 
-    return NextResponse.json({ user, clinic, permissions });
+    const ent = clinic ? planEntitlements(clinic.plan) : null;
+    return NextResponse.json({
+      user,
+      clinic: clinic && ent ? { ...clinic, maxDoctors: ent.maxDoctors, dailyTokenCap: ent.dailyTokenCap } : clinic,
+      permissions,
+    });
   } catch (err) {
     return apiError(err);
   }

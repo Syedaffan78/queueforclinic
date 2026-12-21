@@ -31,7 +31,7 @@ import { Input } from '@/components/ui/input';
 import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DEFAULT_SHIFT_TIMINGS, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
+import { DEFAULT_SHIFT_TIMINGS, hasReportsPlan, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { useBookingQueue } from '@/lib/use-booking-queue';
 import { usePermissions } from '@/lib/use-permissions';
@@ -139,7 +139,8 @@ export default function ReceptionDeskPage() {
     }
   }, [data?.clinic?.shiftTimings, timingsOpen]);
 
-  const { can, isDoctor } = usePermissions();
+  const { can, isDoctor, data: meData } = usePermissions();
+  const showBilling = hasReportsPlan(meData?.clinic?.plan);
   const canCreateQueue = can('OPD_QUEUE', 'canCreate');
   const canUpdateQueue = can('OPD_QUEUE', 'canUpdate');
   const canUpdateTimings = can('SETTINGS', 'canUpdate');
@@ -611,6 +612,9 @@ export default function ReceptionDeskPage() {
                       className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 font-medium text-red-700 border border-red-200"
                     >
                       {j.payload.patientName}: {j.error}
+                      {j.errorCode === 'DAILY_LIMIT_EXCEEDED' && (
+                        <a href="/app/plan" className="rounded-full bg-[#0075de] px-2.5 py-0.5 font-semibold text-white">Upgrade</a>
+                      )}
                       <button
                         type="button"
                         onClick={() => bookingQueue.retry(j.id)}
@@ -640,7 +644,7 @@ export default function ReceptionDeskPage() {
               <div>
                 <p className="text-[14px] font-semibold text-[#111111]">
                   Token #{padToken(lastIssued.tokenNumber)} issued for {lastIssued.patientName}
-                  {lastIssued.invoiceNo ? ` · Invoice ${lastIssued.invoiceNo}` : ''}
+                  {showBilling && lastIssued.invoiceNo ? ` · Invoice ${lastIssued.invoiceNo}` : ''}
                 </p>
                 <p className="text-[12px] text-[#615d59]">
                   {lastIssued.autoSent
@@ -649,7 +653,7 @@ export default function ReceptionDeskPage() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {lastIssued.invoiceId && (
+                {showBilling && lastIssued.invoiceId && (
                   <a
                     href={`/api/billing/${lastIssued.invoiceId}/pdf`}
                     target="_blank"

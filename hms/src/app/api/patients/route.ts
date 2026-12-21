@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { acquireTxLock, db } from '@/lib/db';
-import { isValidPhone10, normalizePhone10 } from '@/lib/domain';
+import { hasReportsPlan, isValidPhone10, normalizePhone10 } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
 import { requireTenantSession } from '@/lib/guard';
 import { requireAdminPin } from '@/lib/admin-pin';
@@ -23,6 +23,7 @@ export async function GET(req: NextRequest) {
     const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canRead'); await requireAdminPin(req, clinicId);
     const q = (req.nextUrl.searchParams.get('q') || '').trim();
 
+    const clinic = await db.clinic.findUnique({ where: { id: clinicId }, select: { plan: true } });
     const patients = await db.patient.findMany({
       where: {
         clinicId,
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ patients });
+    return NextResponse.json({ patients: hasReportsPlan(clinic?.plan) ? patients : patients.map((p) => ({ ...p, _count: { ...p._count, invoices: 0 } })) });
   } catch (err) {
     return apiError(err);
   }

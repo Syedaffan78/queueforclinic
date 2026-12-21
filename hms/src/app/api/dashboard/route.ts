@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminPinUnlocked } from '@/lib/admin-pin';
 import { db } from '@/lib/db';
-import { todayKey } from '@/lib/domain';
+import { hasReportsPlan, todayKey } from '@/lib/domain';
 import { getEffectivePermissions, requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
       },
     });
     const dateKey = todayKey(clinic.timezone);
-    const pinUnlocked = await isAdminPinUnlocked(req, clinicId);
+    const pinUnlocked = hasReportsPlan(clinic.plan) && (await isAdminPinUnlocked(req, clinicId));
 
     const [permissions, waitingCount, servingCount, doneCount, unpaidCount, revenueAgg, activeDoctors, recentLogs] =
       await Promise.all([
@@ -66,11 +66,16 @@ pinUnlocked ? db.invoice.aggregate({ where: { clinicId, status: 'PAID' }, _sum: 
       ],
     };
 
+    const metrics = (roleMetrics[user.role] ?? roleMetrics.RECEPTIONIST).map((m) =>
+      !hasReportsPlan(clinic.plan) && (m.href === '/app/billing' || /revenue|bills/i.test(m.label))
+        ? { label: 'Your Plan', value: 'Basic · 70/day', href: '/app/plan' }
+        : m
+    );
     return NextResponse.json({
       user: { name: user.name, role: user.role },
       clinic,
       dateKey,
-      metrics: roleMetrics[user.role] ?? roleMetrics.RECEPTIONIST,
+      metrics,
       permissions,
       recentLogs,
     });

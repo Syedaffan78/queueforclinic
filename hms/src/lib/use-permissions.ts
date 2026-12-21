@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import type { PermissionAction } from '@/lib/domain';
+import { hasReportsPlan, type PermissionAction } from '@/lib/domain';
 
 export interface MePermissionsResponse {
   user: {
@@ -60,12 +60,13 @@ export function usePermissions() {
   const canAccessPage = (href: string): boolean => {
     if (isSuperAdmin) return href.startsWith('/superadmin');
     if (href === '/app/dashboard') return true;
+    if (href === '/app/plan') return true;
     if (href === '/app/change-password') return true;
     if (href === '/app/desk') return can('OPD_QUEUE', 'canRead');
     if (href === '/app/doctor') return can('OPD_QUEUE', 'canRead');
     if (href === '/app/patients') return can('PATIENT_MASTER', 'canRead');
-if (href === '/app/billing') return can('OPD_BILLING', 'canRead');
-    if (href === '/app/analytics') return can('OPD_QUEUE', 'canRead');
+if (href === '/app/billing') return hasReportsPlan(query.data?.clinic?.plan) && can('OPD_BILLING', 'canRead');
+    if (href === '/app/analytics') return hasReportsPlan(query.data?.clinic?.plan) && can('OPD_QUEUE', 'canRead');
     if (href === '/app/settings') return can('SETTINGS', 'canRead');
     return false;
   };

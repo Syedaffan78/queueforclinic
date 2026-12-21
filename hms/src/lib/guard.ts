@@ -1,7 +1,7 @@
 import type { ModuleKey, UserRole } from '@prisma/client';
 import { auth, type SessionUser } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { isClinicPaused, type PermissionAction } from '@/lib/domain';
+import { hasReportsPlan, isClinicPaused, type PermissionAction } from '@/lib/domain';
 import { isSessionCurrent } from '@/lib/session-version';
 
 export class AuthError extends Error {
@@ -170,7 +170,10 @@ export async function requireTenantSession(
 }
 
 export async function getEffectivePermissions(clinicId: string, role: UserRole, userId?: string) {
-  const modules = await db.clinicModule.findMany({ where: { clinicId } });
+  const [clinic, modules] = await Promise.all([
+    db.clinic.findUnique({ where: { id: clinicId }, select: { plan: true } }),
+    db.clinicModule.findMany({ where: { clinicId } }),
+  ]);
   const rolePerms = await db.rolePermission.findMany({ where: { clinicId, role } });
   const rolePermMap = new Map(rolePerms.map((p) => [p.moduleKey, p]));
 
@@ -180,7 +183,7 @@ export async function getEffectivePermissions(clinicId: string, role: UserRole, 
   const userPermMap = new Map(userPerms.map((p) => [p.moduleKey, p]));
 
   return modules
-    .filter((m) => m.enabled)
+    .filter((m) => m.enabled && (hasReportsPlan(clinic?.plan) || m.moduleKey !== 'OPD_BILLING'))
     .map((m) => {
       const p = userPermMap.get(m.moduleKey) ?? rolePermMap.get(m.moduleKey);
       return {
@@ -191,4 +194,11 @@ export async function getEffectivePermissions(clinicId: string, role: UserRole, 
         canDelete: role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canDelete),
       };
     });
+}
+
+export async function requireReportsPlan(clinicId: string) {
+  const clinic = await db.clinic.findUnique({ where: { id: clinicId }, select: { plan: true } });
+  if (!clinic || !hasReportsPlan(clinic.plan)) {
+    throw new AuthError('Reports and billing are available on the Pro plan. Upgrade your plan to view them.', 403);
+  }
 }

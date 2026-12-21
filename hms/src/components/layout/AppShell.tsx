@@ -20,6 +20,7 @@ import {
   Power,
   Settings,
   Shield,
+  Sparkles,
   Stethoscope,
   Users,
 } from 'lucide-react';
@@ -34,6 +35,7 @@ import { CommandPalette } from '@/components/layout/CommandPalette';
 import { AdminPinGate } from '@/components/layout/AdminPinGate';
 import { usePermissions, type MePermissionsResponse } from '@/lib/use-permissions';
 import { renewalNotice } from '@/lib/renewal';
+import { planLabel } from '@/lib/domain';
 import { cn } from '@/lib/utils';
 
 const NAV_LINKS = [
@@ -43,6 +45,7 @@ const NAV_LINKS = [
   { href: '/app/patients', label: 'Patients', moduleKey: 'PATIENT_MASTER', icon: Users },
   { href: '/app/billing', label: 'Billing', moduleKey: 'OPD_BILLING', icon: CreditCard },
   { href: '/app/analytics', label: 'Analytics', moduleKey: 'OPD_QUEUE', icon: BarChart3 },
+  { href: '/app/plan', label: 'Your Plan', moduleKey: null, icon: Sparkles },
   { href: '/app/settings', label: 'Settings', moduleKey: 'SETTINGS', icon: Settings },
   { href: '/app/change-password', label: 'Change Password', moduleKey: null, icon: KeyRound },
 ];
@@ -162,7 +165,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             )}
             {!collapsed && (
-              <span className="min-w-0 truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="min-w-0 truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>
+                {data?.clinic?.plan && <Badge variant="marigold" className="shrink-0 text-[10px]">{planLabel(data.clinic.plan)}</Badge>}
+              </span>
             )}
           </Link>
           <button
@@ -303,7 +309,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Badge>
                 {data.clinic && (
                   <Badge variant="marigold" className="text-[10px]">
-                    {data.clinic.plan}
+                    {planLabel(data.clinic.plan)}
                   </Badge>
                 )}
               </div>
@@ -338,9 +344,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Button>
             <Link
               href={isSuperAdmin ? '/superadmin' : '/app/dashboard'}
-              className="min-w-0 truncate text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
+              className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
             >
-              {data?.clinic?.name ?? 'QueueForClinic'}
+              <span className="min-w-0 truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>
+              {data?.clinic?.plan && <Badge variant="marigold" className="shrink-0 text-[10px]">{planLabel(data.clinic.plan)}</Badge>}
             </Link>
           </div>
           <Button
@@ -357,7 +364,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent className="max-w-xs">
             <SheetHeader>
-              <SheetTitle>{data?.clinic?.name ?? 'QueueForClinic'}</SheetTitle>
+              <SheetTitle className="flex min-w-0 items-center gap-2 pr-8"><span className="min-w-0 truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>{data?.clinic?.plan && <Badge variant="marigold" className="shrink-0 text-[10px]">{planLabel(data.clinic.plan)}</Badge>}</SheetTitle>
             </SheetHeader>
             <nav className="flex flex-col gap-1.5">
               {isSuperAdmin ? (

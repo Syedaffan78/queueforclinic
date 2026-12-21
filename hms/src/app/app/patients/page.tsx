@@ -15,7 +15,7 @@ import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { isValidPhone10 } from '@/lib/domain';
+import { hasReportsPlan, isValidPhone10 } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { usePermissions } from '@/lib/use-permissions';
 import { useQueueStream } from '@/lib/use-queue-stream';
@@ -31,7 +31,7 @@ interface PatientRow {
 
 export default function PatientsPage() {
   const qc = useQueryClient();
-  const { can } = usePermissions();
+  const { can, data: meData } = usePermissions();
   const canCreatePatient = can('PATIENT_MASTER', 'canCreate');
   const canDeletePatient = can('PATIENT_MASTER', 'canDelete');
   const [q, setQ] = useState('');
@@ -194,7 +194,7 @@ export default function PatientsPage() {
                         <TableCell className="text-right">
                           <div className="inline-flex gap-1.5">
                             <Badge variant="blue">{p._count.queueTokens} {p._count.queueTokens === 1 ? 'visit' : 'visits'}</Badge>
-                            <Badge variant="neutral">{p._count.invoices} {p._count.invoices === 1 ? 'bill' : 'bills'}</Badge>
+                            {hasReportsPlan(meData?.clinic?.plan) && <Badge variant="neutral">{p._count.invoices} {p._count.invoices === 1 ? 'bill' : 'bills'}</Badge>}
                           </div>
                         </TableCell>
                         {canDeletePatient && (
