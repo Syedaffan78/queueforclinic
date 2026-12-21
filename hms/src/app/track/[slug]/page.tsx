@@ -126,13 +126,12 @@ export default function PublicTrackPage() {
         `/api/public/queue?slug=${encodeURIComponent(slug)}&dt=${encodeURIComponent(dt)}&shift=${encodeURIComponent(shift)}${doctorId ? `&doctorId=${encodeURIComponent(doctorId)}` : ''}`,
         { cache: 'no-store' }
       );
-      if (!res.ok) throw new Error('Queue unavailable');
+      if (!res.ok) throw Object.assign(new Error('Queue unavailable'), { status: res.status });
       return res.json();
     },
-    // First open can hit a cold serverless/DB wake-up: retry instead of
-    // showing "Queue not available" until a manual reload.
-    retry: 4,
-    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
+    // Cold wake-up may retry briefly; a 404 (bad slug) never will succeed.
+    retry: (failureCount, error) => (error as { status?: number }).status !== 404 && failureCount < 2,
+    retryDelay: (attempt) => Math.min(500 * 2 ** attempt, 2000),
     staleTime: 0,
     refetchOnMount: 'always',
     refetchInterval: (query) => (query.state.error && !query.state.data ? false : 4000),
@@ -142,6 +141,7 @@ export default function PublicTrackPage() {
     return (
       <div dir={isRtl ? 'rtl' : 'ltr'} className="min-h-screen bg-[var(--color-paper-warmth)] px-4 py-10">
         <div className="mx-auto max-w-xl space-y-4">
+          <p role="status" className="text-center text-[14px] font-medium text-[var(--color-graphite)]">{t.loading}</p>
           <Skeleton className="h-16 rounded-[12px]" />
           <Skeleton className="h-56 rounded-[16px]" />
           <Skeleton className="h-36 rounded-[16px]" />
@@ -224,9 +224,9 @@ export default function PublicTrackPage() {
 
           <div className="flex shrink-0 items-center gap-2">
             {data.clinic.phone ? (
-              <a href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`} className={buttonVariants({ size: 'default', className: 'shrink-0' })}>
-                <Phone className="h-4 w-4" />
-                {t.callReception}
+              <a href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`} aria-label={t.callReception} className={buttonVariants({ size: 'default', className: 'min-w-0 shrink px-3 min-[400px]:px-5' })}>
+                <Phone className="h-4 w-4 shrink-0" />
+                <span className="hidden truncate min-[400px]:inline">{t.callReception}</span>
               </a>
             ) : null}
             <LanguageMenu lang={lang} onConfirm={confirmLang} />
@@ -430,10 +430,10 @@ export default function PublicTrackPage() {
           <div className="pt-1">
             <a
               href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`}
-              className={buttonVariants({ size: 'lg', className: 'w-full min-h-[52px] text-[15px]' })}
+              className={buttonVariants({ size: 'lg', className: 'w-full min-w-0 min-h-[52px] whitespace-normal text-center text-[15px] leading-snug' })}
             >
-              <Phone className="h-4 w-4" />
-              {t.callReceptionHelp} · {data.clinic.phone}
+              <Phone className="h-4 w-4 shrink-0" />
+              <span className="min-w-0 break-all">{t.callReceptionHelp} · {data.clinic.phone}</span>
             </a>
           </div>
         )}

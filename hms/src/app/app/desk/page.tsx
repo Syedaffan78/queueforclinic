@@ -363,6 +363,8 @@ export default function ReceptionDeskPage() {
   });
 
   const mutateQueue = actionMutation.mutate;
+  const actionPending = actionMutation.isPending;
+  const servingId = serving?.id ?? null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -371,13 +373,13 @@ export default function ReceptionDeskPage() {
       if (!target) return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return;
       if (document.querySelector('[role="dialog"]')) return;
-      if (e.key.toLowerCase() === 'c' && activeDocId && canManageActiveDoc) {
-        mutateQueue({ action: 'CALL_NEXT', doctorId: activeDocId, shift });
+      if (e.key.toLowerCase() === 'c' && activeDocId && canManageActiveDoc && !actionPending) {
+        mutateQueue({ action: 'CALL_NEXT', doctorId: activeDocId, shift, expectedServingId: servingId });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeDocId, shift, mutateQueue, canManageActiveDoc]);
+  }, [activeDocId, shift, mutateQueue, canManageActiveDoc, actionPending, servingId]);
 
   const handlePatientFound = (p: LookedUpPatient | null) => {
     if (p) {
@@ -464,7 +466,7 @@ export default function ReceptionDeskPage() {
 
           {canSwitchDoctor && (
             <select
-              className="h-9 rounded-[10px] border border-black/[0.1] bg-white px-3 text-[13px] font-medium"
+              className="h-9 max-w-full min-w-0 rounded-[10px] border border-black/[0.1] bg-white px-3 text-[13px] font-medium"
               value={activeDocId}
               onChange={(e) => setDoctorId(e.target.value)}
             >
@@ -477,11 +479,12 @@ export default function ReceptionDeskPage() {
           )}
 
           {activeDoc && canManageActiveDoc && (
-            <div className="flex items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
-              <span className="px-2 text-[11px] font-medium text-[#707070]">{activeDoc.name}:</span>
+            <div className="flex max-w-full flex-wrap items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
+              <span className="min-w-0 truncate px-2 text-[11px] font-medium text-[#707070]">{activeDoc.name}:</span>
               {DOC_STATES.map((st) => (
                 <button
                   key={st.value}
+                  disabled={actionMutation.isPending}
                   onClick={() =>
                     actionMutation.mutate({
                       action: 'DOCTOR_STATE',
@@ -697,7 +700,7 @@ export default function ReceptionDeskPage() {
                   <Button
                     className="flex-1"
                     disabled={!activeDocId || waiting.length === 0 || actionMutation.isPending}
-                    onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift })}
+                    onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift, expectedServingId: serving?.id ?? null })}
                   >
                     <Play className="h-4 w-4" />
                     {serving ? 'Done, call next' : 'Call next'}
@@ -707,6 +710,7 @@ export default function ReceptionDeskPage() {
                       variant="subtle"
                       aria-label="Complete current patient"
                       title="Mark Done"
+                      disabled={actionMutation.isPending}
                       onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
                     >
                       <CheckCircle2 className="h-4 w-4" />
@@ -720,7 +724,7 @@ export default function ReceptionDeskPage() {
                     className="w-full text-amber-800 hover:bg-amber-50"
                     disabled={actionMutation.isPending}
                     onClick={() =>
-                      actionMutation.mutate({ action: 'HOLD_AND_CALL_NEXT', doctorId: activeDocId, shift })
+                      actionMutation.mutate({ action: 'HOLD_AND_CALL_NEXT', doctorId: activeDocId, shift, expectedServingId: serving?.id ?? null })
                     }
                   >
                     <PauseCircle className="h-3.5 w-3.5" />

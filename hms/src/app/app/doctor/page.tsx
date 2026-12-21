@@ -202,10 +202,11 @@ export default function DoctorOpdConsolePage() {
             </div>
 
             {doctor && canUpdateQueue && (
-              <div className="flex items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
+              <div className="flex max-w-full flex-wrap items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
                 {DOC_STATES.map((st) => (
                   <button
                     key={st.value}
+                    disabled={actionMutation.isPending}
                     onClick={() =>
                       actionMutation.mutate({
                         action: 'DOCTOR_STATE',
@@ -280,7 +281,7 @@ export default function DoctorOpdConsolePage() {
                   className="text-amber-800 hover:bg-amber-50"
                   disabled={actionMutation.isPending}
                   onClick={() =>
-                    actionMutation.mutate({ action: 'HOLD_AND_CALL_NEXT', doctorId: doctor.id, shift })
+                    actionMutation.mutate({ action: 'HOLD_AND_CALL_NEXT', doctorId: doctor.id, shift, expectedServingId: serving?.id ?? null })
                   }
                 >
                   <PauseCircle className="h-4 w-4" />
@@ -300,7 +301,7 @@ export default function DoctorOpdConsolePage() {
               {doctor && (
                 <Button
                   disabled={waiting.length === 0 || actionMutation.isPending}
-                  onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: doctor.id, shift })}
+                  onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: doctor.id, shift, expectedServingId: serving?.id ?? null })}
                 >
                   <Play className="h-4 w-4" />
                   {serving ? `Done, call next · ${waiting.length} waiting` : `Call next · ${waiting.length} waiting`}

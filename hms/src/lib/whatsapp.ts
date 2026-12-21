@@ -187,7 +187,7 @@ export async function dispatchWhatsAppBookingConfirmation(p: BookingWhatsAppPara
   provider: 'meta_cloud' | 'none';
 }> {
   const payload = buildBookingWhatsAppPayload(p);
-  const dedupeKey = `${p.clinicSlug}:${p.patientPhone}:${p.dateKey}:${p.tokenNumber}`;
+  const dedupeKey = `${p.clinicSlug}:${p.patientPhone}:${p.dateKey}:${p.doctorId ?? ''}:${p.shift}:${p.tokenNumber}`;
   if (!p.tokenNumber || p.tokenNumber <= 0 || isDuplicateDispatch(dedupeKey)) {
     return { ...payload, autoSent: false, provider: 'none' };
   }

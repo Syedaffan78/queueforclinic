@@ -188,7 +188,7 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
     Array<{ todayCount: number; lastTokenNum: number; lastMrn: string | null }>
   >`
     SELECT
-      (SELECT COUNT(*)::int FROM "QueueToken" WHERE "clinicId" = ${clinicId} AND "dateKey" = ${dateKey} AND status <> 'CANCELLED') AS "todayCount",
+      (SELECT COUNT(*)::int FROM "QueueToken" WHERE "clinicId" = ${clinicId} AND "dateKey" = ${dateKey}) AS "todayCount",
       (SELECT COALESCE(MAX("tokenNumber"), 0)::int FROM "QueueToken" WHERE "clinicId" = ${clinicId} AND "doctorId" = ${doctorId} AND "dateKey" = ${dateKey} AND shift = ${shift}) AS "lastTokenNum",
       (SELECT mrn FROM "Patient" WHERE "clinicId" = ${clinicId} AND mrn LIKE 'MRN-%' ORDER BY mrn DESC LIMIT 1) AS "lastMrn"
   `;

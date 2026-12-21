@@ -162,7 +162,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             )}
             {!collapsed && (
-              <span className="truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>
+              <span className="min-w-0 truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>
             )}
           </Link>
           <button
@@ -326,11 +326,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Top Bar */}
         <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-black/[0.08] bg-[var(--color-pure-white)]/90 px-4 backdrop-blur-md md:hidden">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <Button
               variant="subtle"
               size="icon"
-              className="h-10 w-10"
+              className="h-10 w-10 shrink-0"
               aria-label="Open navigation menu"
               onClick={() => setMobileOpen(true)}
             >
@@ -338,7 +338,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Button>
             <Link
               href={isSuperAdmin ? '/superadmin' : '/app/dashboard'}
-              className="truncate text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
+              className="min-w-0 truncate text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
             >
               {data?.clinic?.name ?? 'QueueForClinic'}
             </Link>
@@ -346,6 +346,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Button
             variant="subtle"
             size="sm"
+            className="shrink-0"
             onClick={() => signOut({ callbackUrl: '/login' })}
           >
             <LogOut className="h-3.5 w-3.5" />
