@@ -111,7 +111,7 @@ const en: TrackStrings = {
   callReception: 'Call Reception',
   callReceptionHelp: 'Call reception to book token or any help',
   queueNotAvailable: 'Queue not available',
-  queueNotAvailableSub: 'Please check the QR link or contact the clinic reception desk.',
+  queueNotAvailableSub: 'Please check the link or contact the clinic reception desk.',
   tryAgain: 'Try again',
   loading: 'Loading…',
 };
@@ -161,7 +161,7 @@ const hi: TrackStrings = {
   callReception: 'रिसेप्शन को कॉल करें',
   callReceptionHelp: 'टोकन बुक करने या किसी मदद के लिए रिसेप्शन को कॉल करें',
   queueNotAvailable: 'कतार उपलब्ध नहीं है',
-  queueNotAvailableSub: 'कृपया QR लिंक जाँचें या क्लिनिक रिसेप्शन से संपर्क करें।',
+  queueNotAvailableSub: 'कृपया लिंक जाँचें या क्लिनिक रिसेप्शन से संपर्क करें।',
   tryAgain: 'फिर कोशिश करें',
   loading: 'लोड हो रहा है…',
 };
@@ -211,7 +211,7 @@ const kn: TrackStrings = {
   callReception: 'ರಿಸೆಪ್ಷನ್‌ಗೆ ಕರೆ ಮಾಡಿ',
   callReceptionHelp: 'ಟೋಕನ್ ಬುಕ್ ಮಾಡಲು ಅಥವಾ ಸಹಾಯಕ್ಕಾಗಿ ರಿಸೆಪ್ಷನ್‌ಗೆ ಕರೆ ಮಾಡಿ',
   queueNotAvailable: 'ಸರತಿ ಲಭ್ಯವಿಲ್ಲ',
-  queueNotAvailableSub: 'ದಯವಿಟ್ಟು QR ಲಿಂಕ್ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ಕ್ಲಿನಿಕ್ ರಿಸೆಪ್ಷನ್ ಸಂಪರ್ಕಿಸಿ.',
+  queueNotAvailableSub: 'ದಯವಿಟ್ಟು ಲಿಂಕ್ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ಕ್ಲಿನಿಕ್ ರಿಸೆಪ್ಷನ್ ಸಂಪರ್ಕಿಸಿ.',
   tryAgain: 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ',
   loading: 'ಲೋಡ್ ಆಗುತ್ತಿದೆ…',
 };
@@ -261,7 +261,7 @@ const ur: TrackStrings = {
   callReception: 'استقبالیہ کو کال کریں',
   callReceptionHelp: 'ٹوکن بک کرنے یا کسی مدد کے لیے استقبالیہ کو کال کریں',
   queueNotAvailable: 'قطار دستیاب نہیں ہے',
-  queueNotAvailableSub: 'براہ کرم QR لنک چیک کریں یا کلینک استقبالیہ سے رابطہ کریں۔',
+  queueNotAvailableSub: 'براہ کرم لنک چیک کریں یا کلینک استقبالیہ سے رابطہ کریں۔',
   tryAgain: 'دوبارہ کوشش کریں',
   loading: 'لوڈ ہو رہا ہے…',
 };
@@ -311,7 +311,7 @@ const te: TrackStrings = {
   callReception: 'రిసెప్షన్‌కు కాల్ చేయండి',
   callReceptionHelp: 'టోకెన్ బుక్ చేయడానికి లేదా సహాయం కోసం రిసెప్షన్‌కు కాల్ చేయండి',
   queueNotAvailable: 'క్యూ అందుబాటులో లేదు',
-  queueNotAvailableSub: 'దయచేసి QR లింక్ తనిఖీ చేయండి లేదా క్లినిక్ రిసెప్షన్‌ను సంప్రదించండి.',
+  queueNotAvailableSub: 'దయచేసి లింక్ తనిఖీ చేయండి లేదా క్లినిక్ రిసెప్షన్‌ను సంప్రదించండి.',
   tryAgain: 'మళ్లీ ప్రయత్నించండి',
   loading: 'లోడ్ అవుతోంది…',
 };
@@ -361,7 +361,7 @@ const mr: TrackStrings = {
   callReception: 'रिसेप्शनला कॉल करा',
   callReceptionHelp: 'टोकन बुक करण्यासाठी किंवा मदतीसाठी रिसेप्शनला कॉल करा',
   queueNotAvailable: 'रांग उपलब्ध नाही',
-  queueNotAvailableSub: 'कृपया QR लिंक तपासा किंवा क्लिनिक रिसेप्शनशी संपर्क साधा.',
+  queueNotAvailableSub: 'कृपया लिंक तपासा किंवा क्लिनिक रिसेप्शनशी संपर्क साधा.',
   tryAgain: 'पुन्हा प्रयत्न करा',
   loading: 'लोड होत आहे…',
 };

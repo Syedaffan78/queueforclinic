@@ -198,7 +198,7 @@ export default function LoginPage() {
           <p className="mt-6 text-center text-[12px] text-[var(--color-stone)]">
             This opens your hospital Reception Desk.
             <br />
-            <button type="button" onClick={() => setForgot(true)} className="font-medium text-[var(--color-notion-blue)] cursor-pointer">
+            <button type="button" onClick={() => setForgot(true)} className="inline-flex min-h-[44px] items-center px-2 font-medium text-[var(--color-notion-blue)] cursor-pointer">
               Forgot password? Get a code on email
             </button>
           </p>
@@ -208,9 +208,9 @@ export default function LoginPage() {
       <footer className="text-center text-[12px] text-[var(--color-stone)]">
         QueueForClinic · Multi-Hospital OPD
         <br />
-        <Link href="/privacy" className="underline">Privacy</Link>
+        <Link href="/privacy" className="inline-flex min-h-[44px] items-center px-2 underline">Privacy</Link>
         {' · '}
-        <Link href="/terms" className="underline">Terms</Link>
+        <Link href="/terms" className="inline-flex min-h-[44px] items-center px-2 underline">Terms</Link>
       </footer>
     </div></>
   );

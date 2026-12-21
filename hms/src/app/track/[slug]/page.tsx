@@ -46,7 +46,7 @@ function LanguageMenu({ lang, onConfirm }: { lang: TrackLang; onConfirm: (l: Tra
         type="button"
         aria-label={t.chooseLanguage}
         onClick={() => { setSelected(lang); setOpen(true); }}
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white text-[var(--color-ink-black)]"
+        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white text-[var(--color-ink-black)]"
       >
         <Menu className="h-5 w-5" />
       </button>

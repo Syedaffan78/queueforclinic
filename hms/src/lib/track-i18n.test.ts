@@ -45,6 +45,13 @@ describe('track i18n', () => {
     expect(TRACK_STRINGS.en.tokenNotFoundSub).toContain('reception');
   });
 
+  it('queue-unavailable text never mentions QR (reception-only, no patient QR)', () => {
+    for (const { code } of TRACK_LANGS) {
+      expect(TRACK_STRINGS[code].queueNotAvailableSub).not.toContain('QR');
+    }
+    expect(TRACK_STRINGS.en.queueNotAvailableSub).toContain('reception');
+  });
+
   it('activity + break banner translate, doctor name kept', () => {
     expect(trackActivityLabel(TRACK_STRINGS.hi, 'break')).toBe(TRACK_STRINGS.hi.onBreak);
     expect(trackActivityLabel(TRACK_STRINGS.ur, 'in')).toBe(TRACK_STRINGS.ur.inOpd);
