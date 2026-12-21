@@ -1,8 +1,7 @@
 import crypto from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { padToken } from '@/lib/domain';
-import { emitClinicEvent } from '@/lib/events';
+import { isCloudApiEnabled, padToken } from '@/lib/domain';
 import { allocateTokenTx } from '@/lib/queue';
 import { checkSharedRateLimit } from '@/lib/rate-limit';
 import { fmtWait, parseInboundWhatsApp, verifyMetaSignature } from '@/lib/whatsapp';
@@ -59,7 +58,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    if (!clinic || !clinic.modules[0]?.enabled || !clinic.doctors[0]) {
+    if (!clinic || !isCloudApiEnabled(clinic) || !clinic.modules[0]?.enabled || !clinic.doctors[0]) {
       return NextResponse.json({ ok: true, refused: 'module_or_clinic_unavailable' });
     }
 
@@ -70,7 +69,6 @@ export async function POST(req: NextRequest) {
       patientPhone: inbound.waId,
       source: 'WHATSAPP',
     });
-    emitClinicEvent(clinic.id, 'queue_updated');
 
     const trackUrl = `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/track/${clinic.slug}?dt=${dateKey}&t=${token.tokenNumber}`;
     const replyText = [

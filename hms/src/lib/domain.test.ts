@@ -34,7 +34,6 @@ import {
   verifyInvoicePublicAccess,
 } from './whatsapp';
 import { checkRateLimit } from './rate-limit';
-import { emitClinicEvent, subscribeClinicEvents } from './events';
 import { validateEmailSyntax } from './email-validator';
 import { buildWelcomeEmailHtml } from './email';
 
@@ -255,15 +254,6 @@ describe('domain rules', () => {
     expect(checkRateLimit(key, 2, 60_000).ok).toBe(false);
   });
 
-  it('delivers clinic-scoped pub/sub events and cleans up listeners', () => {
-    const received: string[] = [];
-    const unsub = subscribeClinicEvents('clinic-abc', (ev) => received.push(ev.type));
-    emitClinicEvent('clinic-abc', 'queue_updated');
-    emitClinicEvent('clinic-other', 'queue_updated');
-    unsub();
-    emitClinicEvent('clinic-abc', 'opd_status_changed');
-    expect(received).toEqual(['queue_updated']);
-  });
 
   it('validates email syntax/disposable domains and renders minimal welcome templates', () => {
     expect(validateEmailSyntax('dr.meera@sanjeevani.hms').valid).toBe(true);

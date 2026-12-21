@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
 import { todayKey } from '@/lib/domain';
-import { emitClinicEvent } from '@/lib/events';
 import { requireReportsPlan, requireTenantSession, requireDoctor } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { nextClinicInvoiceNo, QueueError } from '@/lib/queue';
@@ -110,8 +109,6 @@ export async function POST(req: NextRequest) {
         },
       });
     });
-
-    emitClinicEvent(clinicId, 'billing_updated');
     return NextResponse.json({ invoice }, { status: 201 });
   } catch (err) {
     return apiError(err);
@@ -152,8 +149,6 @@ export async function PATCH(req: NextRequest) {
         metadata: { paymentMethod: parsed.data.paymentMethod },
       },
     });
-
-    emitClinicEvent(clinicId, 'billing_updated');
     return NextResponse.json({ updated });
   } catch (err) {
     return apiError(err);
