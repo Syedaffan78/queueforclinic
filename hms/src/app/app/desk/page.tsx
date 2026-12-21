@@ -571,7 +571,7 @@ export default function ReceptionDeskPage() {
                 ))}
               </div>
               <div className="sm:col-span-3">
-                <Button type="submit" className="w-full">
+                <Button type="submit" className="w-full bg-white text-[#0075de] hover:bg-white/90">
                   {`Book + ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
                 </Button>
               </div>
