@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { InvoiceStatus, PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
 import { computeAvgMins, hasReportsPlan, isCloudApiEnabled, isPaymentEnabled, planEntitlements, todayKey } from '@/lib/domain';
-import { emitClinicEvent } from '@/lib/events';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { allocateTokenTx } from '@/lib/queue';
@@ -164,8 +163,6 @@ export async function POST(req: NextRequest) {
       discount: d.discount ?? 0,
     });
 
-    emitClinicEvent(clinicId, 'queue_updated');
-
     const waInput = {
       clinicName: result.clinic.name,
       clinicSlug: result.clinic.slug,
@@ -236,7 +233,6 @@ export async function PATCH(req: NextRequest) {
         data: { opdBookingOpen: d.opdBookingOpen },
         select: { id: true, opdBookingOpen: true },
       });
-      emitClinicEvent(clinicId, 'opd_status_changed');
       return NextResponse.json({ clinic: updated });
     }
 
@@ -259,7 +255,6 @@ export async function PATCH(req: NextRequest) {
         where: { id: d.doctorId, clinicId },
         data: { doctorState: d.doctorState },
       });
-      emitClinicEvent(clinicId, 'opd_status_changed');
       return NextResponse.json({ updated });
     }
 
@@ -296,7 +291,6 @@ export async function PATCH(req: NextRequest) {
       if (result.conflict) {
         return NextResponse.json({ error: 'Queue changed. Refresh and try again.' }, { status: 409 });
       }
-      emitClinicEvent(clinicId, 'queue_updated');
       return NextResponse.json({ serving: result.serving });
     }
 
@@ -333,7 +327,6 @@ export async function PATCH(req: NextRequest) {
       if (result.conflict) {
         return NextResponse.json({ error: 'Queue changed. Refresh and try again.' }, { status: 409 });
       }
-      emitClinicEvent(clinicId, 'queue_updated');
       return NextResponse.json({ heldCount: result.heldCount, serving: result.serving });
     }
 
@@ -420,7 +413,6 @@ export async function PATCH(req: NextRequest) {
       if (result.conflict) {
         return NextResponse.json({ error: 'Only waiting or on-hold tokens from today can be called.' }, { status: 409 });
       }
-      emitClinicEvent(clinicId, 'queue_updated');
       return NextResponse.json({ serving: result.serving, heldCount: result.heldCount });
     }
 
@@ -446,7 +438,6 @@ export async function PATCH(req: NextRequest) {
       if (updated.count === 0) {
         return NextResponse.json({ error: 'Token cannot be marked done from its current state.' }, { status: 409 });
       }
-      emitClinicEvent(clinicId, 'queue_updated');
       return NextResponse.json({ updated });
     }
 
@@ -461,7 +452,6 @@ export async function PATCH(req: NextRequest) {
       if (updated.count === 0) {
         return NextResponse.json({ error: 'Token cannot be skipped from its current state.' }, { status: 409 });
       }
-      emitClinicEvent(clinicId, 'queue_updated');
       return NextResponse.json({ updated });
     }
 
@@ -476,7 +466,6 @@ export async function PATCH(req: NextRequest) {
       if (updated.count === 0) {
         return NextResponse.json({ error: 'Only skipped tokens can be recalled.' }, { status: 409 });
       }
-      emitClinicEvent(clinicId, 'queue_updated');
       return NextResponse.json({ updated });
     }
 
@@ -507,7 +496,6 @@ export async function PATCH(req: NextRequest) {
       if (updated.count === 0) {
         return NextResponse.json({ error: 'Only waiting or skipped tokens can be cancelled.' }, { status: 409 });
       }
-      emitClinicEvent(clinicId, 'queue_updated');
       return NextResponse.json({ updated });
     }
 

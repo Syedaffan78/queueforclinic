@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { acquireTxLock, db } from '@/lib/db';
 import { hasReportsPlan, isValidPhone10, normalizePhone10 } from '@/lib/domain';
-import { emitClinicEvent } from '@/lib/events';
 import { requireTenantSession, requireDoctor } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { nextClinicMrn } from '@/lib/queue';
@@ -95,8 +94,6 @@ export async function POST(req: NextRequest) {
         },
       });
     });
-
-    emitClinicEvent(clinicId, 'queue_updated');
     return NextResponse.json({ patient }, { status: 201 });
   } catch (err) {
     return apiError(err);
@@ -127,7 +124,6 @@ export async function DELETE(req: NextRequest) {
     if (deleted.count === 0) {
       return NextResponse.json({ error: 'Patient not found' }, { status: 404 });
     }
-    emitClinicEvent(clinicId, 'queue_updated');
     return NextResponse.json({ deleted: true });
   } catch (err) {
     return apiError(err);

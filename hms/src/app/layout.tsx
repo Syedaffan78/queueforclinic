@@ -8,6 +8,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
   title: 'QueueForClinic · OPD Queue',
   description: 'Live OPD queue tokens for clinics. No app for patients.',
+  icons: { icon: '/icon.svg', apple: '/icon.svg' },
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

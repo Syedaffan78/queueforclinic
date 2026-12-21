@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import { acquireTxLock, db } from '@/lib/db';
-import { emitClinicEvent } from '@/lib/events';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
 import { allocateTokenTx, QueueError } from '@/lib/queue';
 import { isCloudApiEnabled } from '@/lib/domain';
@@ -110,8 +109,7 @@ export async function settlePaymentIntentIdempotent(params: {
         },
       });
       if (upgraded.count > 0) {
-        emitClinicEvent(existing.clinicId, 'billing_updated');
-        emitClinicEvent(existing.clinicId, 'payment_confirmed');
+
       }
     }
     const booking = await getSettledBookingByTokenId(existing.queueTokenId, baseUrl);
@@ -166,8 +164,6 @@ export async function settlePaymentIntentIdempotent(params: {
   const { intent, result } = txOutcome;
   if (!result) throw new QueueError('Unable to settle payment session', 500);
 
-  emitClinicEvent(intent.clinicId, 'queue_updated');
-  emitClinicEvent(intent.clinicId, 'payment_confirmed');
 
   const waInput = {
     clinicName: result.clinic.name,

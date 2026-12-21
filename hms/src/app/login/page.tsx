@@ -9,6 +9,7 @@ import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
 import { Button } from '@/components/ui/button';
 import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { Input } from '@/components/ui/input';
+import { QLogo } from '@/components/ui/q-logo';
 import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { isValidEmail } from '@/lib/domain';
 
@@ -80,9 +81,7 @@ export default function LoginPage() {
           href="/"
           className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-notion-blue)] text-[12px] font-bold text-white">
-            QF
-          </span>
+          <QLogo className="h-7 w-7" />
           QueueForClinic
         </Link>
         <Link

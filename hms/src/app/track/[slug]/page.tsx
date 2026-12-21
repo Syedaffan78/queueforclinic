@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/card';
 import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { EmptyState } from '@/components/ui/empty-state';
 import { NumberOdometer } from '@/components/ui/number-odometer';
+import { QLogo } from '@/components/ui/q-logo';
 import { Skeleton } from '@/components/ui/skeleton';
 import { estimateWaitMins, formatEstWait, freshTrackDate, padToken, trackTokenView } from '@/lib/domain';
 import {
@@ -34,6 +35,7 @@ interface PublicQueueData {
   seenToday: number;
   avgWaitMin: number;
   tokens: Array<{ t: number; s: string }>;
+  bookedAt?: string | null;
 }
 
 function LanguageMenu({ lang, onConfirm }: { lang: TrackLang; onConfirm: (l: TrackLang) => void }) {
@@ -123,7 +125,7 @@ export default function PublicTrackPage() {
     enabled: Boolean(slug),
     queryFn: async () => {
       const res = await fetch(
-        `/api/public/queue?slug=${encodeURIComponent(slug)}&dt=${encodeURIComponent(dt)}&shift=${encodeURIComponent(shift)}${doctorId ? `&doctorId=${encodeURIComponent(doctorId)}` : ''}`,
+        `/api/public/queue?slug=${encodeURIComponent(slug)}&dt=${encodeURIComponent(dt)}&shift=${encodeURIComponent(shift)}&token=${myToken}${doctorId ? `&doctorId=${encodeURIComponent(doctorId)}` : ''}`,
         { cache: 'no-store' }
       );
       if (!res.ok) throw Object.assign(new Error('Queue unavailable'), { status: res.status });
@@ -202,7 +204,8 @@ export default function PublicTrackPage() {
       {/* Apple-style Sticky Top Bar */}
       <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-[var(--color-pure-white)]/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-xl items-center justify-between gap-3 px-4">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <QLogo className="h-6 w-6" />
             {data.clinic.logoUrl ? (
               <img
                 src={data.clinic.logoUrl}
@@ -259,6 +262,7 @@ export default function PublicTrackPage() {
             <p className="text-[15px] text-[var(--color-graphite)]">
               {tokenView.state === 'done' ? t.metDoctorSub : tokenView.state === 'cancelled' ? t.tokenCancelledSub : t.tokenNotFoundSub}
             </p>
+            {data.bookedAt && tokenView.state !== 'not-found' && <p className="break-words text-[13px] font-medium text-[var(--color-graphite)]">{data.bookedAt}</p>}
           </Card>
         ) : (<>
         {stateBanner && (
@@ -340,6 +344,7 @@ export default function PublicTrackPage() {
                 <p className="text-[40px] font-bold leading-none text-[var(--color-ink-black)] tabular-nums">
                   <NumberOdometer value={myToken} digits={3} prefix="#" />
                 </p>
+                {data.bookedAt && <p className="mt-1 break-words text-[12px] font-medium leading-snug text-[var(--color-stone)]">{data.bookedAt}</p>}
               </div>
             </div>
             <Badge
