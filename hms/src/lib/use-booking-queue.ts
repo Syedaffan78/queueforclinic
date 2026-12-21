@@ -35,6 +35,7 @@ export interface BookingJobResult {
   } | null;
   whatsapp?: {
     whatsappUrl?: string;
+    reminderWhatsappUrl?: string;
     autoSent?: boolean;
   };
 }
@@ -46,6 +47,7 @@ export interface QueuedBookingJob {
   payload: BookingJobPayload;
   status: BookingJobStatus;
   error?: string;
+  errorCode?: string;
   createdAt: number;
 }
 
@@ -98,6 +100,7 @@ export function createBookingOutbox(opts: {
           const error = err instanceof Error ? err : new Error('Could not issue token');
           next.status = 'failed';
           next.error = error.message;
+          next.errorCode = (error as Error & { code?: string }).code;
           notify();
           opts.onError?.(error, next);
         }
@@ -166,7 +169,9 @@ export function useBookingQueue(opts: {
         });
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
-          throw new Error(typeof err?.error === 'string' ? err.error : 'Could not issue token');
+          const e = new Error(typeof err?.error === 'string' ? err.error : 'Could not issue token') as Error & { code?: string };
+          if (typeof err?.code === 'string') e.code = err.code;
+          throw e;
         }
         return res.json();
       },

@@ -6,7 +6,7 @@ import { reportError } from '@/lib/monitor';
 
 export function apiError(err: unknown) {
   if (err instanceof AuthError || err instanceof QueueError) {
-    return NextResponse.json({ error: err.message }, { status: err.status });
+    return NextResponse.json({ error: err.message, ...(err instanceof QueueError && err.code ? { code: err.code } : {}) }, { status: err.status });
   }
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === 'P2002') {

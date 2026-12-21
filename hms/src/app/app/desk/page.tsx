@@ -31,7 +31,7 @@ import { Input } from '@/components/ui/input';
 import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DEFAULT_SHIFT_TIMINGS, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
+import { DEFAULT_SHIFT_TIMINGS, hasReportsPlan, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { useBookingQueue } from '@/lib/use-booking-queue';
 import { usePermissions } from '@/lib/use-permissions';
@@ -77,11 +77,13 @@ interface QueueResponse {
 }
 
 interface LastIssuedInfo {
+  tokenId: string;
   tokenNumber: number;
   patientName: string;
   invoiceId?: string | null;
   invoiceNo?: string | null;
   whatsappUrl: string;
+  reminderWhatsappUrl: string;
   autoSent: boolean;
 }
 
@@ -137,7 +139,8 @@ export default function ReceptionDeskPage() {
     }
   }, [data?.clinic?.shiftTimings, timingsOpen]);
 
-  const { can, isDoctor } = usePermissions();
+  const { can, isDoctor, data: meData } = usePermissions();
+  const showBilling = hasReportsPlan(meData?.clinic?.plan);
   const canCreateQueue = can('OPD_QUEUE', 'canCreate');
   const canUpdateQueue = can('OPD_QUEUE', 'canUpdate');
   const canUpdateTimings = can('SETTINGS', 'canUpdate');
@@ -164,12 +167,15 @@ export default function ReceptionDeskPage() {
     onSuccess: (res, job) => {
       const waUrl = res.whatsapp?.whatsappUrl ?? '';
       const autoSent = Boolean(res.whatsapp?.autoSent);
+      if (autoSent) markWaSent(res.token.id);
       setLastIssued({
+        tokenId: res.token.id,
         tokenNumber: res.token.tokenNumber,
         patientName: res.token.patient.name,
         invoiceId: res.invoice?.id ?? null,
         invoiceNo: res.invoice?.invoiceNo ?? null,
         whatsappUrl: waUrl,
+        reminderWhatsappUrl: res.whatsapp?.reminderWhatsappUrl ?? '',
         autoSent,
       });
       // Immediately append issued token into cache so UI updates without waiting for full refetch
@@ -353,16 +359,20 @@ export default function ReceptionDeskPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ kind: 'SHIFT_TIMINGS', shiftTimings: shiftDraft }),
       });
-      if (!res.ok) throw new Error('Failed to update shift timings');
+      if (!res.ok) { const b = await res.json().catch(() => null); throw new Error(typeof b?.error === 'string' ? b.error : 'Failed to update shift timings'); }
       return res.json();
     },
     onSuccess: () => {
+      toast.success('Shift timings saved');
       setTimingsOpen(false);
       return qc.refetchQueries({ queryKey: ['queue'] });
     },
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const mutateQueue = actionMutation.mutate;
+  const actionPending = actionMutation.isPending;
+  const servingId = serving?.id ?? null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -371,13 +381,13 @@ export default function ReceptionDeskPage() {
       if (!target) return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return;
       if (document.querySelector('[role="dialog"]')) return;
-      if (e.key.toLowerCase() === 'c' && activeDocId && canManageActiveDoc) {
-        mutateQueue({ action: 'CALL_NEXT', doctorId: activeDocId, shift });
+      if (e.key.toLowerCase() === 'c' && activeDocId && canManageActiveDoc && !actionPending) {
+        mutateQueue({ action: 'CALL_NEXT', doctorId: activeDocId, shift, expectedServingId: servingId });
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeDocId, shift, mutateQueue, canManageActiveDoc]);
+  }, [activeDocId, shift, mutateQueue, canManageActiveDoc, actionPending, servingId]);
 
   const handlePatientFound = (p: LookedUpPatient | null) => {
     if (p) {
@@ -464,7 +474,7 @@ export default function ReceptionDeskPage() {
 
           {canSwitchDoctor && (
             <select
-              className="h-9 rounded-[10px] border border-black/[0.1] bg-white px-3 text-[13px] font-medium"
+              className="h-9 max-w-full min-w-0 rounded-[10px] border border-black/[0.1] bg-white px-3 text-[13px] font-medium"
               value={activeDocId}
               onChange={(e) => setDoctorId(e.target.value)}
             >
@@ -477,11 +487,12 @@ export default function ReceptionDeskPage() {
           )}
 
           {activeDoc && canManageActiveDoc && (
-            <div className="flex items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
-              <span className="px-2 text-[11px] font-medium text-[#707070]">{activeDoc.name}:</span>
+            <div className="flex max-w-full flex-wrap items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
+              <span className="min-w-0 truncate px-2 text-[11px] font-medium text-[#707070]">{activeDoc.name}:</span>
               {DOC_STATES.map((st) => (
                 <button
                   key={st.value}
+                  disabled={actionMutation.isPending}
                   onClick={() =>
                     actionMutation.mutate({
                       action: 'DOCTOR_STATE',
@@ -601,6 +612,9 @@ export default function ReceptionDeskPage() {
                       className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 font-medium text-red-700 border border-red-200"
                     >
                       {j.payload.patientName}: {j.error}
+                      {j.errorCode === 'DAILY_LIMIT_EXCEEDED' && (
+                        <a href="/app/plan" className="rounded-full bg-[#0075de] px-2.5 py-0.5 font-semibold text-white">Upgrade</a>
+                      )}
                       <button
                         type="button"
                         onClick={() => bookingQueue.retry(j.id)}
@@ -630,7 +644,7 @@ export default function ReceptionDeskPage() {
               <div>
                 <p className="text-[14px] font-semibold text-[#111111]">
                   Token #{padToken(lastIssued.tokenNumber)} issued for {lastIssued.patientName}
-                  {lastIssued.invoiceNo ? ` · Invoice ${lastIssued.invoiceNo}` : ''}
+                  {showBilling && lastIssued.invoiceNo ? ` · Invoice ${lastIssued.invoiceNo}` : ''}
                 </p>
                 <p className="text-[12px] text-[#615d59]">
                   {lastIssued.autoSent
@@ -639,7 +653,7 @@ export default function ReceptionDeskPage() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                {lastIssued.invoiceId && (
+                {showBilling && lastIssued.invoiceId && (
                   <a
                     href={`/api/billing/${lastIssued.invoiceId}/pdf`}
                     target="_blank"
@@ -652,13 +666,14 @@ export default function ReceptionDeskPage() {
                 )}
                 {lastIssued.whatsappUrl && (
                   <a
-                    href={lastIssued.whatsappUrl}
+                    href={waSent[lastIssued.tokenId] && lastIssued.reminderWhatsappUrl ? lastIssued.reminderWhatsappUrl : lastIssued.whatsappUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[#16a34a] px-5 text-[16px] font-semibold text-white"
+                    onClick={() => markWaSent(lastIssued.tokenId)}
+                    className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[#16a34a] px-5 text-center text-[16px] font-semibold text-white"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    Send on WhatsApp
+                    <MessageCircle className="h-3.5 w-3.5 shrink-0" />
+                    {waSent[lastIssued.tokenId] ? 'WhatsApp Reminder' : 'Send on WhatsApp'}
                   </a>
                 )}
               </div>
@@ -697,7 +712,7 @@ export default function ReceptionDeskPage() {
                   <Button
                     className="flex-1"
                     disabled={!activeDocId || waiting.length === 0 || actionMutation.isPending}
-                    onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift })}
+                    onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift, expectedServingId: serving?.id ?? null })}
                   >
                     <Play className="h-4 w-4" />
                     {serving ? 'Done, call next' : 'Call next'}
@@ -707,6 +722,7 @@ export default function ReceptionDeskPage() {
                       variant="subtle"
                       aria-label="Complete current patient"
                       title="Mark Done"
+                      disabled={actionMutation.isPending}
                       onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
                     >
                       <CheckCircle2 className="h-4 w-4" />
@@ -720,7 +736,7 @@ export default function ReceptionDeskPage() {
                     className="w-full text-amber-800 hover:bg-amber-50"
                     disabled={actionMutation.isPending}
                     onClick={() =>
-                      actionMutation.mutate({ action: 'HOLD_AND_CALL_NEXT', doctorId: activeDocId, shift })
+                      actionMutation.mutate({ action: 'HOLD_AND_CALL_NEXT', doctorId: activeDocId, shift, expectedServingId: serving?.id ?? null })
                     }
                   >
                     <PauseCircle className="h-3.5 w-3.5" />
@@ -793,20 +809,21 @@ export default function ReceptionDeskPage() {
                   <TableRow>
                     <TableHead>Token</TableHead>
                     <TableHead>Patient</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead className="hidden sm:table-cell">Status</TableHead>
                     <TableHead className="hidden sm:table-cell">Invoice</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {visibleTokens.map((t) => {
-                    const waText = encodeURIComponent(
-                      `Thank you for booking appointment in ${data?.clinic?.name}
-Name: ${t.patient.name}
-Token: #${padToken(t.tokenNumber)}
-Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '')}/track/${data?.clinic?.slug}?token=${t.tokenNumber}&shift=${shift}`
-                    );
-                    const waHref = `https://wa.me/${data?.clinic?.countryCode ?? '91'}${t.patient.phone}?text=${waText}`;
+                    const trackLink = `${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '')}/track/${data?.clinic?.slug}?token=${t.tokenNumber}&shift=${shift}${t.doctorId ? `&doctorId=${t.doctorId}` : ''}`;
+                    const alreadySent = Boolean(waSent[t.id]);
+                    const isNext = t.status === 'SERVING' || waiting[0]?.id === t.id;
+                    const waMessage = alreadySent
+                      ? `You are next at ${data?.clinic?.name}. Please come to OPD now, or your token may be put on hold.\nName: ${t.patient.name}\nToken: #${padToken(t.tokenNumber)}\nLink: ${trackLink}`
+                      : `Thank you for booking appointment in ${data?.clinic?.name}\nName: ${t.patient.name}\nToken: #${padToken(t.tokenNumber)}\nLink: ${trackLink}`;
+                    const waHref = `https://wa.me/${data?.clinic?.countryCode ?? '91'}${t.patient.phone}?text=${encodeURIComponent(waMessage)}`;
+                    const waLabel = alreadySent ? (isNext ? 'WhatsApp: You Are Next' : 'WhatsApp Reminder') : 'WhatsApp';
                     return (
                       <TableRow key={t.id}>
                         <TableCell className="font-mono font-semibold tabular-nums">
@@ -817,8 +834,9 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                           <div className="text-[11px] text-[#707070]">
                             {t.patient.phone} · {t.source === 'QR' ? 'Online' : 'Desk'}
                           </div>
+                          <div className="mt-1 sm:hidden"><Badge variant={t.status === 'SERVING' ? 'blue' : t.status === 'DONE' ? 'success' : t.status === 'SKIPPED' ? 'marigold' : 'neutral'}>{t.status === 'SKIPPED' ? 'ON HOLD' : t.status}</Badge></div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="hidden sm:table-cell">
                           <Badge
                             variant={
                               t.status === 'SERVING'
@@ -851,11 +869,12 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                             <span className="text-[12px] text-[#707070]">—</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-right space-x-1">
+                        <TableCell className="text-right"><div className="ml-auto flex w-[124px] max-w-full flex-col items-stretch gap-1.5">
                           {canManageActiveDoc && t.status === 'WAITING' && (
                             <>
                               <Button
                                 size="sm"
+                                className="w-full"
                                 variant="subtle"
                                 title="Call now (puts earlier waiting tokens On Hold)"
                                 disabled={actionMutation.isPending}
@@ -872,12 +891,13 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                               </Button>
                               <Button
                                 size="sm"
+                                className="w-full"
                                 variant="ghost"
                                 title="Put On Hold"
                                 disabled={actionMutation.isPending}
                                 onClick={() => actionMutation.mutate({ action: 'SKIP', tokenId: t.id })}
                               >
-                                <PauseCircle className="h-3.5 w-3.5" />
+                                <PauseCircle className="h-3.5 w-3.5" /> Hold
                               </Button>
                             </>
                           )}
@@ -885,6 +905,7 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                             <>
                               <Button
                                 size="sm"
+                                className="w-full"
                                 variant="subtle"
                                 title="Call patient directly now"
                                 disabled={actionMutation.isPending}
@@ -901,12 +922,13 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                               </Button>
                               <Button
                                 size="sm"
+                                className="w-full"
                                 variant="ghost"
                                 title="Return to Waiting Queue"
                                 disabled={actionMutation.isPending}
                                 onClick={() => actionMutation.mutate({ action: 'RECALL', tokenId: t.id })}
                               >
-                                <RotateCcw className="h-3.5 w-3.5" />
+                                <RotateCcw className="h-3.5 w-3.5" /> Recall
                               </Button>
                             </>
                           )}
@@ -914,13 +936,13 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                             href={waHref}
                             target="_blank"
                             rel="noreferrer"
-                            title="WhatsApp"
+                            title={waLabel}
                             onClick={() => markWaSent(t.id)}
-                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[#16a34a] px-4 text-[14px] font-semibold text-white"
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-normal break-words rounded-full bg-[#16a34a] px-3 py-2 text-center text-[13px] font-semibold leading-tight text-white"
                           >
-                            <MessageCircle className="h-4 w-4" /> WhatsApp
+                            <MessageCircle className="h-4 w-4 shrink-0" /> {waLabel}
                           </a>
-                        </TableCell>
+                        </div></TableCell>
                       </TableRow>
                     );
                   })}
@@ -956,7 +978,7 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
       </div>
 
       <Dialog open={timingsOpen} onOpenChange={setTimingsOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="w-[calc(100vw-2rem)] max-w-md overflow-x-hidden p-4 sm:p-6">
           <DialogHeader>
             <DialogTitle>Hospital OPD Shift Timings</DialogTitle>
             <DialogDescription>
@@ -965,7 +987,7 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
           </DialogHeader>
           <div className="space-y-4">
             {(['Morning', 'Evening'] as const).map((s) => (
-              <div key={s} className="rounded-lg border p-3 space-y-2">
+              <div key={s} className="min-w-0 overflow-hidden rounded-lg border p-3 space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-[14px]">{s} Shift</span>
                   <label className="flex items-center gap-2 text-[12px]">
@@ -982,10 +1004,11 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                     Active
                   </label>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
+                <div className="grid min-w-0 grid-cols-2 gap-2">
+                  <div className="min-w-0">
                     <label className="text-[11px] text-[#615d59] block mb-1">Start</label>
                     <Input
+                      className="min-w-0 max-w-full px-2 text-[15px]"
                       type="time"
                       value={shiftDraft[s].start}
                       onChange={(e) =>
@@ -996,9 +1019,10 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                       }
                     />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <label className="text-[11px] text-[#615d59] block mb-1">End</label>
                     <Input
+                      className="min-w-0 max-w-full px-2 text-[15px]"
                       type="time"
                       value={shiftDraft[s].end}
                       onChange={(e) =>
@@ -1012,11 +1036,11 @@ Link: ${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? win
                 </div>
               </div>
             ))}
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <Button variant="subtle" onClick={() => setTimingsOpen(false)}>
                 Cancel
               </Button>
-              <Button onClick={() => timingsMutation.mutate()} disabled={timingsMutation.isPending}>
+              <Button className="min-w-0 flex-1 whitespace-normal sm:flex-none" onClick={() => timingsMutation.mutate()} disabled={timingsMutation.isPending}>
                 Save Shift Timings
               </Button>
             </div>

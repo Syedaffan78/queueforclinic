@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { ModuleKey } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { formatOpdHoursFromShifts, isSafeLogoUrl, MAX_LOGO_DATA_URI_LEN } from '@/lib/domain';
+import { formatOpdHoursFromShifts, hasReportsPlan, isSafeLogoUrl, MAX_LOGO_DATA_URI_LEN, planEntitlements } from '@/lib/domain';
 import { sendWelcomeEmail } from '@/lib/email';
 import { verifyEmailDeliverable } from '@/lib/email-server';
 import { requireTenantSession } from '@/lib/guard';
@@ -39,6 +39,11 @@ const patchSettingsSchema = z.discriminatedUnion('kind', [
     specialty: z.string().min(2).max(80),
     consultationFee: z.number().int().min(0).max(50000).default(500),
     defaultMins: z.number().int().min(2).max(60).default(10),
+  }),
+  z.object({
+    kind: z.literal('UPDATE_DOCTOR_FEE'),
+    doctorId: z.string().min(1),
+    consultationFee: z.number().int().min(0).max(50000),
   }),
   z.object({
     kind: z.literal('ADD_STAFF'),
@@ -80,7 +85,14 @@ export async function GET(req: NextRequest) {
       db.rolePermission.findMany({ where: { clinicId } }),
     ]);
 
-    return NextResponse.json({ clinic, doctors, staff, modules, rolePermissions });
+    const ent = planEntitlements(clinic.plan);
+    return NextResponse.json({
+      clinic: { ...clinic, maxDoctors: ent.maxDoctors, dailyTokenCap: ent.dailyTokenCap },
+      doctors,
+      staff,
+      modules: hasReportsPlan(clinic.plan) ? modules : modules.filter((m) => m.moduleKey !== 'OPD_BILLING'),
+      rolePermissions: hasReportsPlan(clinic.plan) ? rolePermissions : rolePermissions.filter((m) => m.moduleKey !== 'OPD_BILLING'),
+    });
   } catch (err) {
     return apiError(err);
   }
@@ -133,11 +145,12 @@ export async function PATCH(req: NextRequest) {
       const outcome = await db.$transaction(async (tx) => {
         await acquireTxLock(tx, `doctors:${clinicId}`);
         const [clinic, count] = await Promise.all([
-          tx.clinic.findUniqueOrThrow({ where: { id: clinicId }, select: { maxDoctors: true } }),
+          tx.clinic.findUniqueOrThrow({ where: { id: clinicId }, select: { plan: true } }),
           tx.doctor.count({ where: { clinicId, isActive: true } }),
         ]);
-        if (count >= clinic.maxDoctors) {
-          return { limitReached: true as const, maxDoctors: clinic.maxDoctors, doctor: null };
+        const maxDoctors = planEntitlements(clinic.plan).maxDoctors;
+        if (count >= maxDoctors) {
+          return { limitReached: true as const, maxDoctors, doctor: null };
         }
         const doctor = await tx.doctor.create({
           data: {
@@ -148,7 +161,7 @@ export async function PATCH(req: NextRequest) {
             defaultMins: d.defaultMins,
           },
         });
-        return { limitReached: false as const, maxDoctors: clinic.maxDoctors, doctor };
+        return { limitReached: false as const, maxDoctors, doctor };
       });
       if (outcome.limitReached) {
         return NextResponse.json(
@@ -157,6 +170,15 @@ export async function PATCH(req: NextRequest) {
         );
       }
       return NextResponse.json({ doctor: outcome.doctor }, { status: 201 });
+    }
+
+    if (d.kind === 'UPDATE_DOCTOR_FEE') {
+      const updated = await db.doctor.updateMany({
+        where: { id: d.doctorId, clinicId },
+        data: { consultationFee: d.consultationFee },
+      });
+      if (updated.count === 0) return NextResponse.json({ error: 'Doctor not found' }, { status: 404 });
+      return NextResponse.json({ ok: true, consultationFee: d.consultationFee });
     }
 
     if (d.kind === 'ADD_STAFF') return NextResponse.json({ error: 'Single clinic login only. Doctor and receptionist share the same Gmail and password.' }, { status: 400 });

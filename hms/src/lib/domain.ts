@@ -12,12 +12,12 @@ export const PLAN_ENTITLEMENTS: Record<
   BASIC: {
     priceMonthlyInr: 2499,
     maxDoctors: 1,
-    dailyTokenCap: 60,
-    defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR', 'SETTINGS'],
+    dailyTokenCap: 70,
+    defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'WHATSAPP_QR', 'SETTINGS'],
   },
   PRO: {
     priceMonthlyInr: 4999,
-    maxDoctors: 2,
+    maxDoctors: 1,
     dailyTokenCap: 150,
     defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR', 'SETTINGS'],
   },
@@ -27,6 +27,16 @@ export const PLAN_ENTITLEMENTS: Record<
     dailyTokenCap: 400,
     defaultModules: ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR', 'SETTINGS'],
   },
+};
+
+export const planLabel = (plan?: string | null) =>
+  plan === 'PRO' ? 'Pro' : plan === 'ULTRA' ? 'Ultra' : 'Basic';
+export const hasReportsPlan = (plan?: string | null) => plan === 'PRO' || plan === 'ULTRA';
+export const planEntitlements = (plan?: string | null) =>
+  PLAN_ENTITLEMENTS[(plan === 'PRO' || plan === 'ULTRA' ? plan : 'BASIC') as PlanTier];
+export const dailyLimitMessage = (plan?: string | null) => {
+  const ent = planEntitlements(plan);
+  return `Daily limit exceeded. Your ${planLabel(plan)} plan allows ${ent.dailyTokenCap} patients per day. Upgrade your plan to add more patients.`;
 };
 
 // Online payment + WhatsApp Cloud API are Ultra-only AND superadmin-toggle controlled.
@@ -256,6 +266,14 @@ export function normalizePhone10(raw: string): string {
   return digits.length >= 10 ? digits.slice(-10) : digits;
 }
 
+export function capPhoneInput(raw: string): string {
+  const digits = String(raw || '').replace(/\D/g, '');
+  // Paste of +91/0-prefixed number: drop prefix once, then hard-cap first 10.
+  const local = digits.length > 10 && digits.startsWith('91') ? digits.slice(2)
+    : digits.length === 11 && digits.startsWith('0') ? digits.slice(1) : digits;
+  return local.slice(0, 10);
+}
+
 export function isValidPhone10(raw: string): boolean {
   const digits = normalizePhone10(raw);
   return /^[6-9][0-9]{9}$/.test(digits) && !/^(\d)\1{9}$/.test(digits);
@@ -459,7 +477,7 @@ export function freshTrackDate(dt: string | null | undefined, today: string = to
   return dt === today ? dt : '';
 }
 
-export type TrackTokenState = 'none' | 'not-found' | 'waiting' | 'serving' | 'done' | 'skipped';
+export type TrackTokenState = 'none' | 'not-found' | 'waiting' | 'serving' | 'done' | 'skipped' | 'cancelled';
 
 /**
  * Patient's own token on the track page. Spotlight/ahead/est-wait are only
@@ -477,7 +495,8 @@ export function trackTokenView(
   if (!entry) return { state: 'not-found', peopleAhead: 0 };
   if (entry.s === 'DONE') return { state: 'done', peopleAhead: 0 };
   if (entry.s === 'SERVING' || servingToken === myToken) return { state: 'serving', peopleAhead: 0 };
-  if (entry.s === 'SKIPPED' || entry.s === 'CANCELLED') return { state: 'skipped', peopleAhead: 0 };
+  if (entry.s === 'CANCELLED') return { state: 'cancelled', peopleAhead: 0 };
+  if (entry.s === 'SKIPPED') return { state: 'skipped', peopleAhead: 0 };
   const peopleAhead =
     tokens.filter((t) => t.s === 'WAITING' && t.t < myToken).length +
     (servingToken && servingToken < myToken ? 1 : 0);

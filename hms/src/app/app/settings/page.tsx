@@ -21,7 +21,7 @@ import { usePermissions } from '@/lib/use-permissions';
 
 interface SettingsResponse {
   clinic: { name: string; slug: string; plan: string; upiId: string; phone: string; opdHours: string; maxDoctors: number };
-  doctors: Array<{ id: string; name: string; specialty: string; defaultMins: number }>;
+  doctors: Array<{ id: string; name: string; specialty: string; defaultMins: number; consultationFee: number }>;
   staff: Array<{ id: string; name: string; email: string; role: string }>;
   modules: Array<{ moduleKey: string; enabled: boolean }>;
   rolePermissions: Array<{
@@ -46,6 +46,7 @@ export default function SettingsPage() {
   const [staffForm, setStaffForm] = useState({ name: '', email: '', password: '', role: 'RECEPTIONIST' });
   const [clinicForm, setClinicForm] = useState({ name: '', phone: '', upiId: '', opdHours: '' });
   const [profileSaved, setProfileSaved] = useState(false);
+  const [feeDraft, setFeeDraft] = useState<Record<string, string>>({});
 
   const { data, isLoading, isError, error, refetch } = useQuery<SettingsResponse>({
     queryKey: ['clinic-settings'],
@@ -225,6 +226,7 @@ export default function SettingsPage() {
                     <TableHead>Name</TableHead>
                     <TableHead>Specialty</TableHead>
                     <TableHead className="text-right">Avg Consult</TableHead>
+                    <TableHead>Consultation Fee (₹)</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -233,6 +235,23 @@ export default function SettingsPage() {
                       <TableCell className="font-medium">{d.name}</TableCell>
                       <TableCell className="text-[#707070]">{d.specialty}</TableCell>
                       <TableCell className="text-right tabular-nums">{d.defaultMins} min</TableCell>
+                      <TableCell>
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                          <Input
+                            type="number" inputMode="numeric" min={0} step={1}
+                            aria-label={`Consultation fee for ${d.name}`}
+                            className="w-28 min-w-0 tabular-nums"
+                            value={feeDraft[d.id] ?? String(d.consultationFee ?? 500)}
+                            onChange={(e) => setFeeDraft((p) => ({ ...p, [d.id]: e.target.value }))}
+                          />
+                          <Button size="sm" disabled={patch.isPending} onClick={() => {
+                            const fee = Number(feeDraft[d.id] ?? d.consultationFee);
+                            if (!Number.isInteger(fee) || fee < 0) { toast.error('Fee must be a whole number, 0 or more'); return; }
+                            patch.mutate({ kind: 'UPDATE_DOCTOR_FEE', doctorId: d.id, consultationFee: fee },
+                              { onSuccess: () => { toast.success(`Fee saved: ₹${fee}`); qc.invalidateQueries({ queryKey: ['queue'] }); } });
+                          }}>Save Fee</Button>
+                        </div>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

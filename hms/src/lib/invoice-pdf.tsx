@@ -145,11 +145,12 @@ const styles = StyleSheet.create({
 function isPdfRenderableImage(url?: string): boolean {
   if (!url) return false;
   // Server-side PDF must never fetch a remote URL (SSRF): embedded data URI only.
-  return url.startsWith('data:image/') && isSafeLogoUrl(url, { allowEmpty: false, allowRelative: false });
+  // react-pdf decodes png/jpeg only; webp/svg logos crash or drop — skip them.
+  return /^data:image\/(png|jpeg|jpg);base64,/i.test(url) && isSafeLogoUrl(url, { allowEmpty: false, allowRelative: false });
 }
 
 export function InvoicePdfDocument({ data }: { data: InvoicePdfData }) {
-  const accent = data.clinic.brandColor || '#0075de';
+  const accent = /^#[0-9a-fA-F]{6}$/.test(data.clinic.brandColor || '') ? data.clinic.brandColor! : '#0075de';
   const showLogo = isPdfRenderableImage(data.clinic.logoUrl);
 
   return (
@@ -268,6 +269,22 @@ export function InvoicePdfDocument({ data }: { data: InvoicePdfData }) {
   );
 }
 
+const num = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+
 export async function renderInvoicePdfBuffer(data: InvoicePdfData): Promise<Buffer> {
-  return renderToBuffer(<InvoicePdfDocument data={data} />);
+  const safe: InvoicePdfData = {
+    ...data,
+    subtotal: num(data.subtotal), discount: num(data.discount), total: num(data.total),
+    items: (Array.isArray(data.items) ? data.items : []).map((i) => ({
+      label: String(i?.label ?? 'Consultation'), qty: num(i?.qty) || 1, rate: num(i?.rate),
+    })),
+  };
+  try {
+    return await renderToBuffer(<InvoicePdfDocument data={safe} />);
+  } catch {
+    // Bad logo/QR image data must never 500 the invoice: retry without images.
+    return renderToBuffer(
+      <InvoicePdfDocument data={{ ...safe, qrDataUrl: undefined, clinic: { ...safe.clinic, logoUrl: undefined } }} />
+    );
+  }
 }

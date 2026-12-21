@@ -14,7 +14,9 @@
     "db:validate": "prisma validate",
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "backup": "node scripts/backup-export.mjs",
+    "restore": "node scripts/backup-restore.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.4.0",

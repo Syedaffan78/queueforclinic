@@ -1,11 +1,12 @@
 import { Prisma, type InvoiceStatus, type PaymentMethod, type TokenSource } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { formatInvoiceNo, isClinicPaused, isValidPhone10, normalizePhone10, todayKey } from '@/lib/domain';
+import { dailyLimitMessage, formatInvoiceNo, isClinicPaused, isValidPhone10, normalizePhone10, planEntitlements, todayKey } from '@/lib/domain';
 
 export class QueueError extends Error {
   constructor(
     message: string,
-    public status: number = 400
+    public status: number = 400,
+    public code?: string
   ) {
     super(message);
   }
@@ -188,13 +189,14 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
     Array<{ todayCount: number; lastTokenNum: number; lastMrn: string | null }>
   >`
     SELECT
-      (SELECT COUNT(*)::int FROM "QueueToken" WHERE "clinicId" = ${clinicId} AND "dateKey" = ${dateKey} AND status <> 'CANCELLED') AS "todayCount",
+      (SELECT COUNT(*)::int FROM "QueueToken" WHERE "clinicId" = ${clinicId} AND "dateKey" = ${dateKey}) AS "todayCount",
       (SELECT COALESCE(MAX("tokenNumber"), 0)::int FROM "QueueToken" WHERE "clinicId" = ${clinicId} AND "doctorId" = ${doctorId} AND "dateKey" = ${dateKey} AND shift = ${shift}) AS "lastTokenNum",
       (SELECT mrn FROM "Patient" WHERE "clinicId" = ${clinicId} AND mrn LIKE 'MRN-%' ORDER BY mrn DESC LIMIT 1) AS "lastMrn"
   `;
 
-  if ((counters?.todayCount ?? 0) >= clinic.dailyTokenCap) {
-    throw new QueueError(`Daily token cap (${clinic.dailyTokenCap}) reached`, 429);
+  const dailyCap = planEntitlements(clinic.plan).dailyTokenCap;
+  if ((counters?.todayCount ?? 0) >= dailyCap) {
+    throw new QueueError(dailyLimitMessage(clinic.plan), 429, 'DAILY_LIMIT_EXCEEDED');
   }
 
   let patient = clinic.patients[0] ?? null;
@@ -267,7 +269,7 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
 
   let invoice = null;
   if (createInvoice) {
-    const fee = Math.max(0, doctor.consultationFee || 500);
+    const fee = Math.max(0, doctor.consultationFee ?? 500);
     const safeDiscount = Math.min(fee, Math.max(0, discount));
     const total = fee - safeDiscount;
     const invoiceNo = await nextClinicInvoiceNo(tx, clinicId, clinic.name, dateKey, patient.mrn);

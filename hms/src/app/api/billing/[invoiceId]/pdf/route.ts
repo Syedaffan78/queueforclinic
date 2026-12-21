@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireTenantSession } from '@/lib/guard';
+import { requireReportsPlan, requireTenantSession } from '@/lib/guard';
+import { db } from '@/lib/db';
 import { requireAdminPin } from '@/lib/admin-pin';
 import { apiError } from '@/lib/http';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
@@ -20,6 +21,10 @@ export async function GET(
       clinicId = session.clinicId; await requireAdminPin(req, clinicId);
     }
 
+    const invClinic = clinicId
+      ? { clinicId }
+      : await db.invoice.findUnique({ where: { id: invoiceId }, select: { clinicId: true } });
+    if (invClinic) await requireReportsPlan(invClinic.clinicId);
     const pdf = await generateInvoicePdfById(invoiceId, clinicId);
     if (!pdf) {
       return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
@@ -35,6 +40,16 @@ export async function GET(
       },
     });
   } catch (err) {
+    if ((req.headers.get('accept') || '').includes('text/html')) {
+      const status = err && typeof err === 'object' && 'status' in err ? Number((err as { status: unknown }).status) || 500 : 500;
+      const msg = status === 403
+        ? 'Doctor PIN is locked. Go back, unlock with Doctor PIN, then open the invoice again.'
+        : 'Invoice could not be opened. Please go back and try again, or ask reception for help.';
+      return new NextResponse(
+        `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;padding:32px 20px;text-align:center;color:#111"><h1 style="font-size:22px">Invoice unavailable</h1><p style="color:#555">${msg}</p><p><a href="javascript:history.back()" style="color:#0075de;font-weight:600">Go back</a></p></body>`,
+        { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' } }
+      );
+    }
     return apiError(err);
   }
 }

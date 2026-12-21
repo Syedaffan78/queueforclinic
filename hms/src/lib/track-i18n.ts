@@ -45,6 +45,10 @@ export interface TrackStrings {
   tokenNotFound: string;
   tokenNotFoundSub: string;
   tokenSkipped: string;
+  metDoctor: string;
+  metDoctorSub: string;
+  tokenCancelled: string;
+  tokenCancelledSub: string;
   morningShift: string;
   eveningShift: string;
   yourTurnNow: string;
@@ -91,6 +95,10 @@ const en: TrackStrings = {
   tokenNotFound: 'Token not found',
   tokenNotFoundSub: 'This token is not in today’s queue. Please check with reception.',
   tokenSkipped: 'Skipped — check with reception',
+  metDoctor: 'You have met the doctor',
+  metDoctorSub: 'Get well soon. This link has expired.',
+  tokenCancelled: 'This token was cancelled',
+  tokenCancelledSub: 'This link has expired. Please check with reception.',
   morningShift: 'Morning Shift',
   eveningShift: 'Evening Shift',
   yourTurnNow: 'Your Turn Now',
@@ -103,7 +111,7 @@ const en: TrackStrings = {
   callReception: 'Call Reception',
   callReceptionHelp: 'Call reception to book token or any help',
   queueNotAvailable: 'Queue not available',
-  queueNotAvailableSub: 'Please check the QR link or contact the clinic reception desk.',
+  queueNotAvailableSub: 'Please check the link or contact the clinic reception desk.',
   tryAgain: 'Try again',
   loading: 'Loading…',
 };
@@ -137,6 +145,10 @@ const hi: TrackStrings = {
   tokenNotFound: 'टोकन नहीं मिला',
   tokenNotFoundSub: 'यह टोकन आज की कतार में नहीं है। कृपया रिसेप्शन से पूछें।',
   tokenSkipped: 'छूट गया — रिसेप्शन से पूछें',
+  metDoctor: 'आप डॉक्टर से मिल चुके हैं',
+  metDoctorSub: 'जल्दी ठीक हों। यह लिंक समाप्त हो गया है।',
+  tokenCancelled: 'यह टोकन रद्द कर दिया गया है',
+  tokenCancelledSub: 'यह लिंक समाप्त हो गया है। कृपया रिसेप्शन से पूछें।',
   morningShift: 'सुबह की शिफ्ट',
   eveningShift: 'शाम की शिफ्ट',
   yourTurnNow: 'अब आपकी बारी है',
@@ -149,7 +161,7 @@ const hi: TrackStrings = {
   callReception: 'रिसेप्शन को कॉल करें',
   callReceptionHelp: 'टोकन बुक करने या किसी मदद के लिए रिसेप्शन को कॉल करें',
   queueNotAvailable: 'कतार उपलब्ध नहीं है',
-  queueNotAvailableSub: 'कृपया QR लिंक जाँचें या क्लिनिक रिसेप्शन से संपर्क करें।',
+  queueNotAvailableSub: 'कृपया लिंक जाँचें या क्लिनिक रिसेप्शन से संपर्क करें।',
   tryAgain: 'फिर कोशिश करें',
   loading: 'लोड हो रहा है…',
 };
@@ -183,6 +195,10 @@ const kn: TrackStrings = {
   tokenNotFound: 'ಟೋಕನ್ ಸಿಗಲಿಲ್ಲ',
   tokenNotFoundSub: 'ಈ ಟೋಕನ್ ಇಂದಿನ ಸರತಿಯಲ್ಲಿ ಇಲ್ಲ. ದಯವಿಟ್ಟು ರಿಸೆಪ್ಷನ್‌ನಲ್ಲಿ ಕೇಳಿ.',
   tokenSkipped: 'ತಪ್ಪಿಹೋಗಿದೆ — ರಿಸೆಪ್ಷನ್‌ನಲ್ಲಿ ಕೇಳಿ',
+  metDoctor: 'ನೀವು ವೈದ್ಯರನ್ನು ಭೇಟಿಯಾಗಿದ್ದೀರಿ',
+  metDoctorSub: 'ಬೇಗ ಗುಣಮುಖರಾಗಿ. ಈ ಲಿಂಕ್ ಅವಧಿ ಮುಗಿದಿದೆ.',
+  tokenCancelled: 'ಈ ಟೋಕನ್ ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ',
+  tokenCancelledSub: 'ಈ ಲಿಂಕ್ ಅವಧಿ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ರಿಸೆಪ್ಷನ್‌ನಲ್ಲಿ ಕೇಳಿ.',
   morningShift: 'ಬೆಳಿಗ್ಗೆ ಶಿಫ್ಟ್',
   eveningShift: 'ಸಂಜೆ ಶಿಫ್ಟ್',
   yourTurnNow: 'ಈಗ ನಿಮ್ಮ ಸರದಿ',
@@ -195,7 +211,7 @@ const kn: TrackStrings = {
   callReception: 'ರಿಸೆಪ್ಷನ್‌ಗೆ ಕರೆ ಮಾಡಿ',
   callReceptionHelp: 'ಟೋಕನ್ ಬುಕ್ ಮಾಡಲು ಅಥವಾ ಸಹಾಯಕ್ಕಾಗಿ ರಿಸೆಪ್ಷನ್‌ಗೆ ಕರೆ ಮಾಡಿ',
   queueNotAvailable: 'ಸರತಿ ಲಭ್ಯವಿಲ್ಲ',
-  queueNotAvailableSub: 'ದಯವಿಟ್ಟು QR ಲಿಂಕ್ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ಕ್ಲಿನಿಕ್ ರಿಸೆಪ್ಷನ್ ಸಂಪರ್ಕಿಸಿ.',
+  queueNotAvailableSub: 'ದಯವಿಟ್ಟು ಲಿಂಕ್ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ಕ್ಲಿನಿಕ್ ರಿಸೆಪ್ಷನ್ ಸಂಪರ್ಕಿಸಿ.',
   tryAgain: 'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ',
   loading: 'ಲೋಡ್ ಆಗುತ್ತಿದೆ…',
 };
@@ -229,6 +245,10 @@ const ur: TrackStrings = {
   tokenNotFound: 'ٹوکن نہیں ملا',
   tokenNotFoundSub: 'یہ ٹوکن آج کی قطار میں نہیں ہے۔ براہ کرم استقبالیہ سے پوچھیں۔',
   tokenSkipped: 'چھوٹ گیا — استقبالیہ سے پوچھیں',
+  metDoctor: 'آپ ڈاکٹر سے مل چکے ہیں',
+  metDoctorSub: 'جلد صحت یاب ہوں۔ یہ لنک ختم ہو گیا ہے۔',
+  tokenCancelled: 'یہ ٹوکن منسوخ کر دیا گیا ہے',
+  tokenCancelledSub: 'یہ لنک ختم ہو گیا ہے۔ براہ کرم استقبالیہ سے پوچھیں۔',
   morningShift: 'صبح کی شفٹ',
   eveningShift: 'شام کی شفٹ',
   yourTurnNow: 'اب آپ کی باری ہے',
@@ -241,7 +261,7 @@ const ur: TrackStrings = {
   callReception: 'استقبالیہ کو کال کریں',
   callReceptionHelp: 'ٹوکن بک کرنے یا کسی مدد کے لیے استقبالیہ کو کال کریں',
   queueNotAvailable: 'قطار دستیاب نہیں ہے',
-  queueNotAvailableSub: 'براہ کرم QR لنک چیک کریں یا کلینک استقبالیہ سے رابطہ کریں۔',
+  queueNotAvailableSub: 'براہ کرم لنک چیک کریں یا کلینک استقبالیہ سے رابطہ کریں۔',
   tryAgain: 'دوبارہ کوشش کریں',
   loading: 'لوڈ ہو رہا ہے…',
 };
@@ -275,6 +295,10 @@ const te: TrackStrings = {
   tokenNotFound: 'టోకెన్ కనబడలేదు',
   tokenNotFoundSub: 'ఈ టోకెన్ ఈరోజు క్యూలో లేదు. దయచేసి రిసెప్షన్‌ను అడగండి.',
   tokenSkipped: 'దాటవేయబడింది — రిసెప్షన్‌ను అడగండి',
+  metDoctor: 'మీరు వైద్యుడిని కలిశారు',
+  metDoctorSub: 'త్వరగా కోలుకోండి. ఈ లింక్ గడువు ముగిసింది.',
+  tokenCancelled: 'ఈ టోకెన్ రద్దు చేయబడింది',
+  tokenCancelledSub: 'ఈ లింక్ గడువు ముగిసింది. దయచేసి రిసెప్షన్‌ను అడగండి.',
   morningShift: 'ఉదయం షిఫ్ట్',
   eveningShift: 'సాయంత్రం షిఫ్ట్',
   yourTurnNow: 'ఇప్పుడు మీ వంతు',
@@ -287,7 +311,7 @@ const te: TrackStrings = {
   callReception: 'రిసెప్షన్‌కు కాల్ చేయండి',
   callReceptionHelp: 'టోకెన్ బుక్ చేయడానికి లేదా సహాయం కోసం రిసెప్షన్‌కు కాల్ చేయండి',
   queueNotAvailable: 'క్యూ అందుబాటులో లేదు',
-  queueNotAvailableSub: 'దయచేసి QR లింక్ తనిఖీ చేయండి లేదా క్లినిక్ రిసెప్షన్‌ను సంప్రదించండి.',
+  queueNotAvailableSub: 'దయచేసి లింక్ తనిఖీ చేయండి లేదా క్లినిక్ రిసెప్షన్‌ను సంప్రదించండి.',
   tryAgain: 'మళ్లీ ప్రయత్నించండి',
   loading: 'లోడ్ అవుతోంది…',
 };
@@ -321,6 +345,10 @@ const mr: TrackStrings = {
   tokenNotFound: 'टोकन सापडला नाही',
   tokenNotFoundSub: 'हा टोकन आजच्या रांगेत नाही. कृपया रिसेप्शनला विचारा.',
   tokenSkipped: 'वगळला गेला — रिसेप्शनला विचारा',
+  metDoctor: 'तुम्ही डॉक्टरांना भेटला आहात',
+  metDoctorSub: 'लवकर बरे व्हा. ही लिंक संपली आहे.',
+  tokenCancelled: 'हा टोकन रद्द केला आहे',
+  tokenCancelledSub: 'ही लिंक संपली आहे. कृपया रिसेप्शनला विचारा.',
   morningShift: 'सकाळची शिफ्ट',
   eveningShift: 'संध्याकाळची शिफ्ट',
   yourTurnNow: 'आता तुमची पाळी आहे',
@@ -333,7 +361,7 @@ const mr: TrackStrings = {
   callReception: 'रिसेप्शनला कॉल करा',
   callReceptionHelp: 'टोकन बुक करण्यासाठी किंवा मदतीसाठी रिसेप्शनला कॉल करा',
   queueNotAvailable: 'रांग उपलब्ध नाही',
-  queueNotAvailableSub: 'कृपया QR लिंक तपासा किंवा क्लिनिक रिसेप्शनशी संपर्क साधा.',
+  queueNotAvailableSub: 'कृपया लिंक तपासा किंवा क्लिनिक रिसेप्शनशी संपर्क साधा.',
   tryAgain: 'पुन्हा प्रयत्न करा',
   loading: 'लोड होत आहे…',
 };

@@ -6,8 +6,8 @@ import './globals.css';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'QueueForClinic · Multi-Tenant Hospital ERP',
-  description: 'Minimal-clicks OPD Queue, EMR, e-Prescription & Billing SaaS',
+  title: 'QueueForClinic · OPD Queue',
+  description: 'Live OPD queue tokens for clinics. No app for patients.',
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

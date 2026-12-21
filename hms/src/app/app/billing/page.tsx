@@ -186,6 +186,7 @@ export default function BillingPage() {
                           <>
                             <Button
                               size="sm"
+                              disabled={settle.isPending}
                               onClick={() => settle.mutate({ invoiceId: inv.id, paymentMethod: 'UPI' })}
                             >
                               <AnimatedIcon icon={Check} className="h-3.5 w-3.5" />
@@ -194,6 +195,7 @@ export default function BillingPage() {
                             <Button
                               size="sm"
                               variant="subtle"
+                              disabled={settle.isPending}
                               onClick={() => settle.mutate({ invoiceId: inv.id, paymentMethod: 'CASH' })}
                             >
                               Cash
@@ -255,6 +257,7 @@ export default function BillingPage() {
                                 <>
                                   <Button
                                     size="sm"
+                                    disabled={settle.isPending}
                                     onClick={() => settle.mutate({ invoiceId: inv.id, paymentMethod: 'UPI' })}
                                   >
                                     <AnimatedIcon icon={Check} className="h-3.5 w-3.5" />
@@ -263,6 +266,7 @@ export default function BillingPage() {
                                   <Button
                                     size="sm"
                                     variant="subtle"
+                                    disabled={settle.isPending}
                                     onClick={() => settle.mutate({ invoiceId: inv.id, paymentMethod: 'CASH' })}
                                   >
                                     Cash

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { InvoiceStatus, PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { computeAvgMins, isCloudApiEnabled, isPaymentEnabled, todayKey } from '@/lib/domain';
+import { computeAvgMins, hasReportsPlan, isCloudApiEnabled, isPaymentEnabled, planEntitlements, todayKey } from '@/lib/domain';
 import { emitClinicEvent } from '@/lib/events';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
@@ -52,6 +52,7 @@ const patchQueueSchema = z.object({
   doctorState: z.enum(['in', 'break', 'paused', 'away', 'out']).optional(),
   opdBookingOpen: z.boolean().optional(),
   holdPreceding: z.boolean().optional(),
+  expectedServingId: z.string().nullable().optional(),
 });
 
 export async function GET(req: NextRequest) {
@@ -77,6 +78,7 @@ export async function GET(req: NextRequest) {
         timezone: true,
         countryCode: true,
         dailyTokenCap: true,
+        plan: true,
       },
     });
     const dateKey = todayKey(clinic.timezone);
@@ -118,13 +120,14 @@ export async function GET(req: NextRequest) {
     const targetDoc = doctorId ? doctors.find((d) => d.id === doctorId) : doctors[0];
     const avgMins = computeAvgMins(tokens, targetDoc?.defaultMins ?? 10);
 
+    const reports = hasReportsPlan(clinic.plan);
     return NextResponse.json({
-      clinic,
+      clinic: { ...clinic, dailyTokenCap: planEntitlements(clinic.plan).dailyTokenCap },
       dateKey,
       shift,
       avgMins,
       doctors,
-      tokens,
+      tokens: reports ? tokens : tokens.map((t) => ({ ...t, invoice: null })),
       currentUserId: user.id,
       currentUserRole: user.role,
     });
@@ -170,6 +173,7 @@ export async function POST(req: NextRequest) {
       patientName: result.token.patient.name,
       patientPhone: result.token.patient.phone,
       doctorName: result.token.doctor.name,
+      doctorId: result.token.doctorId,
       tokenNumber: result.token.tokenNumber,
       shift: result.token.shift,
       dateKey: result.dateKey,
@@ -265,23 +269,35 @@ export async function PATCH(req: NextRequest) {
       const shift = d.shift ?? 'Morning';
       const result = await db.$transaction(async (tx) => {
         await acquireTxLock(tx, `call:${clinicId}:${d.doctorId}:${dateKey}:${shift}`);
-        await tx.queueToken.updateMany({
+        const current = await tx.queueToken.findFirst({
           where: { clinicId, doctorId: d.doctorId, dateKey, shift, status: 'SERVING' },
-          data: { status: 'DONE', doneAt: new Date() },
+          orderBy: { tokenNumber: 'asc' },
+          include: { patient: true, doctor: true },
         });
+        if (d.expectedServingId !== undefined && (current?.id ?? null) !== d.expectedServingId) {
+          return { conflict: true as const, serving: null };
+        }
         const next = await tx.queueToken.findFirst({
           where: { clinicId, doctorId: d.doctorId, dateKey, shift, status: 'WAITING' },
           orderBy: { tokenNumber: 'asc' },
         });
-        if (!next) return null;
-        return tx.queueToken.update({
+        if (!next) return { conflict: false as const, serving: current };
+        await tx.queueToken.updateMany({
+          where: { clinicId, doctorId: d.doctorId, dateKey, shift, status: 'SERVING' },
+          data: { status: 'DONE', doneAt: new Date() },
+        });
+        const serving = await tx.queueToken.update({
           where: { id: next.id },
           data: { status: 'SERVING', calledAt: new Date() },
           include: { patient: true, doctor: true },
         });
+        return { conflict: false as const, serving };
       });
+      if (result.conflict) {
+        return NextResponse.json({ error: 'Queue changed. Refresh and try again.' }, { status: 409 });
+      }
       emitClinicEvent(clinicId, 'queue_updated');
-      return NextResponse.json({ serving: result });
+      return NextResponse.json({ serving: result.serving });
     }
 
     if (d.action === 'HOLD_AND_CALL_NEXT' && d.doctorId) {
@@ -290,24 +306,35 @@ export async function PATCH(req: NextRequest) {
       const shift = d.shift ?? 'Morning';
       const result = await db.$transaction(async (tx) => {
         await acquireTxLock(tx, `call:${clinicId}:${d.doctorId}:${dateKey}:${shift}`);
-        const held = await tx.queueToken.updateMany({
+        const current = await tx.queueToken.findFirst({
           where: { clinicId, doctorId: d.doctorId, dateKey, shift, status: 'SERVING' },
-          data: { status: 'SKIPPED' },
+          orderBy: { tokenNumber: 'asc' },
+          include: { patient: true, doctor: true },
         });
+        if (d.expectedServingId !== undefined && (current?.id ?? null) !== d.expectedServingId) {
+          return { conflict: true as const, heldCount: 0, serving: null };
+        }
         const next = await tx.queueToken.findFirst({
           where: { clinicId, doctorId: d.doctorId, dateKey, shift, status: 'WAITING' },
           orderBy: { tokenNumber: 'asc' },
         });
-        if (!next) return { heldCount: held.count, serving: null };
+        if (!next) return { conflict: false as const, heldCount: 0, serving: current };
+        const held = await tx.queueToken.updateMany({
+          where: { clinicId, doctorId: d.doctorId, dateKey, shift, status: 'SERVING' },
+          data: { status: 'SKIPPED' },
+        });
         const serving = await tx.queueToken.update({
           where: { id: next.id },
           data: { status: 'SERVING', calledAt: new Date() },
           include: { patient: true, doctor: true },
         });
-        return { heldCount: held.count, serving };
+        return { conflict: false as const, heldCount: held.count, serving };
       });
+      if (result.conflict) {
+        return NextResponse.json({ error: 'Queue changed. Refresh and try again.' }, { status: 409 });
+      }
       emitClinicEvent(clinicId, 'queue_updated');
-      return NextResponse.json(result);
+      return NextResponse.json({ heldCount: result.heldCount, serving: result.serving });
     }
 
     if (d.action === 'CALL_SPECIFIC' && d.tokenId) {
@@ -324,46 +351,77 @@ export async function PATCH(req: NextRequest) {
       const denied = await assertDoctorOwns(target.doctorId, 'Doctors can only call patients from their own queue.');
       if (denied) return denied;
 
-      const shouldHoldPreceding = d.holdPreceding !== false && target.status === 'WAITING';
       const result = await db.$transaction(async (tx) => {
-        await acquireTxLock(tx, `call:${clinicId}:${target.doctorId}:${target.dateKey}:${target.shift}`);
-        // Complete any currently serving patient before bringing the selected patient in
+        await acquireTxLock(tx, `call:${clinicId}:${target.doctorId}:${dateKey}:${target.shift}`);
+        // Re-check + claim the target first: no serving/preceding token is
+        // touched unless this conditional update passes.
+        const fresh = await tx.queueToken.findFirst({
+          where: { id: target.id, clinicId },
+          select: { doctorId: true, dateKey: true, shift: true, tokenNumber: true, status: true },
+        });
+        if (
+          !fresh ||
+          fresh.doctorId !== target.doctorId ||
+          fresh.dateKey !== dateKey ||
+          (fresh.status !== 'WAITING' && fresh.status !== 'SKIPPED')
+        ) {
+          return { conflict: true as const, serving: null, heldCount: 0 };
+        }
+        const claimed = await tx.queueToken.updateMany({
+          where: {
+            id: target.id,
+            clinicId,
+            doctorId: target.doctorId,
+            dateKey,
+            shift: fresh.shift,
+            status: { in: ['WAITING', 'SKIPPED'] },
+          },
+          data: { status: 'SERVING', calledAt: new Date() },
+        });
+        if (claimed.count === 0) {
+          return { conflict: true as const, serving: null, heldCount: 0 };
+        }
+
+        // Complete any other currently serving patient
         await tx.queueToken.updateMany({
           where: {
             clinicId,
             doctorId: target.doctorId,
-            dateKey: target.dateKey,
-            shift: target.shift,
+            dateKey,
+            shift: fresh.shift,
             status: 'SERVING',
+            id: { not: target.id },
           },
           data: { status: 'DONE', doneAt: new Date() },
         });
 
         let heldCount = 0;
-        if (shouldHoldPreceding) {
+        if (d.holdPreceding !== false && fresh.status === 'WAITING') {
           const held = await tx.queueToken.updateMany({
             where: {
               clinicId,
               doctorId: target.doctorId,
-              dateKey: target.dateKey,
-              shift: target.shift,
+              dateKey,
+              shift: fresh.shift,
               status: 'WAITING',
-              tokenNumber: { lt: target.tokenNumber },
+              tokenNumber: { lt: fresh.tokenNumber },
             },
             data: { status: 'SKIPPED' },
           });
           heldCount = held.count;
         }
 
-        const serving = await tx.queueToken.update({
+        const serving = await tx.queueToken.findUniqueOrThrow({
           where: { id: target.id },
-          data: { status: 'SERVING', calledAt: new Date() },
           include: { patient: true, doctor: true },
         });
-        return { serving, heldCount };
+        return { conflict: false as const, serving, heldCount };
       });
+      if (result.conflict) {
+        return NextResponse.json({ error: 'Only waiting or on-hold tokens from today can be called.' }, { status: 409 });
+      }
       emitClinicEvent(clinicId, 'queue_updated');
-      return NextResponse.json(result);
+      return NextResponse.json({ serving: result.serving, heldCount: result.heldCount });
     }
 
     const doctorScopeWhere =
@@ -426,9 +484,25 @@ export async function PATCH(req: NextRequest) {
       if (!doctorScopeWhere) {
         return NextResponse.json({ error: 'Doctors can only update tokens in their own queue.' }, { status: 403 });
       }
-      const updated = await db.queueToken.updateMany({
-        where: { id: d.tokenId, clinicId, ...doctorScopeWhere, status: { in: ['WAITING', 'SKIPPED'] } },
-        data: { status: 'CANCELLED' },
+      const updated = await db.$transaction(async (tx) => {
+        const cancelled = await tx.queueToken.updateMany({
+          where: { id: d.tokenId, clinicId, ...doctorScopeWhere, status: { in: ['WAITING', 'SKIPPED'] } },
+          data: { status: 'CANCELLED' },
+        });
+        if (cancelled.count === 0) return cancelled;
+        // Void the invoice in the same tx (no VOID enum: zero it out).
+        await tx.invoice.updateMany({
+          where: { queueTokenId: d.tokenId, clinicId },
+          data: {
+            status: 'UNPAID',
+            total: 0,
+            subtotal: 0,
+            discount: 0,
+            paidAt: null,
+            paymentMethod: null,
+          },
+        });
+        return cancelled;
       });
       if (updated.count === 0) {
         return NextResponse.json({ error: 'Only waiting or skipped tokens can be cancelled.' }, { status: 409 });
