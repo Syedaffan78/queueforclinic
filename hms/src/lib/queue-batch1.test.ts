@@ -95,7 +95,7 @@ describe('batch1 queue server fixes', () => {
     expect(block).toContain('status: 409');
     const claimAt = block.indexOf('const claimed');
     expect(claimAt).toBeGreaterThan(-1);
-    expect(claimAt).toBeLessThan(block.indexOf("status: 'DONE'"));
+    expect(claimAt).toBeLessThan(block.indexOf("status: 'SKIPPED'"));
     expect(claimAt).toBeLessThan(block.indexOf('tokenNumber: { lt: fresh.tokenNumber }'));
     expect(block).toContain('id: { not: target.id }');
   });

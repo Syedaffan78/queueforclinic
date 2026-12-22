@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { computeAvgMins, doctorStatusOption, hasReportsPlan, isCloudApiEnabled, isDoctorStatusEnabled, isPaymentEnabled, isValidPaymentRef, normalizeDoctorStatusOptions, planEntitlements, todayKey } from '@/lib/domain';
+import { computeAvgMins, doctorStatusOption, effectiveDoctorState, hasReportsPlan, isCloudApiEnabled, isDoctorStatusEnabled, isPaymentEnabled, isValidPaymentRef, normalizeDoctorStatusOptions, planEntitlements, todayKey } from '@/lib/domain';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { allocateTokenTx } from '@/lib/queue';
@@ -62,6 +62,9 @@ const patchQueueSchema = z.object({
 export async function GET(req: NextRequest) {
   try {
     const { clinicId, user } = await requireTenantSession('OPD_QUEUE', 'canRead');
+    if (req.nextUrl.searchParams.get('console') === 'doctor' && user.role === 'RECEPTIONIST') {
+      return NextResponse.json({ error: 'Doctor login required' }, { status: 403 });
+    }
     const doctorId = req.nextUrl.searchParams.get('doctorId') || undefined;
     const shiftParam = req.nextUrl.searchParams.get('shift') || 'Morning';
     const shift = shiftParam === 'Evening' ? 'Evening' : 'Morning';
@@ -139,7 +142,7 @@ export async function GET(req: NextRequest) {
       dateKey,
       shift,
       avgMins,
-      doctors,
+      doctors: doctors.map((d) => ({ ...d, doctorState: effectiveDoctorState(d.doctorState, d.doctorStateDateKey, dateKey) })),
       tokens: tokens.map((t) => ({
         ...t,
         patient: { ...t.patient, isRevisit: t.createdAt.getTime() > (firstVisitAt.get(t.patientId) ?? 0) },
@@ -292,7 +295,7 @@ export async function PATCH(req: NextRequest) {
       }
       const updated = await db.doctor.updateMany({
         where: { id: d.doctorId, clinicId },
-        data: { doctorState: d.doctorState },
+        data: { doctorState: d.doctorState, doctorStateDateKey: dateKey },
       });
       return NextResponse.json({ updated });
     }
@@ -414,7 +417,8 @@ export async function PATCH(req: NextRequest) {
           return { conflict: true as const, serving: null, heldCount: 0 };
         }
 
-        // Complete any other currently serving patient
+        // Call never completes the patient inside: put them on hold.
+        // Only explicit Done / Done, call next marks DONE.
         await tx.queueToken.updateMany({
           where: {
             clinicId,
@@ -424,7 +428,7 @@ export async function PATCH(req: NextRequest) {
             status: 'SERVING',
             id: { not: target.id },
           },
-          data: { status: 'DONE', doneAt: new Date() },
+          data: { status: 'SKIPPED' },
         });
 
         let heldCount = 0;

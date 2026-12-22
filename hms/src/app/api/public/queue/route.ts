@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { computeAvgMins, doctorActivityLabel, doctorStateBanner, formatBookedAt, isClinicPaused, isExpiredTrackDate, normalizeDoctorStatusOptions, opdOpenState, todayKey, type ShiftTimingsMap } from '@/lib/domain';
+import { computeAvgMins, doctorActivityLabel, doctorStateBanner, effectiveDoctorState, formatBookedAt, isClinicPaused, isExpiredTrackDate, normalizeDoctorStatusOptions, opdOpenState, todayKey, type ShiftTimingsMap } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 import { withDbRetry } from '@/lib/db-retry';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
     const [doctors, prefetchedTokens] = await Promise.all([
       db.doctor.findMany({
         where: { clinicId: clinic.id, isActive: true },
-        select: { id: true, name: true, specialty: true, consultationFee: true, defaultMins: true, doctorState: true, shifts: true },
+        select: { id: true, name: true, specialty: true, consultationFee: true, defaultMins: true, doctorState: true, doctorStateDateKey: true, shifts: true },
         orderBy: { createdAt: 'asc' },
       }),
       doctorIdParam
@@ -82,7 +82,8 @@ export async function GET(req: NextRequest) {
           })
         : Promise.resolve(null),
     ]);
-    const activeDoctor = doctors.find((d) => d.id === doctorIdParam) ?? doctors[0] ?? null;
+    const doctorsToday = doctors.map((d) => ({ ...d, doctorState: effectiveDoctorState(d.doctorState, d.doctorStateDateKey, dateKey) }));
+    const activeDoctor = doctorsToday.find((d) => d.id === doctorIdParam) ?? doctorsToday[0] ?? null;
     const tokens = prefetchedTokens && activeDoctor?.id === doctorIdParam
       ? prefetchedTokens
       : activeDoctor
@@ -114,7 +115,7 @@ export async function GET(req: NextRequest) {
         doctorStatusOptions,
       },
       doctorStatusOptions,
-      doctors,
+      doctors: doctorsToday,
       // Patient track label/banner in plain words (custom clinic label for
       // ward/not-started included); banner is null when the doctor is in OPD.
       activeDoctor: activeDoctor

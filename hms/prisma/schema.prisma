@@ -181,6 +181,7 @@ model Doctor {
   defaultMins     Int      @default(10)
   shifts          String[] @default(["Morning", "Evening"])
   doctorState     String   @default("in")
+  doctorStateDateKey String?
   isActive        Boolean  @default(true)
   createdAt       DateTime @default(now())
 

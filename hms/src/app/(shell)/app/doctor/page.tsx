@@ -46,7 +46,7 @@ export default function DoctorOpdConsolePage() {
 
   const { data, isLoading, isError, error, refetch } = useQuery<DoctorQueueResponse>({
     queryKey: ['queue', shift],
-    queryFn: () => fetchJson<DoctorQueueResponse>(`/api/queue?shift=${shift}`, { cache: 'no-store' }),
+    queryFn: () => fetchJson<DoctorQueueResponse>(`/api/queue?shift=${shift}&console=doctor`, { cache: 'no-store' }),
     refetchInterval: 4000,
   });
 
