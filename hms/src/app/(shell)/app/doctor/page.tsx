@@ -12,13 +12,14 @@ import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { padToken } from '@/lib/domain';
+import { normalizeDoctorStatusOptions, padToken, type DoctorStatusOption } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { usePermissions } from '@/lib/use-permissions';
 import { useQueueStream } from '@/lib/use-queue-stream';
 import { useAutoShift } from '@/lib/use-auto-shift';
 
 interface DoctorQueueResponse {
+  clinic?: { doctorStatusOptions?: DoctorStatusOption[] };
   dateKey: string;
   shift: string;
   currentUserId?: string;
@@ -33,13 +34,6 @@ interface DoctorQueueResponse {
     patient: { id: string; mrn: string; name: string; phone: string; age?: number | null; gender?: string };
   }>;
 }
-
-const DOC_STATES = [
-  { value: 'in', label: 'In OPD' },
-  { value: 'break', label: 'Break' },
-  { value: 'paused', label: 'Paused' },
-  { value: 'out', label: 'Out' },
-] as const;
 
 export default function DoctorOpdConsolePage() {
   const qc = useQueryClient();
@@ -64,6 +58,10 @@ export default function DoctorOpdConsolePage() {
     matchedDoctor ??
     data?.doctors?.[0];
   const canSwitchDoctor = (data?.doctors.length ?? 0) > 1 && (!matchedDoctor || data?.currentUserRole !== 'DOCTOR');
+  // Status buttons from this clinic's Super Admin options (see desk page).
+  const docStates = normalizeDoctorStatusOptions(data?.clinic?.doctorStatusOptions).filter(
+    (o) => o.enabled || o.value === doctor?.doctorState
+  );
   const tokens = (data?.tokens ?? []).filter((t) => !doctor || t.doctorId === doctor.id);
   const serving = tokens.find((t) => t.status === 'SERVING');
   const waiting = tokens.filter((t) => t.status === 'WAITING');
@@ -204,10 +202,11 @@ export default function DoctorOpdConsolePage() {
 
             {doctor && canUpdateQueue && (
               <div className="flex max-w-full flex-wrap items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
-                {DOC_STATES.map((st) => (
+                {docStates.map((st) => (
                   <button
                     key={st.value}
-                    disabled={actionMutation.isPending}
+                    disabled={actionMutation.isPending || !st.enabled}
+                    title={st.enabled ? undefined : 'Disabled for this clinic'}
                     onClick={() =>
                       actionMutation.mutate({
                         action: 'DOCTOR_STATE',
@@ -296,7 +295,7 @@ export default function DoctorOpdConsolePage() {
                   onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  Done
+                  Mark Done
                 </Button>
               )}
               {doctor && (
@@ -360,6 +359,16 @@ export default function DoctorOpdConsolePage() {
                     </TableCell>
                     {canUpdateQueue && (
                       <TableCell className="text-right space-x-1">
+                        {t.status === 'SERVING' && (
+                          <Button
+                            size="sm"
+                            variant="subtle"
+                            disabled={actionMutation.isPending}
+                            onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: t.id })}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Mark Done
+                          </Button>
+                        )}
                         {t.status === 'WAITING' && (
                           <>
                             <Button

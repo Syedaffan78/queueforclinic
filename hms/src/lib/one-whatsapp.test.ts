@@ -5,8 +5,9 @@ describe('one Send WhatsApp booking', () => {
   const desk = read('src/app/(shell)/app/desk/page.tsx');
   it('single green button books + sends welcome, payment pills track type', () => {
     expect(desk).toContain('onSubmit={(e) => handleEnqueueBooking(e, true)}');
-    expect(desk).toContain("(['CASH', 'UPI', 'CARD'] as const)");
-    expect(desk).toContain('Send WhatsApp · ${paymentMethod}');
+    expect(desk).toContain("{ label: 'Unpaid', method: null }");
+    expect(desk).toContain("{ label: 'Cash', method: 'CASH' }");
+    expect(desk).toContain("paymentStatus === 'PAID' ? paymentMethod : 'Unpaid'");
     expect(desk).not.toContain('Book +');
     expect(desk.match(/Send WhatsApp/g)).toHaveLength(3); // top button + list recovery + banner hint
   });

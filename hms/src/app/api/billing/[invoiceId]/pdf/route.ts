@@ -30,7 +30,10 @@ export async function GET(
     }
 
     const safeFilename = pdf.invoiceNo.replace(/[^A-Za-z0-9._-]/g, '_') || 'invoice';
-    return new NextResponse(new Uint8Array(pdf.buffer), {
+    // Exact byte view: pdf.buffer may be a pooled Buffer slice, and
+    // new Uint8Array(buffer) would ship pool junk before %PDF.
+    const bytes = new Uint8Array(pdf.buffer.buffer, pdf.buffer.byteOffset, pdf.buffer.byteLength);
+    return new NextResponse(bytes as BodyInit, {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',

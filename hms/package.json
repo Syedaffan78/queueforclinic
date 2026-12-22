@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "prisma generate && next build",
+    "build:prod": "prisma generate && prisma migrate deploy && next build",
     "postinstall": "prisma generate",
     "start": "next start",
     "lint": "next lint",
@@ -17,7 +18,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "backup": "node scripts/backup-export.mjs",
     "restore": "node scripts/backup-restore.mjs",
-    "backup:drill": "node scripts/backup-drill.mjs"
+    "backup:drill": "node scripts/backup-drill.mjs",
+    "proof:invoice": "tsx scripts/render-invoice-pdf-proof.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.4.0",

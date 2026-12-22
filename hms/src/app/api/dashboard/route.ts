@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { hasReportsPlan, todayKey } from '@/lib/domain';
+import { dayBoundsUtc, hasReportsPlan, todayKey } from '@/lib/domain';
 import { getEffectivePermissions, requireTenantSession, isDoctorRole } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 
@@ -23,14 +23,24 @@ export async function GET(req: NextRequest) {
     const dateKey = todayKey(clinic.timezone);
     const pinUnlocked = hasReportsPlan(clinic.plan) && isDoctorRole(user.role);
 
-    const [permissions, waitingCount, servingCount, doneCount, unpaidCount, revenueAgg, activeDoctors, recentLogs] =
+    const { start: dayStart, end: dayEnd } = dayBoundsUtc(dateKey, clinic.timezone);
+    const [permissions, waitingCount, servingCount, doneCount, unpaidCount, revenueAgg, totalRevenueAgg, activeDoctors, recentLogs] =
       await Promise.all([
         getEffectivePermissions(clinicId, user.role, user.id),
         db.queueToken.count({ where: { clinicId, dateKey, status: 'WAITING' } }),
         db.queueToken.count({ where: { clinicId, dateKey, status: 'SERVING' } }),
         db.queueToken.count({ where: { clinicId, dateKey, status: 'DONE' } }),
         pinUnlocked ? db.invoice.count({ where: { clinicId, status: { notIn: ['PAID', 'VOID'] } } }) : Promise.resolve(0),
-pinUnlocked ? db.invoice.aggregate({ where: { clinicId, status: 'PAID' }, _sum: { total: true } }) : Promise.resolve({ _sum: { total: null } }),
+        // Today's takings only (clinic-local day, by paidAt) — never all-time.
+        pinUnlocked
+          ? db.invoice.aggregate({
+              where: { clinicId, status: 'PAID', paidAt: { gte: dayStart, lt: dayEnd } },
+              _sum: { total: true },
+            })
+          : Promise.resolve({ _sum: { total: null } }),
+        pinUnlocked
+          ? db.invoice.aggregate({ where: { clinicId, status: 'PAID' }, _sum: { total: true } })
+          : Promise.resolve({ _sum: { total: null } }),
         db.doctor.count({ where: { clinicId, isActive: true } }),
         user.role === 'CLINIC_ADMIN'
           ? db.auditLog.findMany({
@@ -44,12 +54,19 @@ pinUnlocked ? db.invoice.aggregate({ where: { clinicId, status: 'PAID' }, _sum: 
 
     const roleMetrics: Record<
       string,
-      Array<{ label: string; value: string | number; href: string }>
+      Array<{ label: string; value: string | number; href: string; sublabel?: string }>
     > = {
       CLINIC_ADMIN: [
         { label: 'Today Tokens', value: waitingCount + servingCount + doneCount, href: '/app/desk' },
         { label: 'Active Doctors', value: activeDoctors, href: '/app/settings' },
-        pinUnlocked ? { label: 'Collected Revenue', value: `₹${revenueAgg._sum.total ?? 0}`, href: '/app/billing' } : { label: 'Revenue', value: 'Doctor login only', href: '/app/billing' },
+        pinUnlocked
+          ? {
+              label: 'Collected Today',
+              value: `₹${revenueAgg._sum.total ?? 0}`,
+              sublabel: `Total collected ₹${totalRevenueAgg._sum.total ?? 0}`,
+              href: '/app/billing',
+            }
+          : { label: 'Revenue', value: 'Doctor login only', href: '/app/billing' },
         pinUnlocked ? { label: 'Pending Bills', value: unpaidCount, href: '/app/billing' } : { label: 'Patient History', value: 'Doctor login only', href: '/app/patients' },
       ],
       RECEPTIONIST: [

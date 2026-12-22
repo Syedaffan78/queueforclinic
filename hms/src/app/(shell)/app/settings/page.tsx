@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -15,7 +15,7 @@ import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { isValidUpiId, MODULE_CATALOG, sanitizeDigits } from '@/lib/domain';
+import { isValidPhone10, isValidUpiId, MODULE_CATALOG, sanitizeDigits } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { usePermissions } from '@/lib/use-permissions';
 
@@ -54,8 +54,12 @@ export default function SettingsPage() {
     queryFn: () => fetchJson<SettingsResponse>('/api/settings', { cache: 'no-store' }),
   });
 
+  // Fill the profile form once. Later refetches (fee/permission saves
+  // invalidate settings) must never overwrite typed, unsaved edits.
+  const clinicFormInit = useRef(false);
   useEffect(() => {
-    if (data?.clinic) {
+    if (data?.clinic && !clinicFormInit.current) {
+      clinicFormInit.current = true;
       setClinicForm({
         name: data.clinic.name ?? '',
         phone: data.clinic.phone ?? '',
@@ -138,7 +142,7 @@ export default function SettingsPage() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="text-[20px] font-semibold">Role Permission Matrix</h2>
-                  <p className="text-[14px] text-[#707070]">Only enabled modules appear here.</p>
+                  <p className="text-[14px] text-[#707070]">Only enabled modules appear here. Billing, Analytics, Settings and shift timings are Doctor login only, so reception has no toggles for them.</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {ROLES.map((r) => (
@@ -167,7 +171,7 @@ export default function SettingsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {MODULE_CATALOG.filter((m) => enabledModules.has(m.key)).map((mod) => {
+                  {MODULE_CATALOG.filter((m) => enabledModules.has(m.key) && !(selectedRole === 'RECEPTIONIST' && (m.key === 'OPD_BILLING' || m.key === 'SETTINGS'))).map((mod) => {
                     const perm = (data?.rolePermissions ?? []).find(
                       (p) => p.role === selectedRole && p.moduleKey === mod.key
                     ) ?? { canRead: false, canCreate: false, canUpdate: false, canDelete: false };
@@ -307,12 +311,30 @@ export default function SettingsPage() {
               </div>
               <form
                 className="space-y-3"
+                onChange={() => setProfileSaved(false)}
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (clinicForm.name.trim().length < 2) {
+                    toast.error('Clinic name must be at least 2 characters.');
+                    return;
+                  }
+                  if (clinicForm.phone && !isValidPhone10(clinicForm.phone)) {
+                    toast.error('Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9), or leave it blank.');
+                    return;
+                  }
+                  if (!isValidUpiId(clinicForm.upiId)) {
+                    toast.error('Enter a valid UPI ID (like clinic@okaxis), or leave it blank.');
+                    return;
+                  }
                   setProfileSaved(false);
                   patch.mutate(
-                    { kind: 'CLINIC', ...clinicForm },
-                    { onSuccess: () => setProfileSaved(true) }
+                    { kind: 'CLINIC', ...clinicForm, name: clinicForm.name.trim() },
+                    {
+                      onSuccess: () => {
+                        setProfileSaved(true);
+                        toast.success('Clinic profile saved');
+                      },
+                    }
                   );
                 }}
               >
@@ -334,21 +356,23 @@ export default function SettingsPage() {
                   />
                 </div>
                 <div>
+                  <label htmlFor="clinic-upi" className="mb-1 block text-[12px] font-medium text-[#615d59]">UPI ID (optional)</label>
+                  <Input id="clinic-upi" value={clinicForm.upiId} onChange={(e) => setClinicForm({ ...clinicForm, upiId: e.target.value.trim() })} placeholder="clinic@okaxis" />
+                </div>
+                <div>
                   <label htmlFor="clinic-hours" className="mb-1 block text-[12px] font-medium text-[#615d59]">OPD Hours</label>
                   <Input id="clinic-hours" value={clinicForm.opdHours} onChange={(e) => setClinicForm({ ...clinicForm, opdHours: e.target.value })} />
                 </div>
-                {false && (
-                  <div className="flex items-center gap-3 pt-1">
-                    <Button type="submit" disabled={patch.isPending}>
-                      {patch.isPending ? 'Saving…' : 'Save Profile'}
-                    </Button>
-                    {profileSaved && (
-                      <span className="inline-flex items-center gap-1 text-[13px] font-medium text-emerald-700">
-                        <Check className="h-4 w-4" /> Saved
-                      </span>
-                    )}
-                  </div>
-                )}
+                <div className="flex items-center gap-3 pt-1">
+                  <Button type="submit" disabled={patch.isPending || !isClinicAdmin}>
+                    {patch.isPending ? 'Saving…' : 'Save Profile'}
+                  </Button>
+                  {profileSaved && (
+                    <span className="inline-flex items-center gap-1 text-[13px] font-medium text-emerald-700">
+                      <Check className="h-4 w-4" /> Saved
+                    </span>
+                  )}
+                </div>
               </form>
             </Card>
           </TabsContent>

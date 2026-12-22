@@ -84,7 +84,7 @@ export async function sendRenewalReminderEmail(
   if (!notice) return { sent: false, reason: 'not-due' };
 
   const { subject, html } = buildRenewalReminderEmail(params, notice);
-  const from = env.RESEND_FROM_EMAIL || 'QueueForClinic <onboarding@resend.dev>';
+  const from = env.RESEND_FROM_EMAIL || 'QueueForClinic <hello@tasweekind.com>';
 
   try {
     if (deps.send) {

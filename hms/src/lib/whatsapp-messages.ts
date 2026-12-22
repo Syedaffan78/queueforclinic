@@ -32,7 +32,7 @@ export interface WaMessageParams {
 /** First message: exactly 4 short lines, never repeated by Reminder. */
 export function welcomeMessage(p: WaMessageParams): string {
   return [
-    `Thank you for booking appointment in ${p.clinicName}`,
+    `Thank you for visiting ${p.clinicName}`,
     `Name: ${p.patientName}`,
     `Token: #${padToken(p.tokenNumber)}`,
     `Link: ${p.trackLink}`,

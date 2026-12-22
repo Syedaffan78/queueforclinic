@@ -35,6 +35,9 @@ export interface TrackStrings {
   nextSoon: string;
   waitSafe: string;
   queueOpen: string;
+  clinicClosed: string;
+  opensToday: (time: string) => string;
+  opensTomorrow: (time: string) => string;
   noActiveWait: string;
   callToBook: string;
   estWait: string;
@@ -42,8 +45,8 @@ export interface TrackStrings {
   seenToday: string;
   seen: string;
   yourToken: string;
-  tokenNotFound: string;
-  tokenNotFoundSub: string;
+  queuePausedNow: string;
+  callReceptionForHelp: string;
   tokenSkipped: string;
   metDoctor: string;
   metDoctorSub: string;
@@ -87,6 +90,9 @@ const en: TrackStrings = {
   nextSoon: 'Next token will be called soon',
   waitSafe: 'Please wait. Your token is safe.',
   queueOpen: 'Queue Open',
+  clinicClosed: 'Clinic is closed',
+  opensToday: (time) => `Next opening: Today ${time}`,
+  opensTomorrow: (time) => `Next opening: Tomorrow ${time}`,
   noActiveWait: 'No active wait',
   callToBook: 'Call reception to book a token',
   estWait: 'Est. Wait',
@@ -94,8 +100,8 @@ const en: TrackStrings = {
   seenToday: 'Seen Today',
   seen: 'Seen',
   yourToken: 'Your Token',
-  tokenNotFound: 'Token not found',
-  tokenNotFoundSub: 'This token is not in today’s queue. Please check with reception.',
+  queuePausedNow: 'Queue is paused right now',
+  callReceptionForHelp: 'Call the reception for help.',
   tokenSkipped: 'Skipped — check with reception',
   metDoctor: 'You have met the doctor',
   metDoctorSub: 'Get well soon. This link has expired.',
@@ -139,6 +145,9 @@ const hi: TrackStrings = {
   nextSoon: 'अगला टोकन जल्द बुलाया जाएगा',
   waitSafe: 'कृपया प्रतीक्षा करें। आपका टोकन सुरक्षित है।',
   queueOpen: 'कतार खुली है',
+  clinicClosed: 'क्लिनिक बंद है',
+  opensToday: (time) => `अगला खुलना: आज ${time}`,
+  opensTomorrow: (time) => `अगला खुलना: कल ${time}`,
   noActiveWait: 'कोई प्रतीक्षा नहीं',
   callToBook: 'टोकन बुक करने के लिए रिसेप्शन को कॉल करें',
   estWait: 'अनुमानित प्रतीक्षा',
@@ -146,8 +155,8 @@ const hi: TrackStrings = {
   seenToday: 'आज देखे गए',
   seen: 'देखा गया',
   yourToken: 'आपका टोकन',
-  tokenNotFound: 'टोकन नहीं मिला',
-  tokenNotFoundSub: 'यह टोकन आज की कतार में नहीं है। कृपया रिसेप्शन से पूछें।',
+  queuePausedNow: 'कतार अभी रुकी हुई है',
+  callReceptionForHelp: 'मदद के लिए रिसेप्शन को कॉल करें।',
   tokenSkipped: 'छूट गया — रिसेप्शन से पूछें',
   metDoctor: 'आप डॉक्टर से मिल चुके हैं',
   metDoctorSub: 'जल्दी ठीक हों। यह लिंक समाप्त हो गया है।',
@@ -191,6 +200,9 @@ const kn: TrackStrings = {
   nextSoon: 'ಮುಂದಿನ ಟೋಕನ್ ಶೀಘ್ರದಲ್ಲೇ ಕರೆಯಲಾಗುತ್ತದೆ',
   waitSafe: 'ದಯವಿಟ್ಟು ಕಾಯಿರಿ. ನಿಮ್ಮ ಟೋಕನ್ ಸುರಕ್ಷಿತವಾಗಿದೆ.',
   queueOpen: 'ಸರತಿ ತೆರೆದಿದೆ',
+  clinicClosed: 'ಕ್ಲಿನಿಕ್ ಮುಚ್ಚಿದೆ',
+  opensToday: (time) => `ಮುಂದಿನ ತೆರೆಯುವಿಕೆ: ಇಂದು ${time}`,
+  opensTomorrow: (time) => `ಮುಂದಿನ ತೆರೆಯುವಿಕೆ: ನಾಳೆ ${time}`,
   noActiveWait: 'ಕಾಯುವಿಕೆ ಇಲ್ಲ',
   callToBook: 'ಟೋಕನ್ ಬುಕ್ ಮಾಡಲು ರಿಸೆಪ್ಷನ್‌ಗೆ ಕರೆ ಮಾಡಿ',
   estWait: 'ಅಂದಾಜು ಕಾಯುವಿಕೆ',
@@ -198,8 +210,8 @@ const kn: TrackStrings = {
   seenToday: 'ಇಂದು ನೋಡಿದವರು',
   seen: 'ನೋಡಲಾಗಿದೆ',
   yourToken: 'ನಿಮ್ಮ ಟೋಕನ್',
-  tokenNotFound: 'ಟೋಕನ್ ಸಿಗಲಿಲ್ಲ',
-  tokenNotFoundSub: 'ಈ ಟೋಕನ್ ಇಂದಿನ ಸರತಿಯಲ್ಲಿ ಇಲ್ಲ. ದಯವಿಟ್ಟು ರಿಸೆಪ್ಷನ್‌ನಲ್ಲಿ ಕೇಳಿ.',
+  queuePausedNow: 'ಸರತಿ ಈಗ ನಿಂತಿದೆ',
+  callReceptionForHelp: 'ಸಹಾಯಕ್ಕಾಗಿ ರಿಸೆಪ್ಷನ್‌ಗೆ ಕರೆ ಮಾಡಿ.',
   tokenSkipped: 'ತಪ್ಪಿಹೋಗಿದೆ — ರಿಸೆಪ್ಷನ್‌ನಲ್ಲಿ ಕೇಳಿ',
   metDoctor: 'ನೀವು ವೈದ್ಯರನ್ನು ಭೇಟಿಯಾಗಿದ್ದೀರಿ',
   metDoctorSub: 'ಬೇಗ ಗುಣಮುಖರಾಗಿ. ಈ ಲಿಂಕ್ ಅವಧಿ ಮುಗಿದಿದೆ.',
@@ -243,6 +255,9 @@ const ur: TrackStrings = {
   nextSoon: 'اگلا ٹوکن جلد بلایا جائے گا',
   waitSafe: 'براہ کرم انتظار کریں۔ آپ کا ٹوکن محفوظ ہے۔',
   queueOpen: 'قطار کھلی ہے',
+  clinicClosed: 'کلینک بند ہے',
+  opensToday: (time) => `اگلا کھلنا: آج ${time}`,
+  opensTomorrow: (time) => `اگلا کھلنا: کل ${time}`,
   noActiveWait: 'کوئی انتظار نہیں',
   callToBook: 'ٹوکن بک کرنے کے لیے استقبالیہ کو کال کریں',
   estWait: 'متوقع انتظار',
@@ -250,8 +265,8 @@ const ur: TrackStrings = {
   seenToday: 'آج دیکھے گئے',
   seen: 'دیکھا گیا',
   yourToken: 'آپ کا ٹوکن',
-  tokenNotFound: 'ٹوکن نہیں ملا',
-  tokenNotFoundSub: 'یہ ٹوکن آج کی قطار میں نہیں ہے۔ براہ کرم استقبالیہ سے پوچھیں۔',
+  queuePausedNow: 'قطار اس وقت رکی ہوئی ہے',
+  callReceptionForHelp: 'مدد کے لیے استقبالیہ کو کال کریں۔',
   tokenSkipped: 'چھوٹ گیا — استقبالیہ سے پوچھیں',
   metDoctor: 'آپ ڈاکٹر سے مل چکے ہیں',
   metDoctorSub: 'جلد صحت یاب ہوں۔ یہ لنک ختم ہو گیا ہے۔',
@@ -295,6 +310,9 @@ const te: TrackStrings = {
   nextSoon: 'తదుపరి టోకెన్ త్వరలో పిలుస్తారు',
   waitSafe: 'దయచేసి వేచి ఉండండి. మీ టోకెన్ సురక్షితం.',
   queueOpen: 'క్యూ తెరిచి ఉంది',
+  clinicClosed: 'క్లినిక్ మూసివేయబడింది',
+  opensToday: (time) => `తదుపరి తెరవడం: ఈరోజు ${time}`,
+  opensTomorrow: (time) => `తదుపరి తెరవడం: రేపు ${time}`,
   noActiveWait: 'వేచి ఉండటం లేదు',
   callToBook: 'టోకెన్ బుక్ చేయడానికి రిసెప్షన్‌కు కాల్ చేయండి',
   estWait: 'అంచనా వేచి సమయం',
@@ -302,8 +320,8 @@ const te: TrackStrings = {
   seenToday: 'ఈరోజు చూసినవారు',
   seen: 'చూశారు',
   yourToken: 'మీ టోకెన్',
-  tokenNotFound: 'టోకెన్ కనబడలేదు',
-  tokenNotFoundSub: 'ఈ టోకెన్ ఈరోజు క్యూలో లేదు. దయచేసి రిసెప్షన్‌ను అడగండి.',
+  queuePausedNow: 'క్యూ ప్రస్తుతం ఆగి ఉంది',
+  callReceptionForHelp: 'సహాయం కోసం రిసెప్షన్‌కు కాల్ చేయండి.',
   tokenSkipped: 'దాటవేయబడింది — రిసెప్షన్‌ను అడగండి',
   metDoctor: 'మీరు వైద్యుడిని కలిశారు',
   metDoctorSub: 'త్వరగా కోలుకోండి. ఈ లింక్ గడువు ముగిసింది.',
@@ -347,6 +365,9 @@ const mr: TrackStrings = {
   nextSoon: 'पुढचा टोकन लवकरच बोलावला जाईल',
   waitSafe: 'कृपया थांबा. तुमचा टोकन सुरक्षित आहे.',
   queueOpen: 'रांग खुली आहे',
+  clinicClosed: 'क्लिनिक बंद आहे',
+  opensToday: (time) => `पुढचे उघडणे: आज ${time}`,
+  opensTomorrow: (time) => `पुढचे उघडणे: उद्या ${time}`,
   noActiveWait: 'प्रतीक्षा नाही',
   callToBook: 'टोकन बुक करण्यासाठी रिसेप्शनला कॉल करा',
   estWait: 'अंदाजे प्रतीक्षा',
@@ -354,8 +375,8 @@ const mr: TrackStrings = {
   seenToday: 'आज पाहिलेले',
   seen: 'पाहिले',
   yourToken: 'तुमचा टोकन',
-  tokenNotFound: 'टोकन सापडला नाही',
-  tokenNotFoundSub: 'हा टोकन आजच्या रांगेत नाही. कृपया रिसेप्शनला विचारा.',
+  queuePausedNow: 'रांग सध्या थांबलेली आहे',
+  callReceptionForHelp: 'मदतीसाठी रिसेप्शनला कॉल करा.',
   tokenSkipped: 'वगळला गेला — रिसेप्शनला विचारा',
   metDoctor: 'तुम्ही डॉक्टरांना भेटला आहात',
   metDoctorSub: 'लवकर बरे व्हा. ही लिंक संपली आहे.',

@@ -31,7 +31,7 @@ export async function middleware(req: NextRequest) {
   const role = token?.role as string | undefined;
   if (!token) {
     const loginUrl = new URL('/login', req.url);
-    loginUrl.searchParams.set('callbackUrl', pathname);
+    loginUrl.searchParams.set('callbackUrl', pathname + req.nextUrl.search);
     const res = NextResponse.redirect(loginUrl);
     res.headers.set('Content-Security-Policy', csp);
     return res;

@@ -200,6 +200,63 @@ export function formatOpdHoursFromShifts(shifts: Partial<ShiftTimingsMap> | null
   return parts.join(' · ') || 'OPD Closed';
 }
 
+export interface OpdOpenState {
+  closed: boolean;
+  nextOpening: { dayOffset: 0 | 1; shift: 'Morning' | 'Evening'; time: string } | null;
+}
+
+/**
+ * Patient-facing open/closed from the clinic's own shift timings (clinic tz).
+ * Outside every enabled shift the clinic is closed, even if doctorState was
+ * left on 'in'; nextOpening is the next enabled shift start, today or tomorrow.
+ */
+export function opdOpenState(
+  shifts: Partial<ShiftTimingsMap> | null | undefined,
+  now: Date = new Date(),
+  timezone = 'Asia/Kolkata'
+): OpdOpenState {
+  const merged = { ...DEFAULT_SHIFT_TIMINGS, ...(shifts ?? {}) };
+  const toMins = (hhmm: string) => {
+    const [h, m] = String(hhmm || '').split(':').map(Number);
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : NaN;
+  };
+  const slots = (['Morning', 'Evening'] as const)
+    .map((shift) => ({ shift, slot: merged[shift], start: toMins(merged[shift]?.start), end: toMins(merged[shift]?.end) }))
+    .filter((s) => s.slot?.enabled && Number.isFinite(s.start) && Number.isFinite(s.end) && s.end > s.start)
+    .sort((a, b) => a.start - b.start);
+  if (slots.length === 0) return { closed: true, nextOpening: null };
+  let mins: number;
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+    mins = Number(parts.find((x) => x.type === 'hour')?.value ?? 0) * 60 + Number(parts.find((x) => x.type === 'minute')?.value ?? 0);
+  } catch {
+    mins = now.getHours() * 60 + now.getMinutes();
+  }
+  if (slots.some((s) => mins >= s.start && mins < s.end)) return { closed: false, nextOpening: null };
+  const laterToday = slots.find((s) => s.start > mins);
+  const next = laterToday ?? slots[0];
+  return {
+    closed: true,
+    nextOpening: { dayOffset: laterToday ? 0 : 1, shift: next.shift, time: fmtTime12h(next.slot.start) },
+  };
+}
+
+/**
+ * Show the closed + next-opening view only outside shift hours AND when
+ * nothing is serving, nobody is waiting and nobody is on hold (SKIPPED).
+ * An active queue (doctor finishing up / started early, or patients still
+ * on hold) always wins over the clock.
+ */
+export function isTrackClosedView(state: OpdOpenState | null | undefined, servingToken: number | null, waitingCount: number, holdCount = 0): boolean {
+  if (!state?.closed) return false;
+  return !servingToken && waitingCount === 0 && holdCount === 0;
+}
+
+/** No "Your Turn"/"You Are Next" and no 0 wait while the doctor is not seeing patients or the clinic is closed. */
+export function trackWaitSuppressed(doctorState: string | null | undefined, closed: boolean): boolean {
+  return closed || (!!doctorState && doctorState !== 'in');
+}
+
 export function buildDefaultRolePermissions(clinicId: string) {
   const rows: Array<{
     clinicId: string;
@@ -345,6 +402,30 @@ export function todayKey(timeZone = 'Asia/Kolkata'): string {
   return dateKeyFor(new Date(), timeZone);
 }
 
+/** UTC [start, end) bounds of a clinic-local calendar day (dateKey in timeZone). */
+export function dayBoundsUtc(dateKey: string, timeZone = 'Asia/Kolkata'): { start: Date; end: Date } {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const guess = Date.UTC(y, m - 1, d);
+  // Offset of timeZone at the guessed instant: local wall time minus UTC.
+  const offsetMs = (utcMs: number): number => {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        hourCycle: 'h23',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+      }).formatToParts(new Date(utcMs));
+      const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+      return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) - utcMs;
+    } catch {
+      return 0;
+    }
+  };
+  let start = guess - offsetMs(guess);
+  start = guess - offsetMs(start); // settle across a DST edge
+  return { start: new Date(start), end: new Date(start + 24 * 60 * 60_000) };
+}
+
 /** Booked-at label: 12-04-2026 Wednesday 12:30pm (DD-MM-YYYY Weekday h:mmam/pm, clinic tz). */
 export function formatBookedAt(value: Date | string | null | undefined, timeZone = 'Asia/Kolkata'): string {
   if (!value) return '';
@@ -462,10 +543,110 @@ export function computeAvgMins(
   return Math.max(2, Math.round(recent.reduce((a, b) => a + b, 0) / recent.length));
 }
 
+/**
+ * Doctor status options, editable per clinic by Super Admin (label + on/off).
+ * Stored as Clinic.doctorStatusOptions Json. 'in' can never be disabled, so
+ * the doctor can always come back. Legacy paused/away/out keep working;
+ * 'away' is off by default (it was never a desk/doctor button).
+ */
+export type DoctorStatusValue = 'in' | 'ward' | 'break' | 'not-started' | 'paused' | 'away' | 'out';
+
+export interface DoctorStatusOption {
+  value: DoctorStatusValue;
+  label: string;
+  enabled: boolean;
+}
+
+export const DOCTOR_STATUS_VALUES: DoctorStatusValue[] = [
+  'in',
+  'ward',
+  'break',
+  'not-started',
+  'paused',
+  'away',
+  'out',
+];
+
+export const DEFAULT_DOCTOR_STATUS_OPTIONS: DoctorStatusOption[] = [
+  { value: 'in', label: 'In OPD', enabled: true },
+  { value: 'ward', label: 'In Ward', enabled: true },
+  { value: 'break', label: 'On Break', enabled: true },
+  { value: 'not-started', label: 'Not Started', enabled: true },
+  { value: 'paused', label: 'Paused', enabled: true },
+  { value: 'away', label: 'Away', enabled: false },
+  { value: 'out', label: 'Out', enabled: true },
+];
+
+/**
+ * Any stored/sent shape -> the full canonical list, in fixed order.
+ * Accepts the stored array of {value,label,enabled} or a map
+ * {ward: {label, enabled} | boolean}. Unknown/duplicate values are dropped,
+ * missing ones fall back to defaults, blank labels fall back to the default.
+ */
+export function normalizeDoctorStatusOptions(input: unknown): DoctorStatusOption[] {
+  const byValue = new Map<DoctorStatusValue, { label?: string; enabled?: boolean }>();
+  const put = (value: unknown, raw: unknown) => {
+    if (!DOCTOR_STATUS_VALUES.includes(value as DoctorStatusValue)) return;
+    const v = value as DoctorStatusValue;
+    if (byValue.has(v)) return;
+    if (typeof raw === 'boolean') byValue.set(v, { enabled: raw });
+    else if (raw && typeof raw === 'object') {
+      const o = raw as Record<string, unknown>;
+      byValue.set(v, {
+        label: typeof o.label === 'string' ? o.label : undefined,
+        enabled: typeof o.enabled === 'boolean' ? o.enabled : undefined,
+      });
+    } else byValue.set(v, {});
+  };
+  if (Array.isArray(input)) {
+    for (const item of input) {
+      if (item && typeof item === 'object') put((item as Record<string, unknown>).value, item);
+    }
+  } else if (input && typeof input === 'object') {
+    for (const [key, value] of Object.entries(input as Record<string, unknown>)) put(key, value);
+  }
+  return DEFAULT_DOCTOR_STATUS_OPTIONS.map((def) => {
+    const got = byValue.get(def.value);
+    return {
+      value: def.value,
+      label: got?.label?.trim().slice(0, 40) || def.label,
+      enabled: def.value === 'in' ? true : (got?.enabled ?? def.enabled),
+    };
+  });
+}
+
+export function doctorStatusOption(
+  options: unknown,
+  state: string | null | undefined
+): DoctorStatusOption | null {
+  return normalizeDoctorStatusOptions(options).find((o) => o.value === state) ?? null;
+}
+
+export function isDoctorStatusEnabled(options: unknown, state: string | null | undefined): boolean {
+  return doctorStatusOption(options, state)?.enabled ?? false;
+}
+
+export function enabledDoctorStatusOptions(options: unknown): DoctorStatusOption[] {
+  return normalizeDoctorStatusOptions(options).filter((o) => o.enabled);
+}
+
 /** Plain-words banner for patient pages when the doctor is not seeing patients. Null = doctor is in. */
-export function doctorStateBanner(state: string | null | undefined, doctorName?: string | null): string | null {
+export function doctorStateBanner(
+  state: string | null | undefined,
+  doctorName?: string | null,
+  options?: unknown
+): string | null {
   const name = doctorName?.trim() || 'Doctor';
+  const custom = options !== undefined ? doctorStatusOption(options, state) : null;
   switch (state) {
+    case 'ward':
+      return custom && custom.label !== 'In Ward'
+        ? `${name} · ${custom.label}. Please wait, your token is safe.`
+        : `${name} is in the ward right now. Please wait, your token is safe.`;
+    case 'not-started':
+      return custom && custom.label !== 'Not Started'
+        ? `${name} · ${custom.label}. Please wait, your token is safe.`
+        : `${name} has not started seeing patients yet. Please wait, your token is safe.`;
     case 'break':
       return `${name} is on a break. Please wait, your token is safe.`;
     case 'paused':
@@ -510,6 +691,16 @@ export function freshTrackDate(dt: string | null | undefined, today: string = to
   return dt === today ? dt : '';
 }
 
+/**
+ * A present-but-not-today dt is an expired link (410 view), never today.
+ * Callers must pass the RAW dt: freshTrackDate('') means today, so converting
+ * a stale dt to '' first would silently turn an old link into today's board.
+ * Missing dt is not expired (legacy links without dt mean today).
+ */
+export function isExpiredTrackDate(dt: string | null | undefined, today: string = todayKey()): boolean {
+  return !!dt && dt !== today;
+}
+
 export type TrackTokenState = 'none' | 'not-found' | 'waiting' | 'serving' | 'done' | 'skipped' | 'cancelled';
 
 /**
@@ -536,10 +727,16 @@ export function trackTokenView(
   return { state: 'waiting', peopleAhead };
 }
 
-/** Doctor activity pill on patient page — always visible, plain words. */
-export function doctorActivityLabel(state: string | null | undefined): string {
+/** Doctor activity pill on patient page — always visible, plain words. Clinic options give the custom label. */
+export function doctorActivityLabel(state: string | null | undefined, options?: unknown): string {
+  if (options !== undefined) {
+    const option = doctorStatusOption(options, state);
+    if (option) return option.label;
+  }
   switch (state) {
+    case 'ward': return 'In Ward';
     case 'break': return 'On Break';
+    case 'not-started': return 'Not Started';
     case 'paused': return 'Queue Paused';
     case 'away': return 'Away';
     case 'out': return 'Out';
@@ -558,6 +755,7 @@ export function trackHeroState(input: {
   seenToday: number;
   doctorState?: string | null;
   doctorName?: string | null;
+  doctorStatusOptions?: unknown;
 }): TrackHero {
   const name = input.doctorName?.trim() || 'Doctor';
   if (input.servingToken) {
@@ -566,9 +764,11 @@ export function trackHeroState(input: {
   if (input.doctorState && input.doctorState !== 'in') {
     return {
       kind: 'doctor-away',
-      label: `${name} · ${doctorActivityLabel(input.doctorState)}`,
-      big: doctorActivityLabel(input.doctorState),
-      sub: doctorStateBanner(input.doctorState, name) ?? 'Please wait, your token is safe.',
+      label: `${name} · ${doctorActivityLabel(input.doctorState, input.doctorStatusOptions)}`,
+      big: doctorActivityLabel(input.doctorState, input.doctorStatusOptions),
+      sub:
+        doctorStateBanner(input.doctorState, name, input.doctorStatusOptions) ??
+        'Please wait, your token is safe.',
     };
   }
   if (input.waitingCount > 0 && input.seenToday === 0) {

@@ -16,7 +16,7 @@ interface DashboardResponse {
   user: { name: string; role: string };
   clinic: { name: string; slug: string; plan: string };
   dateKey: string;
-  metrics: Array<{ label: string; value: string | number; href: string }>;
+  metrics: Array<{ label: string; value: string | number; href: string; sublabel?: string }>;
   permissions: Array<{ moduleKey: string; canRead: boolean }>;
   recentLogs: Array<{ id: string; action: string; entityType: string; createdAt: string }>;
 }
@@ -91,6 +91,9 @@ export default function RoleDashboardPage() {
                         className="h-4 w-4 text-[#0075de]"
                       />
                     </div>
+                    {m.sublabel && (
+                      <span className="mt-2 text-[13px] font-medium text-[#615d59] tabular-nums">{m.sublabel}</span>
+                    )}
                   </Card>
                 </Link>
               ))}

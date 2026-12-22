@@ -31,7 +31,7 @@ import { Input } from '@/components/ui/input';
 import { PhoneInput, type LookedUpPatient, type PatientFoundMeta } from '@/components/ui/phone-input';
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DEFAULT_SHIFT_TIMINGS, formatBookedAt, hasReportsPlan, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
+import { DEFAULT_SHIFT_TIMINGS, formatBookedAt, hasReportsPlan, isValidPaymentRef, isValidPhone10, normalizeDoctorStatusOptions, padToken, type DoctorStatusOption, type ShiftTimingsMap } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { useBookingQueue } from '@/lib/use-booking-queue';
 import { usePermissions } from '@/lib/use-permissions';
@@ -48,6 +48,7 @@ interface QueueResponse {
     dailyTokenCap: number;
     opdHours: string;
     shiftTimings?: ShiftTimingsMap;
+    doctorStatusOptions?: DoctorStatusOption[];
   };
   dateKey: string;
   shift: string;
@@ -71,11 +72,12 @@ interface QueueResponse {
     doctorId: string;
     patient: { id: string; mrn: string; name: string; phone: string; age?: number | null; gender?: string; isRevisit?: boolean };
     invoice?: {
-      id: string;
-      invoiceNo: string;
+      // Basic plan: status/method only (no invoice id/number/total leak).
+      id?: string;
+      invoiceNo?: string;
       status: string;
       paymentMethod: string | null;
-      total: number;
+      total?: number;
     } | null;
   }>;
 }
@@ -91,17 +93,10 @@ interface LastIssuedInfo {
   autoSent: boolean;
 }
 
-const DOC_STATES = [
-  { value: 'in', label: 'In OPD' },
-  { value: 'break', label: 'Break' },
-  { value: 'paused', label: 'Paused' },
-  { value: 'out', label: 'Out' },
-] as const;
-
 export default function ReceptionDeskPage() {
   const qc = useQueryClient();
   const [doctorId, setDoctorId] = useState('');
-  const { can, isDoctor, data: meData } = usePermissions();
+  const { can, isDoctor, isDoctorRole, data: meData } = usePermissions();
   const { shift, setShift } = useAutoShift(meData?.clinic?.shiftTimings, meData?.clinic?.timezone);
   const [queueFilter, setQueueFilter] = useState<'ACTIVE' | 'ON_HOLD' | 'DONE'>('ACTIVE');
   const [timingsOpen, setTimingsOpen] = useState(false);
@@ -116,8 +111,11 @@ export default function ReceptionDeskPage() {
   const [bloodGroup, setBloodGroup] = useState('');
   const [allergies, setAllergies] = useState('');
   const [notes, setNotes] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI' | 'CARD'>('CASH');
-  const [paymentStatus, setPaymentStatus] = useState<'PAID' | 'UNPAID'>('PAID');
+  const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'UPI' | 'CARD' | null>(null);
+  const [paymentStatus, setPaymentStatus] = useState<'PAID' | 'UNPAID'>('UNPAID');
+  const [paymentRef, setPaymentRef] = useState('');
+  const [markPaidPick, setMarkPaidPick] = useState<{ tokenId: string; method: 'UPI' | 'CARD' } | null>(null);
+  const [markPaidRef, setMarkPaidRef] = useState('');
   const [discount, setDiscount] = useState('0');
 
   const [lastIssued, setLastIssued] = useState<LastIssuedInfo | null>(null);
@@ -128,6 +126,10 @@ export default function ReceptionDeskPage() {
   // One pending WhatsApp window per booking job: rapid bookings never
   // close/steal each other's welcome window.
   const pendingWaRef = useRef(new Map<string, Window | null>());
+  const patientNameRef = useRef('');
+  const pickedPatientNameRef = useRef<string | null>(null);
+  useEffect(() => { patientNameRef.current = patientName; }, [patientName]);
+  useEffect(() => { pickedPatientNameRef.current = pickedPatientName; }, [pickedPatientName]);
   const [formError, setFormError] = useState<string>('');
   const [shiftDraft, setShiftDraft] = useState<ShiftTimingsMap>(DEFAULT_SHIFT_TIMINGS);
 
@@ -165,7 +167,9 @@ export default function ReceptionDeskPage() {
   const showBilling = hasReportsPlan(meData?.clinic?.plan);
   const canCreateQueue = can('OPD_QUEUE', 'canCreate');
   const canUpdateQueue = can('OPD_QUEUE', 'canUpdate');
-  const canUpdateTimings = can('SETTINGS', 'canUpdate');
+  // Shift timings: gate on the doctor role the settings API accepts
+  // (DOCTOR or CLINIC_ADMIN via requireDoctor), not the clinic-admin label.
+  const canUpdateTimings = isDoctorRole && can('SETTINGS', 'canUpdate');
 
   const matchedDoctor = data?.currentUserId
     ? data.doctors.find((d) => d.userId === data.currentUserId)
@@ -173,6 +177,12 @@ export default function ReceptionDeskPage() {
   const canSwitchDoctor = (data?.doctors.length ?? 0) > 1 && (!matchedDoctor || !isDoctor);
   const activeDocId = (!canSwitchDoctor && matchedDoctor ? matchedDoctor.id : doctorId) || matchedDoctor?.id || data?.doctors[0]?.id || '';
   const activeDoc = data?.doctors.find((d) => d.id === activeDocId);
+  // Status buttons come from this clinic's Super Admin options (labels +
+  // on/off, e.g. Ward off). A now-disabled current status stays visible
+  // (active, not tappable) so reception can see it and switch away.
+  const docStates = normalizeDoctorStatusOptions(data?.clinic?.doctorStatusOptions).filter(
+    (o) => o.enabled || o.value === activeDoc?.doctorState
+  );
   const canManageActiveDoc = canUpdateQueue && (!isDoctor || !matchedDoctor || matchedDoctor.id === activeDocId);
   const docTokens = (data?.tokens ?? []).filter((t) => t.doctorId === activeDocId);
   const serving = docTokens.find((t) => t.status === 'SERVING');
@@ -249,7 +259,13 @@ export default function ReceptionDeskPage() {
       return;
     }
     if (!isValidPhone10(patientPhone)) {
-      setFormError('Please enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).');
+      // Visible form error under the Send button, not just the inline
+      // phone-field hint (easy to miss after tapping Send).
+      setFormError(
+        patientPhone
+          ? 'Please enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).'
+          : 'Enter the patient mobile number.'
+      );
       return;
     }
     if (pickRequired) {
@@ -263,6 +279,14 @@ export default function ReceptionDeskPage() {
     const parsedAge = age ? Number(age) : null;
     if (parsedAge !== null && (!Number.isInteger(parsedAge) || parsedAge < 0 || parsedAge > 120)) {
       setFormError('Age must be a whole number between 0 and 120.');
+      return;
+    }
+    const cleanRef =
+      paymentStatus === 'PAID' && (paymentMethod === 'UPI' || paymentMethod === 'CARD')
+        ? paymentRef.trim()
+        : '';
+    if (cleanRef && (paymentMethod === 'UPI' || paymentMethod === 'CARD') && !isValidPaymentRef(paymentMethod, cleanRef)) {
+      setFormError('Enter a valid UTR / payment reference, or leave it blank.');
       return;
     }
     const parsedDiscount = Number(discount) || 0;
@@ -284,6 +308,7 @@ export default function ReceptionDeskPage() {
       shift,
       paymentMethod,
       paymentStatus,
+      paymentRef: cleanRef,
       discount: parsedDiscount,
     });
     if (sendWhatsApp) pendingWaRef.current.set(jobId, waWin);
@@ -298,6 +323,9 @@ export default function ReceptionDeskPage() {
     setBloodGroup('');
     setAllergies('');
     setNotes('');
+    setPaymentMethod(null);
+    setPaymentStatus('UNPAID');
+    setPaymentRef('');
     setDiscount('0');
     setShowMoreFields(false);
   };
@@ -316,7 +344,13 @@ export default function ReceptionDeskPage() {
       return res.json();
     },
     onSuccess: (res, payload) => {
-      if (payload.action === 'HOLD_AND_CALL_NEXT') {
+      if (payload.action === 'MARK_PAID') {
+        toast.success('Marked as paid');
+        setMarkPaidPick(null);
+        setMarkPaidRef('');
+      } else if (payload.action === 'UNDO_PAID') {
+        toast.success('Payment undone — now unpaid');
+      } else if (payload.action === 'HOLD_AND_CALL_NEXT') {
         if (res?.serving) {
           toast.success(`Previous placed On Hold · Now serving #${padToken(res.serving.tokenNumber)}`);
         } else {
@@ -337,6 +371,24 @@ export default function ReceptionDeskPage() {
             ...old,
             doctors: old.doctors.map((d) =>
               d.id === payload.doctorId ? { ...d, doctorState: String(payload.doctorState) } : d
+            ),
+          };
+        }
+        if (payload.action === 'MARK_PAID' || payload.action === 'UNDO_PAID') {
+          return {
+            ...old,
+            tokens: old.tokens.map((t) =>
+              t.id === payload.tokenId && t.invoice
+                ? {
+                    ...t,
+                    invoice: {
+                      ...t.invoice,
+                      status: payload.action === 'MARK_PAID' ? 'PAID' : 'UNPAID',
+                      paymentMethod:
+                        payload.action === 'MARK_PAID' ? String(payload.paymentMethod ?? '') : null,
+                    },
+                  }
+                : t
             ),
           };
         }
@@ -439,7 +491,24 @@ export default function ReceptionDeskPage() {
   };
 
   const handlePatientFound = (p: LookedUpPatient | null, meta?: PatientFoundMeta) => {
+    const typed = patientNameRef.current.trim();
+    const picked = pickedPatientNameRef.current;
     if (p) {
+      // Name typed by hand wins over an automatic lookup fill: never clear
+      // or overwrite it, and never attach the found person's health details
+      // to a different typed name. An explicit family pick still fills.
+      if (
+        meta?.auto &&
+        typed &&
+        typed.toLowerCase() !== p.name.trim().toLowerCase() &&
+        typed.toLowerCase() !== (picked ?? '').trim().toLowerCase()
+      ) {
+        setPickedPatientName(null);
+        setPickRequired(false);
+        clearHealthFields();
+        setPickerResetKey((k) => k + 1);
+        return;
+      }
       // Picked family member: fill exactly their details, clear the rest.
       setPickedPatientName(p.name);
       setPickRequired(false);
@@ -451,11 +520,15 @@ export default function ReceptionDeskPage() {
       return;
     }
     // No pick / family not chosen yet / new person / phone changed /
-    // lookup failed: never carry another person's name or health details.
+    // lookup failed: never carry another person's health details, and
+    // never clear a typed name — only a name that came from a pick clears.
+    const typedIsPick = Boolean(
+      picked && typed && typed.toLowerCase() === picked.trim().toLowerCase()
+    );
     setPickedPatientName(null);
     setPickRequired(Boolean(meta?.needsPick));
     clearHealthFields();
-    if (meta?.cleared || (meta?.newPerson && !meta.keepName)) setPatientName('');
+    if (typedIsPick) setPatientName('');
   };
 
   const handlePatientNameChange = (name: string) => {
@@ -559,10 +632,11 @@ export default function ReceptionDeskPage() {
           {activeDoc && canManageActiveDoc && (
             <div className="flex max-w-full flex-wrap items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
               <span className="min-w-0 truncate px-2 text-[11px] font-medium text-[#707070]">{activeDoc.name}:</span>
-              {DOC_STATES.map((st) => (
+              {docStates.map((st) => (
                 <button
                   key={st.value}
-                  disabled={actionMutation.isPending}
+                  disabled={actionMutation.isPending || !st.enabled}
+                  title={st.enabled ? undefined : 'Disabled for this clinic'}
                   onClick={() =>
                     actionMutation.mutate({
                       action: 'DOCTOR_STATE',
@@ -609,7 +683,7 @@ export default function ReceptionDeskPage() {
           <form className="space-y-3" onSubmit={(e) => handleEnqueueBooking(e, true)}>
             <div className="grid gap-2.5 sm:grid-cols-12 items-start">
               <div className="sm:col-span-4">
-                <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} resetSelectionKey={pickerResetKey} />
+                <PhoneInput value={patientPhone} onChange={(v) => { setPatientPhone(v); if (formError.includes('mobile number')) setFormError(''); }} onPatientFound={handlePatientFound} resetSelectionKey={pickerResetKey} showValidationMessage={false} />
               </div>
               <div className="sm:col-span-4">
                 <Input
@@ -620,28 +694,44 @@ export default function ReceptionDeskPage() {
                 />
               </div>
               <div className="sm:col-span-4 flex rounded-[10px] border border-black/[0.1] bg-[#f6f5f4] p-1">
-                {(['CASH', 'UPI', 'CARD'] as const).map((pm) => (
+                {([
+                  { label: 'Unpaid', method: null },
+                  { label: 'Cash', method: 'CASH' },
+                  { label: 'UPI', method: 'UPI' },
+                  { label: 'Card', method: 'CARD' },
+                ] as const).map((chip) => (
                   <button
-                    key={pm}
+                    key={chip.label}
                     type="button"
+                    aria-pressed={paymentMethod === chip.method}
                     onClick={() => {
-                      setPaymentMethod(pm);
-                      setPaymentStatus('PAID');
+                      setPaymentMethod(chip.method);
+                      setPaymentStatus(chip.method ? 'PAID' : 'UNPAID');
+                      if (chip.method !== 'UPI' && chip.method !== 'CARD') setPaymentRef('');
                     }}
                     className={`flex-1 rounded-[7px] py-1.5 text-[12px] font-semibold transition ${
-                      paymentMethod === pm && paymentStatus === 'PAID'
+                      paymentMethod === chip.method
                         ? 'bg-white text-[#111111] shadow-sm'
                         : 'text-[#615d59]'
                     }`}
                   >
-                    {pm}
+                    {chip.label}
                   </button>
                 ))}
               </div>
             </div>
+            {(paymentMethod === 'UPI' || paymentMethod === 'CARD') && (
+              <Input
+                placeholder="UTR / payment reference (optional)"
+                aria-label="UTR / payment reference (optional)"
+                value={paymentRef}
+                onChange={(e) => setPaymentRef(e.target.value)}
+                maxLength={64}
+              />
+            )}
             <Button type="submit" className="w-full px-2 text-[15px] bg-[#16a34a] text-white hover:bg-[#15803d]">
               <MessageCircle className="h-4 w-4" />
-              {`Send WhatsApp · ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
+              {`Send WhatsApp · ${paymentStatus === 'PAID' ? paymentMethod : 'Unpaid'} ₹${activeDoc?.consultationFee ?? 500}`}
             </Button>
 
             {showMoreFields && (
@@ -774,15 +864,16 @@ export default function ReceptionDeskPage() {
                     <Play className="h-4 w-4" />
                     {serving ? 'Done, call next' : 'Call next'}
                   </Button>
-                  {serving && waiting.length===0 && onHold.length===0 && (
+                  {serving && (
                     <Button
                       variant="subtle"
-                      aria-label="Complete current patient"
+                      aria-label="Mark Done"
                       title="Mark Done"
                       disabled={actionMutation.isPending}
                       onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
                     >
                       <CheckCircle2 className="h-4 w-4" />
+                      Mark Done
                     </Button>
                   )}
                 </div>
@@ -914,15 +1005,25 @@ export default function ReceptionDeskPage() {
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
                           {t.invoice ? (
-                            <a
-                              href={`/api/billing/${t.invoice.id}/pdf`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0075de] hover:underline"
-                            >
-                              <FileText className="h-3.5 w-3.5" />
-                              ₹{t.invoice.total} ({t.invoice.paymentMethod ?? t.invoice.status})
-                            </a>
+                            showBilling && t.invoice.id ? (
+                              <a
+                                href={`/api/billing/${t.invoice.id}/pdf`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0075de] hover:underline"
+                              >
+                                <FileText className="h-3.5 w-3.5" />
+                                ₹{t.invoice.total} ({t.invoice.status === 'PAID' ? t.invoice.paymentMethod ?? 'PAID' : t.invoice.status})
+                              </a>
+                            ) : (
+                              <span className="text-[12px] font-medium text-[#615d59]">
+                                {t.invoice.status === 'PAID'
+                                  ? `Paid${t.invoice.paymentMethod ? ` · ${t.invoice.paymentMethod}` : ''}`
+                                  : t.invoice.status === 'VOID'
+                                    ? 'Void'
+                                    : 'Unpaid'}
+                              </span>
+                            )
                           ) : (
                             <span className="text-[12px] text-[#707070]">—</span>
                           )}
@@ -990,6 +1091,99 @@ export default function ReceptionDeskPage() {
                               </Button>
                             </>
                           )}
+                          {canManageActiveDoc && t.status === 'SERVING' && (
+                            <Button
+                              size="sm"
+                              className="w-full"
+                              variant="subtle"
+                              disabled={actionMutation.isPending}
+                              onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: t.id })}
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Mark Done
+                            </Button>
+                          )}
+                          {canManageActiveDoc && t.invoice && t.invoice.status !== 'VOID' && t.status !== 'CANCELLED' && (
+                            t.invoice.status === 'PAID' ? (
+                              <Button
+                                size="sm"
+                                className="w-full"
+                                variant="ghost"
+                                disabled={actionMutation.isPending}
+                                onClick={() => actionMutation.mutate({ action: 'UNDO_PAID', tokenId: t.id })}
+                              >
+                                Undo paid
+                              </Button>
+                            ) : markPaidPick?.tokenId === t.id ? (
+                              <div className="space-y-1.5">
+                                <Input
+                                  placeholder="UTR (optional)"
+                                  aria-label="UTR / payment reference (optional)"
+                                  value={markPaidRef}
+                                  onChange={(e) => setMarkPaidRef(e.target.value)}
+                                  maxLength={64}
+                                  className="h-9 text-[12px]"
+                                />
+                                <div className="flex gap-1.5">
+                                  <Button
+                                    size="sm"
+                                    className="flex-1"
+                                    disabled={actionMutation.isPending}
+                                    onClick={() => {
+                                      const ref = markPaidRef.trim();
+                                      if (ref && !isValidPaymentRef(markPaidPick.method, ref)) {
+                                        toast.error('Enter a valid UTR / payment reference, or leave it blank.');
+                                        return;
+                                      }
+                                      actionMutation.mutate({
+                                        action: 'MARK_PAID',
+                                        tokenId: t.id,
+                                        paymentMethod: markPaidPick.method,
+                                        paymentRef: ref,
+                                      });
+                                    }}
+                                  >
+                                    {actionMutation.isPending ? 'Saving…' : `Paid · ${markPaidPick.method}`}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={actionMutation.isPending}
+                                    onClick={() => { setMarkPaidPick(null); setMarkPaidRef(''); }}
+                                  >
+                                    Cancel
+                                  </Button>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="space-y-1">
+                                <span className="block text-center text-[11px] font-medium text-[#707070]">Mark paid</span>
+                                <div className="flex gap-1">
+                                  {([
+                                    { label: 'Cash', method: 'CASH' },
+                                    { label: 'UPI', method: 'UPI' },
+                                    { label: 'Card', method: 'CARD' },
+                                  ] as const).map((chip) => (
+                                    <button
+                                      key={chip.method}
+                                      type="button"
+                                      disabled={actionMutation.isPending}
+                                      onClick={() => {
+                                        if (chip.method === 'CASH') {
+                                          actionMutation.mutate({ action: 'MARK_PAID', tokenId: t.id, paymentMethod: 'CASH', paymentRef: '' });
+                                        } else {
+                                          setMarkPaidPick({ tokenId: t.id, method: chip.method });
+                                          setMarkPaidRef('');
+                                        }
+                                      }}
+                                      className="flex-1 rounded-full border border-black/[0.12] bg-white px-1 py-1 text-[11px] font-semibold text-[#111111] hover:bg-[#f6f5f4] disabled:opacity-50"
+                                    >
+                                      {chip.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )
+                          )}
                           {waAction && (<a
                             href={waHref}
                             target="_blank"
@@ -1023,7 +1217,7 @@ export default function ReceptionDeskPage() {
                           <Badge variant="neutral">SYNCING</Badge>
                         </TableCell>
                         <TableCell>
-                          <span className="text-[12px] text-[#707070]">{job.payload.paymentMethod}</span>
+                          <span className="text-[12px] text-[#707070]">{job.payload.paymentStatus === 'PAID' ? job.payload.paymentMethod : 'Unpaid'}</span>
                         </TableCell>
                         <TableCell className="text-right text-[11px] text-[#707070]">Issuing…</TableCell>
                       </TableRow>

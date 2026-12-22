@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { computeAvgMins, formatBookedAt, freshTrackDate, isClinicPaused, todayKey } from '@/lib/domain';
+import { computeAvgMins, doctorActivityLabel, doctorStateBanner, formatBookedAt, isClinicPaused, isExpiredTrackDate, normalizeDoctorStatusOptions, opdOpenState, todayKey, type ShiftTimingsMap } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 import { withDbRetry } from '@/lib/db-retry';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -39,20 +39,34 @@ export async function GET(req: NextRequest) {
         renewsAt: true,
         graceDays: true,
         opdBookingOpen: true,
+        doctorStatusOptions: true,
       },
     }));
-    if (!clinic) return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
+    if (!clinic) return NextResponse.json({ error: 'Clinic queue unavailable', unavailableReason: 'unknown' }, { status: 404 });
+    const doctorStatusOptions = normalizeDoctorStatusOptions(clinic.doctorStatusOptions);
+    const publicClinic = { slug: clinic.slug, name: clinic.name, phone: clinic.phone, opdHours: clinic.opdHours, logoUrl: clinic.logoUrl ? `/api/public/clinic-logo?slug=${encodeURIComponent(clinic.slug)}` : '', brandColor: clinic.brandColor, doctorStatusOptions };
+    const opdState = opdOpenState(clinic.shiftTimings as Partial<ShiftTimingsMap> | null, new Date(), clinic.timezone);
+    // Old/future/hand-typed dt = expired link: 410 expired view, never
+    // today's board and never that day's tokens. Missing dt = today (legacy).
+    const rawDt = req.nextUrl.searchParams.get('dt') || '';
+    if (isExpiredTrackDate(rawDt, todayKey(clinic.timezone))) {
+      return NextResponse.json({
+        error: 'This link has expired.', expired: true, unavailableReason: 'expired',
+        clinic: publicClinic,
+        doctors: [], activeDoctor: null, doctorStatusOptions, dateKey: rawDt, shift, opdState,
+        servingToken: null, waitingCount: 0, holdCount: 0, seenToday: 0, avgWaitMin: 0, bookedAt: null, tokens: [],
+      }, { status: 410 });
+    }
     if (isClinicPaused(clinic)) {
       return NextResponse.json({
-        clinicPaused: true,
-        clinic: { slug: clinic.slug, name: clinic.name, phone: clinic.phone, opdHours: clinic.opdHours, logoUrl: clinic.logoUrl ? `/api/public/clinic-logo?slug=${encodeURIComponent(clinic.slug)}` : '', brandColor: clinic.brandColor },
-        doctors: [], activeDoctor: null, dateKey: todayKey(clinic.timezone), shift,
-        servingToken: null, waitingCount: 0, seenToday: 0, avgWaitMin: 0, bookedAt: null, tokens: [],
+        clinicPaused: true, unavailableReason: 'paused',
+        clinic: publicClinic,
+        doctors: [], activeDoctor: null, doctorStatusOptions, dateKey: todayKey(clinic.timezone), shift, opdState,
+        servingToken: null, waitingCount: 0, holdCount: 0, seenToday: 0, avgWaitMin: 0, bookedAt: null, tokens: [],
       });
     }
 
-    // Public board is today-only: past/future dt never enumerates history.
-    const dateKey = freshTrackDate(req.nextUrl.searchParams.get('dt') || '', todayKey(clinic.timezone));
+    const dateKey = todayKey(clinic.timezone);
     // Parallel: doctors and tokens (when doctor known) in one round-trip batch
     const [doctors, prefetchedTokens] = await Promise.all([
       db.doctor.findMany({
@@ -81,6 +95,7 @@ export async function GET(req: NextRequest) {
 
     const serving = tokens.find((t) => t.status === 'SERVING');
     const waitingCount = tokens.filter((t) => t.status === 'WAITING').length;
+    const holdCount = tokens.filter((t) => t.status === 'SKIPPED').length;
     const seenToday = tokens.filter((t) => t.status === 'DONE').length;
     const avgWaitMin = computeAvgMins(tokens, activeDoctor?.defaultMins ?? 10);
 
@@ -96,13 +111,25 @@ export async function GET(req: NextRequest) {
         opdHours: clinic.opdHours,
         shiftTimings: clinic.shiftTimings,
         opdBookingOpen: clinic.opdBookingOpen,
+        doctorStatusOptions,
       },
+      doctorStatusOptions,
       doctors,
-      activeDoctor,
+      // Patient track label/banner in plain words (custom clinic label for
+      // ward/not-started included); banner is null when the doctor is in OPD.
+      activeDoctor: activeDoctor
+        ? {
+            ...activeDoctor,
+            doctorStatusLabel: doctorActivityLabel(activeDoctor.doctorState, doctorStatusOptions),
+            doctorStatusBanner: doctorStateBanner(activeDoctor.doctorState, activeDoctor.name, doctorStatusOptions),
+          }
+        : null,
       dateKey,
       shift,
+      opdState,
       servingToken: serving?.tokenNumber ?? null,
       waitingCount,
+      holdCount,
       seenToday,
       avgWaitMin,
       bookedAt: (() => { const mine = tokens.find((t) => t.tokenNumber === Number(req.nextUrl.searchParams.get('token') || 0)); return mine ? formatBookedAt(mine.createdAt, clinic.timezone) : null; })(),

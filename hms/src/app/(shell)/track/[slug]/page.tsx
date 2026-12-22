@@ -13,7 +13,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { NumberOdometer } from '@/components/ui/number-odometer';
 import { QLogo } from '@/components/ui/q-logo';
 import { Skeleton } from '@/components/ui/skeleton';
-import { estimateWaitMins, formatEstWait, freshTrackDate, padToken, trackTokenView } from '@/lib/domain';
+import { estimateWaitMins, formatEstWait, isTrackClosedView, padToken, trackTokenView, trackWaitSuppressed } from '@/lib/domain';
 import {
   TRACK_LANGS,
   TRACK_LANG_STORAGE_KEY,
@@ -27,12 +27,16 @@ import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface PublicQueueData {
   clinicPaused?: boolean;
+  expired?: boolean;
+  unavailableReason?: 'paused' | 'expired' | 'unknown';
+  opdState?: { closed: boolean; nextOpening: { dayOffset: 0 | 1; shift: 'Morning' | 'Evening'; time: string } | null };
   clinic: { slug: string; name: string; phone: string; opdHours: string; logoUrl?: string; brandColor?: string };
   doctors: Array<{ id: string; name: string; specialty: string; doctorState: string }>;
   activeDoctor: { id: string; name: string; specialty: string; doctorState: string } | null;
   dateKey: string;
   servingToken: number | null;
   waitingCount: number;
+  holdCount?: number;
   seenToday: number;
   avgWaitMin: number;
   tokens: Array<{ t: number; s: string }>;
@@ -100,8 +104,9 @@ export default function PublicTrackPage() {
   const { slug } = useParams<{ slug: string }>();
   const search = useSearchParams();
   const myToken = Number(search.get('token') || search.get('t') || 0);
-  // Stale/hand-typed dates never scope the queue: only today counts.
-  const dt = freshTrackDate(search.get('dt') || '');
+  // Raw dt goes to the API untouched: a present-but-not-today dt is an
+  // expired link (410), never converted to ''/today here.
+  const dt = search.get('dt') || '';
   const doctorId = search.get('doctorId') || '';
   // Patient sees only their own shift from the link — no shift toggle.
   const shift: 'Morning' | 'Evening' = search.get('shift')?.toLowerCase() === 'evening' ? 'Evening' : 'Morning';
@@ -129,18 +134,20 @@ export default function PublicTrackPage() {
         `/api/public/queue?slug=${encodeURIComponent(slug)}&dt=${encodeURIComponent(dt)}&shift=${encodeURIComponent(shift)}&token=${myToken}${doctorId ? `&doctorId=${encodeURIComponent(doctorId)}` : ''}`,
         { cache: 'no-store' }
       );
+      // 410 = expired old-date link: body carries the expired view data.
+      if (res.status === 410) return res.json();
       if (!res.ok) throw Object.assign(new Error('Queue unavailable'), { status: res.status });
       return res.json();
     },
     // Cold wake-up may retry briefly; a 404 (bad slug) never will succeed.
-    retry: (failureCount, error) => (error as { status?: number }).status !== 404 && failureCount < 2,
+    retry: (failureCount, error) => ![404, 410].includes((error as { status?: number }).status ?? 0) && failureCount < 2,
     retryDelay: (attempt) => Math.min(500 * 2 ** attempt, 2000),
     staleTime: 0,
     refetchOnMount: 'always',
     refetchInterval: (query) => {
       const d = query.state.data as PublicQueueData | undefined;
       const mine = d?.tokens.find((x) => x.t === myToken);
-      if (d?.clinicPaused) return false;
+      if (d?.clinicPaused || d?.expired) return false;
       if (mine && (mine.s === 'DONE' || mine.s === 'CANCELLED')) return false;
       return query.state.error && !d ? false : 4000;
     },
@@ -182,30 +189,47 @@ export default function PublicTrackPage() {
     );
   }
 
-  const stateBanner = trackStateBanner(t, data.activeDoctor?.doctorState, data.activeDoctor?.name);
+  const closedView = isTrackClosedView(data.opdState, data.servingToken, data.waitingCount, data.holdCount ?? 0);
+  const nextOpeningLabel = data.opdState?.nextOpening
+    ? data.opdState.nextOpening.dayOffset === 0
+      ? t.opensToday(data.opdState.nextOpening.time)
+      : t.opensTomorrow(data.opdState.nextOpening.time)
+    : t.callReceptionHelp;
+  const stateBanner = closedView ? null : trackStateBanner(t, data.activeDoctor?.doctorState, data.activeDoctor?.name);
   // Spotlight/ahead/est-wait only when the token exists in today's queue.
   // Est. Wait = people ahead x avg per patient; not-found shows no fake wait.
-  // Expired clinic reuses the existing Token not found screen exactly.
-  const tokenView = data.clinicPaused ? { state: 'not-found' as const, peopleAhead: 0 } : trackTokenView(myToken, data.tokens, data.servingToken, data.waitingCount);
+  // Paused/expired clinic and invalid token reuse the same terminal screen
+  // design, but the wording is reason-specific: paused, expired link, or
+  // unknown token — never a missing-token message, never "paused" for all.
+  const tokenView = data.clinicPaused || data.expired ? { state: 'not-found' as const, peopleAhead: 0 } : trackTokenView(myToken, data.tokens, data.servingToken, data.waitingCount);
+  const unavailableReason = data.unavailableReason
+    ?? (data.clinicPaused ? 'paused' : data.expired ? 'expired' : tokenView.state === 'not-found' ? 'unknown' : null);
+  const unavailableHeading = unavailableReason === 'paused' ? t.queuePausedNow
+    : unavailableReason === 'expired' ? t.linkExpired
+    : t.queueNotAvailable;
+  const unavailableSub = unavailableReason === 'unknown' ? t.queueNotAvailableSub : t.callReceptionForHelp;
   const peopleAhead = tokenView.peopleAhead;
+  const waitSuppressed = trackWaitSuppressed(data.activeDoctor?.doctorState, closedView);
   const estWaitLabel =
     tokenView.state === 'done'
       ? t.seen
-      : tokenView.state === 'not-found' || tokenView.state === 'skipped' || tokenView.state === 'cancelled'
+      : waitSuppressed || tokenView.state === 'not-found' || tokenView.state === 'skipped' || tokenView.state === 'cancelled'
         ? '—'
         : formatEstWait(estimateWaitMins(peopleAhead, data.avgWaitMin));
   const doctorName = data.activeDoctor?.name?.trim() || 'Doctor';
-  const hero = data.servingToken
-    ? { kind: 'serving' as const, label: `${t.nowServing} · ${doctorName}`, big: padToken(data.servingToken), sub: '' }
+  const hero = closedView
+    ? { kind: 'closed' as const, label: doctorName, big: t.clinicClosed, sub: nextOpeningLabel }
     : data.activeDoctor?.doctorState && data.activeDoctor.doctorState !== 'in'
       ? { kind: 'away' as const, label: `${doctorName} · ${trackActivityLabel(t, data.activeDoctor.doctorState)}`, big: trackActivityLabel(t, data.activeDoctor.doctorState), sub: stateBanner ?? t.waitSafe }
-      : data.waitingCount > 0 && data.seenToday === 0
-        ? { kind: 'not-started' as const, label: doctorName, big: t.notStarted, sub: t.notStartedSub }
-        : data.waitingCount > 0
-          ? { kind: 'between' as const, label: doctorName, big: t.nextSoon, sub: t.waitSafe }
-          : { kind: 'empty' as const, label: `${doctorName} · ${t.queueOpen}`, big: t.noActiveWait, sub: t.callToBook };
-  const activity = trackActivityLabel(t, data.activeDoctor?.doctorState);
-  const doctorIn = !data.activeDoctor?.doctorState || data.activeDoctor.doctorState === 'in';
+      : data.servingToken
+        ? { kind: 'serving' as const, label: `${t.nowServing} · ${doctorName}`, big: padToken(data.servingToken), sub: '' }
+        : data.waitingCount > 0 && data.seenToday === 0
+          ? { kind: 'not-started' as const, label: doctorName, big: t.notStarted, sub: t.notStartedSub }
+          : data.waitingCount > 0
+            ? { kind: 'between' as const, label: doctorName, big: t.nextSoon, sub: t.waitSafe }
+            : { kind: 'empty' as const, label: `${doctorName} · ${t.queueOpen}`, big: t.noActiveWait, sub: t.callToBook };
+  const activity = closedView ? t.clinicClosed : trackActivityLabel(t, data.activeDoctor?.doctorState);
+  const doctorIn = !closedView && (!data.activeDoctor?.doctorState || data.activeDoctor.doctorState === 'in');
   const terminal = tokenView.state === 'done' || tokenView.state === 'cancelled' || tokenView.state === 'not-found';
 
   return (
@@ -278,7 +302,7 @@ export default function PublicTrackPage() {
                 ? lang === 'en'
                   ? <>You have <span className="text-[var(--color-token-green)]">met the doctor</span></>
                   : t.metDoctor
-                : tokenView.state === 'cancelled' ? t.tokenCancelled : t.tokenNotFound}
+                : tokenView.state === 'cancelled' ? t.tokenCancelled : unavailableHeading}
             </h2>
             {tokenView.state === 'done' ? (
               <>
@@ -289,7 +313,7 @@ export default function PublicTrackPage() {
               </>
             ) : (
               <p className="mx-auto mt-4 max-w-[320px] text-[16px] leading-relaxed text-[var(--color-graphite)]">
-                {tokenView.state === 'cancelled' ? t.tokenCancelledSub : t.tokenNotFoundSub}
+                {tokenView.state === 'cancelled' ? t.tokenCancelledSub : unavailableSub}
               </p>
             )}
             {data.bookedAt && tokenView.state !== 'not-found' && (
@@ -362,15 +386,15 @@ export default function PublicTrackPage() {
           <Card
             surface="white"
             className={`animate-reveal-mask flex items-center justify-between p-5 ${
-              tokenView.state === 'serving'
+              tokenView.state === 'serving' && !waitSuppressed
                 ? 'border-2 border-emerald-600 bg-emerald-500/5 animate-pulse-confirm'
-                : tokenView.state === 'waiting' && data.servingToken && myToken - data.servingToken === 1
+                : tokenView.state === 'waiting' && !waitSuppressed && data.servingToken && myToken - data.servingToken === 1
                 ? 'border-2 border-amber-500 bg-amber-500/5'
                 : ''
             }`}
           >
             <div className="flex items-center gap-3">
-              {tokenView.state === 'serving' && <ClinicMascot mood="celebrate" size="sm" />}
+              {tokenView.state === 'serving' && !waitSuppressed && <ClinicMascot mood="celebrate" size="sm" />}
               <div>
                 <p className="text-[12px] font-medium text-[var(--color-stone)]">
                   {t.yourToken} · {shift === 'Morning' ? t.morningShift : t.eveningShift}
@@ -383,14 +407,16 @@ export default function PublicTrackPage() {
             </div>
             <Badge
               variant={
-                tokenView.state === 'serving'
+                tokenView.state === 'serving' && !waitSuppressed
                   ? 'success'
-                  : tokenView.state === 'waiting' && data.servingToken && myToken - data.servingToken === 1
+                  : tokenView.state === 'waiting' && !waitSuppressed && data.servingToken && myToken - data.servingToken === 1
                   ? 'marigold'
                   : 'blue'
               }
             >
-              {tokenView.state === 'serving'
+              {waitSuppressed
+                ? activity
+                : tokenView.state === 'serving'
                 ? t.yourTurnNow
                 : tokenView.state === 'skipped'
                 ? t.tokenSkipped

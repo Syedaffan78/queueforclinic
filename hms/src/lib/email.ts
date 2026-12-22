@@ -86,7 +86,7 @@ export async function sendWelcomeEmail(params: WelcomeEmailParams): Promise<{ se
 
   try {
     const resend = new Resend(apiKey);
-    const from = process.env.RESEND_FROM_EMAIL || 'QueueForClinic <onboarding@resend.dev>';
+    const from = process.env.RESEND_FROM_EMAIL || 'QueueForClinic <hello@tasweekind.com>';
     const subject = params.isEmailUpdate
       ? `Email updated — ${params.hospitalName} (QueueForClinic)`
       : params.role === 'DOCTOR' && params.plan
@@ -125,7 +125,7 @@ export async function sendPasswordCodeEmail(params: {
   if (!apiKey) return { sent: false, configured: false };
   try {
     const resend = new Resend(apiKey);
-    const from = process.env.RESEND_FROM_EMAIL || 'QueueForClinic <onboarding@resend.dev>';
+    const from = process.env.RESEND_FROM_EMAIL || 'QueueForClinic <hello@tasweekind.com>';
     const { error } = await resend.emails.send({
       from,
       to: params.to,

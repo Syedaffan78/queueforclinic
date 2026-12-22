@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { InvoiceStatus, PaymentMethod } from '@prisma/client';
+import { PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { computeAvgMins, hasReportsPlan, isCloudApiEnabled, isPaymentEnabled, planEntitlements, todayKey } from '@/lib/domain';
+import { computeAvgMins, doctorStatusOption, hasReportsPlan, isCloudApiEnabled, isDoctorStatusEnabled, isPaymentEnabled, isValidPaymentRef, normalizeDoctorStatusOptions, planEntitlements, todayKey } from '@/lib/domain';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { allocateTokenTx } from '@/lib/queue';
@@ -28,8 +28,9 @@ const createTokenSchema = z.object({
   allergies: z.string().max(200).optional(),
   notes: z.string().max(200).optional(),
   shift: z.enum(['Morning', 'Evening']).optional(),
-  paymentMethod: z.nativeEnum(PaymentMethod).optional(),
-  paymentStatus: z.nativeEnum(InvoiceStatus).optional(),
+  paymentMethod: z.nativeEnum(PaymentMethod).nullable().optional(),
+  paymentStatus: z.enum(['PAID', 'UNPAID']).optional(),
+  paymentRef: z.string().trim().max(64).optional(),
   discount: z.number().int().min(0).max(50000).optional(),
 });
 
@@ -44,11 +45,15 @@ const patchQueueSchema = z.object({
     'RECALL',
     'DOCTOR_STATE',
     'TOGGLE_OPD_BOOKING',
+    'MARK_PAID',
+    'UNDO_PAID',
   ]),
+  paymentMethod: z.nativeEnum(PaymentMethod).optional(),
+  paymentRef: z.string().trim().max(64).optional(),
   tokenId: z.string().optional(),
   doctorId: z.string().optional(),
   shift: z.enum(['Morning', 'Evening']).optional(),
-  doctorState: z.enum(['in', 'break', 'paused', 'away', 'out']).optional(),
+  doctorState: z.enum(['in', 'ward', 'break', 'not-started', 'paused', 'away', 'out']).optional(),
   opdBookingOpen: z.boolean().optional(),
   holdPreceding: z.boolean().optional(),
   expectedServingId: z.string().nullable().optional(),
@@ -78,6 +83,7 @@ export async function GET(req: NextRequest) {
         countryCode: true,
         dailyTokenCap: true,
         plan: true,
+        doctorStatusOptions: true,
       },
     });
     const dateKey = todayKey(clinic.timezone);
@@ -129,7 +135,7 @@ export async function GET(req: NextRequest) {
     const firstVisitAt = new Map(firstVisits.map((f) => [f.patientId, f._min.createdAt?.getTime() ?? 0]));
     const reports = hasReportsPlan(clinic.plan);
     return NextResponse.json({
-      clinic: { ...clinic, dailyTokenCap: planEntitlements(clinic.plan).dailyTokenCap },
+      clinic: { ...clinic, doctorStatusOptions: normalizeDoctorStatusOptions(clinic.doctorStatusOptions), dailyTokenCap: planEntitlements(clinic.plan).dailyTokenCap },
       dateKey,
       shift,
       avgMins,
@@ -137,7 +143,13 @@ export async function GET(req: NextRequest) {
       tokens: tokens.map((t) => ({
         ...t,
         patient: { ...t.patient, isRevisit: t.createdAt.getTime() > (firstVisitAt.get(t.patientId) ?? 0) },
-        invoice: reports ? t.invoice : null,
+        // Basic has no Billing: expose payment status/method only, never
+        // the invoice id, number, total or source.
+        invoice: reports
+          ? t.invoice
+          : t.invoice
+            ? { status: t.invoice.status, paymentMethod: t.invoice.paymentMethod }
+            : null,
       })),
       currentUserId: user.id,
       currentUserRole: user.role,
@@ -171,7 +183,8 @@ export async function POST(req: NextRequest) {
       source: 'DESK',
       createInvoice: true,
       paymentMethod: d.paymentMethod ?? 'CASH',
-      paymentStatus: d.paymentStatus ?? 'PAID',
+      paymentStatus: d.paymentStatus ?? 'UNPAID',
+      paymentRef: d.paymentRef ?? '',
       discount: d.discount ?? 0,
     });
 
@@ -212,8 +225,13 @@ export async function POST(req: NextRequest) {
       })();
     }
 
+    const safeInvoice = hasReportsPlan(result.clinic.plan)
+      ? result.invoice
+      : result.invoice
+        ? { status: result.invoice.status, paymentMethod: result.invoice.paymentMethod }
+        : null;
     return NextResponse.json(
-      { ...result, whatsapp: { ...payload, autoSent: hasAutoBridge, messagingMode: isCloudApiEnabled(result.clinic) ? 'CLOUD_API' : 'WA_ME' } },
+      { ...result, invoice: safeInvoice, whatsapp: { ...payload, autoSent: hasAutoBridge, messagingMode: isCloudApiEnabled(result.clinic) ? 'CLOUD_API' : 'WA_ME' } },
       { status: 201 }
     );
   } catch (err) {
@@ -232,7 +250,7 @@ export async function PATCH(req: NextRequest) {
     const d = parsed.data;
     const clinic = await db.clinic.findUniqueOrThrow({
       where: { id: clinicId },
-      select: { timezone: true },
+      select: { timezone: true, doctorStatusOptions: true },
     });
     const dateKey = todayKey(clinic.timezone);
 
@@ -263,6 +281,15 @@ export async function PATCH(req: NextRequest) {
     if (d.action === 'DOCTOR_STATE' && d.doctorId && d.doctorState) {
       const denied = await assertDoctorOwns(d.doctorId, 'Doctors can only update their own OPD status.');
       if (denied) return denied;
+      // Super Admin can disable a status per clinic (e.g. In Ward): reject
+      // setting it, even if a stale page still shows the button.
+      if (!isDoctorStatusEnabled(clinic.doctorStatusOptions, d.doctorState)) {
+        const label = doctorStatusOption(clinic.doctorStatusOptions, d.doctorState)?.label ?? d.doctorState;
+        return NextResponse.json(
+          { error: `Doctor status "${label}" is disabled for this clinic.` },
+          { status: 400 }
+        );
+      }
       const updated = await db.doctor.updateMany({
         where: { id: d.doctorId, clinicId },
         data: { doctorState: d.doctorState },
@@ -348,7 +375,7 @@ export async function PATCH(req: NextRequest) {
         select: { id: true, doctorId: true, dateKey: true, shift: true, tokenNumber: true, status: true },
       });
       if (!target) {
-        return NextResponse.json({ error: 'Token not found.' }, { status: 404 });
+        return NextResponse.json({ error: 'Queue is paused right now. Call the reception for help.' }, { status: 404 });
       }
       if (target.status !== 'WAITING' && target.status !== 'SKIPPED') {
         return NextResponse.json({ error: 'Only waiting or on-hold tokens can be called.' }, { status: 409 });
@@ -438,6 +465,89 @@ export async function PATCH(req: NextRequest) {
             return ownDoc ? { doctorId: ownDoc.id } : null;
           })()
         : {};
+
+    if ((d.action === 'MARK_PAID' || d.action === 'UNDO_PAID') && d.tokenId) {
+      if (!doctorScopeWhere) {
+        return NextResponse.json({ error: 'Doctors can only update tokens in their own queue.' }, { status: 403 });
+      }
+      if (d.action === 'MARK_PAID' && !d.paymentMethod) {
+        return NextResponse.json({ error: 'Pick Cash, UPI or Card.' }, { status: 400 });
+      }
+      const method = d.paymentMethod ?? 'CASH';
+      // UTR is optional for UPI/Card, validated when given, cleared for Cash.
+      const ref = d.action === 'MARK_PAID' && (method === 'UPI' || method === 'CARD') ? (d.paymentRef ?? '').trim() : '';
+      if (ref && (method === 'UPI' || method === 'CARD') && !isValidPaymentRef(method, ref)) {
+        return NextResponse.json({ error: 'Enter a valid UTR / payment reference, or leave it blank.' }, { status: 400 });
+      }
+      const outcome = await db.$transaction(async (tx) => {
+        await acquireTxLock(tx, `queue:${clinicId}`);
+        const token = await tx.queueToken.findFirst({
+          // Today only: reception must not rewrite a past day's payment
+          // (historical invoices are doctor-only Billing territory).
+          where: { id: d.tokenId, clinicId, dateKey, ...doctorScopeWhere },
+          select: {
+            id: true,
+            invoice: {
+              select: { id: true, status: true, paymentMethod: true, paymentRef: true, paidAt: true },
+            },
+          },
+        });
+        if (!token?.invoice) return { error: 'Invoice not found for this token.', status: 404 as const };
+        if (token.invoice.status === 'VOID') return { error: 'This invoice is void and cannot be paid.', status: 409 as const };
+        if (d.action === 'UNDO_PAID' && token.invoice.status !== 'PAID') {
+          return { error: 'Only a paid invoice can be marked unpaid.', status: 409 as const };
+        }
+        if (d.action === 'MARK_PAID' && token.invoice.status === 'PAID') {
+          return { error: 'This invoice is already paid.', status: 409 as const };
+        }
+        if (ref) {
+          const duplicate = await tx.invoice.findFirst({
+            where: { clinicId, paymentRef: ref, id: { not: token.invoice.id } },
+            select: { id: true },
+          });
+          if (duplicate) {
+            return { error: 'This payment reference / UTR has already been used for another booking.', status: 409 as const };
+          }
+        }
+        const invoice =
+          d.action === 'UNDO_PAID'
+            ? await tx.invoice.update({
+                where: { id: token.invoice.id },
+                data: { status: 'UNPAID', paymentMethod: null, paymentRef: '', paidAt: null },
+                select: { id: true, status: true, paymentMethod: true, paymentRef: true },
+              })
+            : await tx.invoice.update({
+                where: { id: token.invoice.id },
+                data: { status: 'PAID', paymentMethod: method, paymentRef: ref, paidAt: new Date() },
+                select: { id: true, status: true, paymentMethod: true, paymentRef: true },
+              });
+        await tx.auditLog.create({
+          data: {
+            clinicId,
+            userId: user.id,
+            action: d.action === 'UNDO_PAID' ? 'UNDO_PAID' : 'MARK_PAID',
+            entityType: 'Invoice',
+            entityId: invoice.id,
+            metadata: {
+              tokenId: token.id,
+              paymentMethod: invoice.paymentMethod,
+              // Keep what UNDO_PAID erased (method/UTR/paidAt) auditable.
+              previous: {
+                status: token.invoice.status,
+                paymentMethod: token.invoice.paymentMethod,
+                paymentRef: token.invoice.paymentRef,
+                paidAt: token.invoice.paidAt?.toISOString() ?? null,
+              },
+            },
+          },
+        });
+        return { invoice };
+      });
+      if ('error' in outcome) {
+        return NextResponse.json({ error: outcome.error }, { status: outcome.status });
+      }
+      return NextResponse.json({ invoice: outcome.invoice });
+    }
 
     if (d.action === 'MARK_DONE' && d.tokenId) {
       if (!doctorScopeWhere) {

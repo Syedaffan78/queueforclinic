@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, Building2, KeyRound, Mail, Plus, Power, RefreshCw, ShieldCheck, Trash2, Upload, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -25,8 +25,10 @@ import {
   isValidSlug,
   isValidUpiId,
   MODULE_CATALOG,
+  normalizeDoctorStatusOptions,
   PLAN_ENTITLEMENTS,
   RECEPTIONIST_PRESETS,
+  type DoctorStatusOption,
   type ModulePermissionInput,
 } from '@/lib/domain';
 
@@ -42,6 +44,8 @@ const SPECIALTY_OPTIONS = [
   'Dental',
 ] as const;
 
+const INDIA_CITIES = 'Mumbai, Delhi, Bengaluru, Hyderabad, Ahmedabad, Chennai, Kolkata, Surat, Pune, Jaipur, Lucknow, Kanpur, Nagpur, Indore, Thane, Bhopal, Visakhapatnam, Pimpri-Chinchwad, Patna, Vadodara, Ghaziabad, Ludhiana, Agra, Nashik, Faridabad, Meerut, Rajkot, Kalyan-Dombivli, Vasai-Virar, Varanasi, Srinagar, Aurangabad, Dhanbad, Amritsar, Navi Mumbai, Allahabad, Ranchi, Howrah, Coimbatore, Jabalpur, Gwalior, Vijayawada, Jodhpur, Madurai, Raipur, Kota, Guwahati, Chandigarh, Solapur, Hubli-Dharwad, Mysuru, Tiruchirappalli, Bareilly, Aligarh, Tiruppur, Gurugram, Moradabad, Jalgaon, Bhubaneswar, Salem, Warangal, Guntur, Bhiwandi, Saharanpur, Gorakhpur, Bikaner, Amravati, Noida, Jamshedpur, Bhilai, Cuttack, Firozabad, Kochi, Nellore, Bhavnagar, Dehradun, Durgapur, Asansol, Rourkela, Nanded, Kolhapur, Ajmer, Akola, Gulbarga, Kalaburagi, Jamnagar, Ujjain, Loni, Siliguri, Jhansi, Ulhasnagar, Jammu, Sangli, Mangaluru, Erode, Belgaum, Ambattur, Tirunelveli, Malegaon, Gaya, Jalna, Udaipur, Maheshtala, Davanagere, Kozhikode, Kurnool, Rajamahendravaram, Bokaro, Ballari, Bidar, Raichur, Vijayapura, Shivamogga, Tumakuru, Hassan, Mandya, Udupi'.split(', ');
+const DEGREE_OPTIONS = ['MBBS','MD','MS','BDS','MDS','BAMS','BHMS','BUMS','General Physician','General Medicine','Pediatrics','Dermatology','Orthopedics','Gynecology','ENT','Cardiology','Dental','Diabetology','Neurology','Psychiatry','Ophthalmology','Urology','Nephrology','Pulmonology','Gastroenterology','Oncology','Radiology','Anesthesiology','Physiotherapy'];
 const FEE_PRESETS = [300, 400, 500, 600, 800, 1000] as const;
 const DURATION_OPTIONS = [5, 10, 15, 20, 30] as const;
 const ACCENT_SWATCHES = ['#0075de', '#0f766e', '#2563eb', '#7c3aed', '#db2777', '#ea580c'] as const;
@@ -74,6 +78,7 @@ interface ClinicRow {
   city?: string;
   paymentGatewayEnabled?: boolean;
   whatsappCloudApiEnabled?: boolean;
+  doctorStatusOptions?: DoctorStatusOption[];
   plan: 'BASIC' | 'PRO' | 'ULTRA';
   status: 'ACTIVE' | 'SUSPENDED';
   renewsAt: string;
@@ -150,6 +155,7 @@ export default function SuperAdminPage() {
   const [emailError, setEmailError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
   const [deleteError, setDeleteError] = useState('');
+  const [statusDraft, setStatusDraft] = useState<{ clinicId: string; options: DoctorStatusOption[] } | null>(null);
 
   const [form, setForm] = useState({
     name: '',
@@ -197,7 +203,7 @@ export default function SuperAdminPage() {
       }
       throw new Error(lastErr instanceof TypeError || lastErr?.name === 'TimeoutError' ? 'Connection slow — clinic not created, tap Create again' : lastErr?.message || 'Could not create clinic');
     },
-    onSuccess: (body) => { setCopyMessage(body.copyMessage || ''); qc.invalidateQueries({ queryKey: ['superadmin-clinics'] }); toast.success('Clinic ready — copy the message below'); },
+    onSuccess: (body) => { setCopyMessage(body.copyMessage || ''); setQuick({ name: '', city: '', address: '', doctorName: '', doctorSpecialty: 'General Physician', morningStart: '09:30', morningEnd: '13:00', eveningEnabled: true, eveningStart: '17:30', eveningEnd: '20:30', doctorFee: 500, doctorEmail: '', clinicEmail: '', logoUrl: '', receptionistName: '', whatsappNumber: '', plan: 'BASIC' }); qc.invalidateQueries({ queryKey: ['superadmin-clinics'] }); toast.success('Clinic ready — copy the message below'); },
     onError: (err: Error) => toast.error(err.message),
   });
 
@@ -211,6 +217,7 @@ export default function SuperAdminPage() {
   });
 
   const selected = (data?.clinics ?? []).find((c) => c.id === selectedId) ?? null;
+  useEffect(() => { setStatusDraft(null); }, [selectedId]);
   const renewalAttention = clinicsNeedingRenewalAttention(data?.clinics ?? []);
 
   const createMutation = useMutation({
@@ -286,7 +293,21 @@ export default function SuperAdminPage() {
       return res.json();
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['superadmin-clinics'] }),
+    onError: () => toast.error('Could not save. Please try again.'),
   });
+
+  const statusOptions = selected
+    ? statusDraft?.clinicId === selected.id
+      ? statusDraft.options
+      : normalizeDoctorStatusOptions(selected.doctorStatusOptions)
+    : [];
+  const updateStatusOption = (value: DoctorStatusOption['value'], patch: Partial<DoctorStatusOption>) => {
+    if (!selected) return;
+    setStatusDraft({
+      clinicId: selected.id,
+      options: statusOptions.map((o) => (o.value === value ? { ...o, ...patch } : o)),
+    });
+  };
 
   const updateReceptionistPerm = (
     idx: number,
@@ -354,10 +375,10 @@ export default function SuperAdminPage() {
           <p className="text-[13px] text-[#707070]">Fill hospital details, one submit creates separate Doctor + Reception logins, each gets own password mail, plus patient track link. Basic/Pro: wa.me, no payment. Ultra is coming soon.</p>
           <form className="grid gap-3 sm:grid-cols-3" onSubmit={(e) => { e.preventDefault(); if (quick.whatsappNumber && !isValidPhone10(quick.whatsappNumber)) { toast.error('Enter a valid Indian WhatsApp number (10 digits starting 6, 7, 8 or 9)'); return; } quickMutation.mutate(); }}>
             <Input placeholder="Clinic name *" value={quick.name} onChange={(e) => setQuick({ ...quick, name: e.target.value })} required />
-            <Input placeholder="City" value={quick.city} onChange={(e) => setQuick({ ...quick, city: e.target.value })} />
-            <Input placeholder="Address" value={quick.address} onChange={(e) => setQuick({ ...quick, address: e.target.value })} />
+            <Input placeholder="City" list="india-cities" value={quick.city} onChange={(e) => setQuick({ ...quick, city: e.target.value })} />
+            <datalist id="india-cities">{INDIA_CITIES.map(c=><option key={c} value={c} />)}</datalist><Input placeholder="Address" list="india-cities" value={quick.address} onChange={(e) => setQuick({ ...quick, address: e.target.value })} />
             <Input placeholder="Doctor name *" value={quick.doctorName} onChange={(e) => setQuick({ ...quick, doctorName: e.target.value })} required />
-            <Input placeholder="Speciality" value={quick.doctorSpecialty} onChange={(e) => setQuick({ ...quick, doctorSpecialty: e.target.value })} />
+            <span className="relative block"><Input placeholder="Doctor degree / speciality" list="degree-options" className="pr-8" value={quick.doctorSpecialty} onChange={(e) => setQuick({ ...quick, doctorSpecialty: e.target.value })} /><span aria-hidden className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-[#707070]">▾</span><datalist id="degree-options">{DEGREE_OPTIONS.map(c=><option key={c} value={c} />)}</datalist></span>
             <label className="grid gap-1 text-[12px] text-[#707070]">Morning start<Input type="time" value={quick.morningStart} onChange={(e) => setQuick({ ...quick, morningStart: e.target.value })} required /></label>
             <label className="grid gap-1 text-[12px] text-[#707070]">Morning end<Input type="time" value={quick.morningEnd} onChange={(e) => setQuick({ ...quick, morningEnd: e.target.value })} required /></label>
             <label className="flex items-center gap-2 text-[13px]"><Switch checked={quick.eveningEnabled} onCheckedChange={(v) => setQuick({ ...quick, eveningEnabled: v })} /> Evening shift</label>
@@ -1200,6 +1221,54 @@ export default function SuperAdminPage() {
                         <Switch aria-label={label} checked={selected.plan === 'ULTRA' && Boolean(val)} disabled={selected.plan !== 'ULTRA'} onCheckedChange={(checked) => patchMutation.mutate({ clinicId: selected.id, [key]: checked })} />
                       </div>
                     ))}
+                  </div>
+
+
+                  <div className="space-y-2.5">
+                    <p className="text-[12px] font-medium uppercase tracking-wider text-[#707070]">Doctor status options</p>
+                    <p className="text-[12px] text-[#707070]">
+                      Buttons on the reception desk + doctor pages, and the label patients see on the track page.
+                      Turn off In Ward if this clinic has no ward. Edit a label or toggle, then Save.
+                    </p>
+                    {statusOptions.map((opt) => (
+                      <div key={opt.value} className="flex items-center gap-3 rounded-[10px] border border-black/[0.08] bg-white p-3">
+                        <div className="min-w-0 flex-1">
+                          <Input
+                            aria-label={`Label for ${opt.value} doctor status`}
+                            value={opt.label}
+                            maxLength={40}
+                            onChange={(e) => updateStatusOption(opt.value, { label: e.target.value })}
+                          />
+                          <div className="mt-1 text-[11px] text-[#707070]">
+                            {opt.value}
+                            {opt.value === 'in' ? ' · always on' : ''}
+                          </div>
+                        </div>
+                        <Switch
+                          aria-label={`Show ${opt.label || opt.value} doctor status`}
+                          checked={opt.enabled}
+                          disabled={opt.value === 'in'}
+                          onCheckedChange={(checked) => updateStatusOption(opt.value, { enabled: checked })}
+                        />
+                      </div>
+                    ))}
+                    <Button
+                      size="sm"
+                      disabled={patchMutation.isPending || statusOptions.some((o) => !o.label.trim())}
+                      onClick={() =>
+                        patchMutation.mutate(
+                          { clinicId: selected.id, doctorStatusOptions: statusOptions },
+                          {
+                            onSuccess: () => {
+                              setStatusDraft(null);
+                              toast.success('Doctor status options saved');
+                            },
+                          }
+                        )
+                      }
+                    >
+                      {patchMutation.isPending ? 'Saving…' : 'Save status options'}
+                    </Button>
                   </div>
 
                   <div className="space-y-2.5">
