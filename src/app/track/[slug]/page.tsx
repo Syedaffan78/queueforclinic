@@ -11,6 +11,7 @@ import { Card } from '@/components/ui/card';
 import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { EmptyState } from '@/components/ui/empty-state';
 import { NumberOdometer } from '@/components/ui/number-odometer';
+import { QLogo } from '@/components/ui/q-logo';
 import { Skeleton } from '@/components/ui/skeleton';
 import { estimateWaitMins, formatEstWait, freshTrackDate, padToken, trackTokenView } from '@/lib/domain';
 import {
@@ -203,7 +204,8 @@ export default function PublicTrackPage() {
       {/* Apple-style Sticky Top Bar */}
       <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-[var(--color-pure-white)]/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-xl items-center justify-between gap-3 px-4">
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <QLogo className="h-6 w-6" />
             {data.clinic.logoUrl ? (
               <img
                 src={data.clinic.logoUrl}
@@ -224,12 +226,6 @@ export default function PublicTrackPage() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {data.clinic.phone ? (
-              <a href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`} aria-label={t.callReception} className={buttonVariants({ size: 'default', className: 'min-w-0 shrink px-3 min-[400px]:px-5' })}>
-                <Phone className="h-4 w-4 shrink-0" />
-                <span className="hidden truncate min-[400px]:inline">{t.callReception}</span>
-              </a>
-            ) : null}
             <LanguageMenu lang={lang} onConfirm={confirmLang} />
           </div>
         </div>
@@ -388,7 +384,7 @@ export default function PublicTrackPage() {
                 {data.tokens.map((t) => (
                   <span
                     key={t.t}
-                    className={`rounded-[10px] border px-2 py-2.5 text-center text-[14px] font-semibold tabular-nums ${
+                    className={`min-w-0 overflow-hidden rounded-[10px] border px-1 py-2.5 text-center text-[14px] font-semibold tabular-nums ${
                       t.s === 'SERVING'
                         ? 'border-[var(--color-token-green)] bg-[var(--color-token-green)] font-bold text-white'
                         : t.s === 'DONE' || t.s === 'SKIPPED'
@@ -398,8 +394,7 @@ export default function PublicTrackPage() {
                         : 'border-black/[0.06] bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]'
                     }`}
                   >
-                    {padToken(t.t)}
-                    {t.s === 'SERVING' ? ` · ${TRACK_STRINGS[lang].serving}` : ''}
+                    <span className="block">{padToken(t.t)}</span>{t.s === 'SERVING' ? <span className="block truncate text-[10px] leading-tight">{TRACK_STRINGS[lang].serving}</span> : null}
                   </span>
                 ))}
               </div>

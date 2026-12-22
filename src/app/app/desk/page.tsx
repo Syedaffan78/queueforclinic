@@ -135,6 +135,7 @@ export default function ReceptionDeskPage() {
     refetchInterval: 4000,
   });
 
+  useEffect(()=>{ if(lastIssued && data && !data.tokens.some(t=>t.id===lastIssued.tokenId && (t.status==='WAITING'||t.status==='SERVING'||t.status==='SKIPPED'))) setLastIssued(null); },[data,lastIssued]);
   useEffect(() => {
     if (!timingsOpen && data?.clinic?.shiftTimings) {
       setShiftDraft(data.clinic.shiftTimings);
@@ -169,6 +170,7 @@ export default function ReceptionDeskPage() {
     onSuccess: (res, job) => {
       const waUrl = res.whatsapp?.whatsappUrl ?? '';
       const autoSent = Boolean(res.whatsapp?.autoSent);
+      setWaSent((prev)=>{const next={...prev}; delete next[res.token.id]; try{localStorage.setItem('qfc-wa-sent',JSON.stringify(next));}catch{} return next;});
       if (autoSent) markWaSent(res.token.id);
       setLastIssued({
         tokenId: res.token.id,
@@ -517,12 +519,12 @@ export default function ReceptionDeskPage() {
 
         {/* 1-Click Inline Walk-in + Cash/UPI Invoice Bar */}
         {canCreateQueue && (
-        <Card surface="white" className="space-y-3">
+        <Card surface="white" className="space-y-3 bg-[#0075de] text-white">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-[#0075de]" />
+              <Zap className="h-4 w-4 text-white" />
               <span className="text-[14px] font-semibold">New patient</span>
-              <span className="text-[12px] text-[#707070]">
+              <span className="text-[12px] text-white/80">
                 Fee: ₹{activeDoc?.consultationFee ?? 500}
               </span>
             </div>
@@ -530,7 +532,7 @@ export default function ReceptionDeskPage() {
               <button
                 type="button"
                 onClick={() => setShowMoreFields((v) => !v)}
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0075de]"
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-white"
               >
                 {showMoreFields ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                 {showMoreFields ? 'Less' : 'Age / Gender / Notes'}
@@ -571,7 +573,7 @@ export default function ReceptionDeskPage() {
                 ))}
               </div>
               <div className="sm:col-span-3">
-                <Button type="submit" className="w-full">
+                <Button type="submit" className="w-full bg-white text-[#0075de] hover:bg-white/90">
                   {`Book + ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
                 </Button>
               </div>
@@ -719,7 +721,7 @@ export default function ReceptionDeskPage() {
                     <Play className="h-4 w-4" />
                     {serving ? 'Done, call next' : 'Call next'}
                   </Button>
-                  {serving && (
+                  {serving && waiting.length===0 && onHold.length===0 && (
                     <Button
                       variant="subtle"
                       aria-label="Complete current patient"
@@ -935,7 +937,7 @@ export default function ReceptionDeskPage() {
                               </Button>
                             </>
                           )}
-                          <a
+                          {t.status !== 'SERVING' && (<a
                             href={waHref}
                             target="_blank"
                             rel="noreferrer"
@@ -944,7 +946,7 @@ export default function ReceptionDeskPage() {
                             className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-normal break-words rounded-full bg-[#16a34a] px-3 py-2 text-center text-[13px] font-semibold leading-tight text-white"
                           >
                             <MessageCircle className="h-4 w-4 shrink-0" /> {waLabel}
-                          </a>
+                          </a>)}
                         </div></TableCell>
                       </TableRow>
                     );

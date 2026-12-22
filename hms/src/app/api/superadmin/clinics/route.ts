@@ -324,7 +324,7 @@ const emailsToCheck=[doctorEmail, clinicEmail];
 
     const trackUrl = `${origin}/track/${clinic.slug}`;
     const copyMessage = [
-      `Namaste ${d.doctorName}, your QueueForClinic is ready for ${clinic.name}.`,
+      `Welcome ${d.doctorName}, your QueueForClinic is ready for ${clinic.name}.`,
       `${clinic.name} Reception Desk: ${loginUrl}`,
       `Doctor login: ${doctorEmail} / ${doctorPassword}`,
       `Reception login: ${clinicEmail} / ${recPasswords[0]}`,

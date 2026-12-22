@@ -27,6 +27,7 @@ import {
 import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { QLogo } from '@/components/ui/q-logo';
 import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -143,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside
         className={cn(
           'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-black/[0.08] bg-[var(--color-pure-white)] transition-[width] duration-200 md:flex',
-          collapsed ? 'w-[72px]' : 'w-60'
+          collapsed ? 'w-[72px]' : 'w-60', isSuperAdmin && 'md:hidden'
         )}
       >
         {/* Brand Header */}
@@ -152,20 +153,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             href={isSuperAdmin ? '/superadmin' : '/app/dashboard'}
             className="flex min-w-0 items-center gap-2.5 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
           >
-            {data?.clinic?.logoUrl ? (
-              <img
-                src={data.clinic.logoUrl}
-                alt={data.clinic.name}
-                className="h-8 w-8 shrink-0 rounded-lg border border-black/[0.08] bg-white object-contain p-0.5"
-              />
-            ) : (
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-notion-blue)] text-[13px] font-bold text-white">
-                {(data?.clinic?.name ?? 'QF').slice(0, 2).toUpperCase()}
-              </span>
-            )}
+            <QLogo className="h-8 w-8" />
             {!collapsed && (
               <span className="flex min-w-0 items-center gap-1.5">
-                <span className="min-w-0 truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>
+                <span className="min-w-0"><span className="block truncate">{isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic'}</span>{isSuperAdmin && <span className="block text-[11px] font-medium text-[var(--color-stone)]">Super Admin</span>}</span>
                 {data?.clinic?.plan && <Badge variant="marigold" className="shrink-0 text-[10px]">{planLabel(data.clinic.plan)}</Badge>}
               </span>
             )}
@@ -330,9 +321,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Top Bar */}
-        <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-black/[0.08] bg-[var(--color-pure-white)]/90 px-4 backdrop-blur-md md:hidden">
+        <header className={`sticky top-0 z-40 flex h-16 items-center justify-between border-b border-black/[0.08] bg-[var(--color-pure-white)]/90 px-4 backdrop-blur-md ${isSuperAdmin ? '' : 'md:hidden'}`}>
           <div className="flex min-w-0 items-center gap-3">
-            <Button
+            {!isSuperAdmin && (<Button
               variant="subtle"
               size="icon"
               className="h-10 w-10 shrink-0"
@@ -340,12 +331,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={() => setMobileOpen(true)}
             >
               <Menu className="h-4 w-4" />
-            </Button>
+            </Button>)}
             <Link
               href={isSuperAdmin ? '/superadmin' : '/app/dashboard'}
               className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
             >
-              <span className="min-w-0 truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>
+              {isSuperAdmin && <QLogo className="h-8 w-8" />}
+              <span className="min-w-0">
+                <span className="block truncate">{isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic'}</span>
+                {isSuperAdmin && <span className="block text-[11px] font-medium text-[var(--color-stone)]">Super Admin</span>}
+              </span>
               {data?.clinic?.plan && <Badge variant="marigold" className="shrink-0 text-[10px]">{planLabel(data.clinic.plan)}</Badge>}
             </Link>
           </div>
@@ -355,8 +350,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="shrink-0"
             onClick={() => signOut({ callbackUrl: '/login' })}
           >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign out
+            {isSuperAdmin ? <Power className="h-4 w-4" /> : <LogOut className="h-3.5 w-3.5" />}
+            {isSuperAdmin ? '' : 'Sign out'}
           </Button>
         </header>
 
