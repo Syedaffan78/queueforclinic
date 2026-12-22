@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
-import { Activity, Check, Clock, Menu, Phone, X } from 'lucide-react';
+import { Activity, Calendar, Check, Clock, Heart, Menu, Phone, X } from 'lucide-react';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -136,7 +136,12 @@ export default function PublicTrackPage() {
     retryDelay: (attempt) => Math.min(500 * 2 ** attempt, 2000),
     staleTime: 0,
     refetchOnMount: 'always',
-    refetchInterval: (query) => (query.state.error && !query.state.data ? false : 4000),
+    refetchInterval: (query) => {
+      const d = query.state.data as PublicQueueData | undefined;
+      const mine = d?.tokens.find((x) => x.t === myToken);
+      if (mine && (mine.s === 'DONE' || mine.s === 'CANCELLED')) return false;
+      return query.state.error && !d ? false : 4000;
+    },
   });
 
   if (isLoading) {
@@ -198,47 +203,43 @@ export default function PublicTrackPage() {
           : { kind: 'empty' as const, label: `${doctorName} · ${t.queueOpen}`, big: t.noActiveWait, sub: t.callToBook };
   const activity = trackActivityLabel(t, data.activeDoctor?.doctorState);
   const doctorIn = !data.activeDoctor?.doctorState || data.activeDoctor.doctorState === 'in';
+  const terminal = tokenView.state === 'done' || tokenView.state === 'cancelled' || tokenView.state === 'not-found';
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} lang={lang} className="min-h-screen bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]">
+    <div dir={isRtl ? 'rtl' : 'ltr'} lang={lang} className={`min-h-screen text-[var(--color-charcoal)] ${terminal ? "bg-[var(--color-pure-white)]" : "bg-[var(--color-paper-warmth)]"}`}>
       {/* Apple-style Sticky Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-[var(--color-pure-white)]/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-xl items-center justify-between gap-3 px-4">
+      <header className={terminal ? "bg-[var(--color-pure-white)]" : "sticky top-0 z-40 border-b border-black/[0.06] bg-[var(--color-pure-white)]/85 backdrop-blur-md"}>
+        <div className={`mx-auto flex max-w-xl items-center justify-between gap-3 px-4 ${terminal ? "h-[72px]" : "h-16"}`}>
           <div className="flex min-w-0 items-center gap-2.5">
-            <QLogo className="h-6 w-6" />
+            {!terminal && <QLogo className="h-6 w-6" />}
             {data.clinic.logoUrl ? (
               <img
                 src={data.clinic.logoUrl}
                 alt={data.clinic.name}
-                className="h-9 w-9 shrink-0 rounded-xl border border-black/[0.08] bg-white object-contain p-0.5"
+                className={`${terminal ? "h-11 w-11 rounded-[10px]" : "h-9 w-9 rounded-xl"} shrink-0 border border-black/[0.08] bg-white object-contain p-0.5`}
               />
             ) : (
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-notion-blue)] text-[12px] font-bold text-white">
+              <span className={`flex shrink-0 items-center justify-center bg-[var(--color-notion-blue)] font-bold text-white ${terminal ? "h-11 w-11 rounded-[10px] text-[14px]" : "h-9 w-9 rounded-xl text-[12px]"}`}>
                 {data.clinic.name.slice(0, 2).toUpperCase()}
               </span>
             )}
             <div className="min-w-0">
-              <h1 className="truncate text-[16px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]">
+              <h1 className={`truncate tracking-[-0.015em] text-[var(--color-ink-black)] ${terminal ? "text-[26px] font-bold" : "text-[16px] font-semibold"}`}>
                 {data.clinic.name}
               </h1>
-              <p className="truncate text-[11px] text-[var(--color-stone)]">{data.clinic.opdHours}</p>
+              {!terminal && <p className="truncate text-[11px] text-[var(--color-stone)]">{data.clinic.opdHours}</p>}
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            {data.clinic.phone ? (
-              <a href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`} aria-label={t.callReception} className={buttonVariants({ size: 'default', className: 'min-w-0 shrink px-3 min-[400px]:px-5' })}>
-                <Phone className="h-4 w-4 shrink-0" />
-                <span className="hidden truncate min-[400px]:inline">{t.callReception}</span>
-              </a>
-            ) : null}
             <LanguageMenu lang={lang} onConfirm={confirmLang} />
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-xl space-y-4 px-4 py-6">
-        {/* Own shift only (read-only) + Live Indicator */}
+        {/* Own shift only (read-only) + Live Indicator — never on terminal screens */}
+        {!terminal && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-[var(--color-pure-white)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--color-graphite)]">
             {shift === 'Morning' ? t.morningShift : t.eveningShift}
@@ -251,19 +252,49 @@ export default function PublicTrackPage() {
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">{t.live}</span>
           </span>
         </div>
+        )}
 
-        {(tokenView.state === 'done' || tokenView.state === 'cancelled' || tokenView.state === 'not-found') ? (
-          <Card surface="white" className="animate-reveal-mask space-y-3 p-6 text-center">
-            <ClinicMascot mood={tokenView.state === 'done' ? 'celebrate' : 'search'} size="md" className="mx-auto" />
-            <p className="text-[12px] font-medium text-[var(--color-stone)]">{t.yourToken} · {shift === 'Morning' ? t.morningShift : t.eveningShift} · #{padToken(myToken)}</p>
-            <h2 className="text-[24px] font-semibold leading-snug text-[var(--color-ink-black)]">
-              {tokenView.state === 'done' ? t.metDoctor : tokenView.state === 'cancelled' ? t.tokenCancelled : t.tokenNotFound}
+        {terminal ? (
+          <section className="animate-reveal-mask px-1 pb-2 pt-8 text-center">
+            <div className="relative mx-auto w-fit">
+              <ClinicMascot mood={tokenView.state === 'done' ? 'celebrate' : 'search'} size="lg" className="h-[168px] w-[168px]" />
+              {tokenView.state === 'done' && (
+                <span className="absolute bottom-4 right-1 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--color-token-green)] text-white ring-4 ring-white">
+                  <Check className="h-7 w-7" strokeWidth={3} />
+                </span>
+              )}
+            </div>
+            {tokenView.state !== 'not-found' && (
+              <p className="mt-5 flex items-center justify-center gap-3">
+                <span className="text-[19px] font-medium text-[var(--color-graphite)]">{t.yourToken}</span>
+                <span className="rounded-full bg-[var(--color-token-mint)] px-4 py-1 text-[22px] font-bold tabular-nums text-[var(--color-token-green)]">#{padToken(myToken)}</span>
+              </p>
+            )}
+            <h2 className="mx-auto mt-5 max-w-[360px] text-[29px] min-[400px]:text-[32px] font-bold leading-[1.15] tracking-[-0.02em] text-[var(--color-ink-black)]">
+              {tokenView.state === 'done'
+                ? lang === 'en'
+                  ? <>You have <span className="text-[var(--color-token-green)]">met the doctor</span></>
+                  : t.metDoctor
+                : tokenView.state === 'cancelled' ? t.tokenCancelled : t.tokenNotFound}
             </h2>
-            <p className="text-[15px] text-[var(--color-graphite)]">
-              {tokenView.state === 'done' ? t.metDoctorSub : tokenView.state === 'cancelled' ? t.tokenCancelledSub : t.tokenNotFoundSub}
-            </p>
-            {data.bookedAt && tokenView.state !== 'not-found' && <p className="break-words text-[13px] font-medium text-[var(--color-graphite)]">{data.bookedAt}</p>}
-          </Card>
+            {tokenView.state === 'done' ? (
+              <>
+                <p className="mx-auto mt-5 flex w-fit items-center gap-2.5 rounded-full bg-[var(--color-token-mint)] px-6 py-2.5 text-[22px] font-semibold text-[var(--color-token-green)]">
+                  <Heart className="h-6 w-6 shrink-0" /> {t.getWellSoon}
+                </p>
+                <p className="mt-5 text-[17px] text-[var(--color-graphite)]">{t.linkExpired}</p>
+              </>
+            ) : (
+              <p className="mx-auto mt-4 max-w-[320px] text-[16px] leading-relaxed text-[var(--color-graphite)]">
+                {tokenView.state === 'cancelled' ? t.tokenCancelledSub : t.tokenNotFoundSub}
+              </p>
+            )}
+            {data.bookedAt && tokenView.state !== 'not-found' && (
+              <p className="mt-4 flex items-center justify-center gap-2 text-[16px] font-medium text-[var(--color-graphite)]">
+                <Calendar className="h-5 w-5 shrink-0" /> <span className="break-words">{data.bookedAt}</span>
+              </p>
+            )}
+          </section>
         ) : (<>
         {stateBanner && (
           <div
@@ -390,7 +421,7 @@ export default function PublicTrackPage() {
                 {data.tokens.map((t) => (
                   <span
                     key={t.t}
-                    className={`rounded-[10px] border px-2 py-2.5 text-center text-[14px] font-semibold tabular-nums ${
+                    className={`min-w-0 overflow-hidden rounded-[10px] border px-1 py-2.5 text-center text-[14px] font-semibold tabular-nums ${
                       t.s === 'SERVING'
                         ? 'border-[var(--color-token-green)] bg-[var(--color-token-green)] font-bold text-white'
                         : t.s === 'DONE' || t.s === 'SKIPPED'
@@ -400,8 +431,7 @@ export default function PublicTrackPage() {
                         : 'border-black/[0.06] bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]'
                     }`}
                   >
-                    {padToken(t.t)}
-                    {t.s === 'SERVING' ? ` · ${TRACK_STRINGS[lang].serving}` : ''}
+                    <span className="block">{padToken(t.t)}</span>{t.s === 'SERVING' ? <span className="block truncate text-[10px] leading-tight">{TRACK_STRINGS[lang].serving}</span> : null}
                   </span>
                 ))}
               </div>
@@ -411,13 +441,28 @@ export default function PublicTrackPage() {
 
         </>)}
         {data.clinic.phone && (
-          <div className="pt-1">
+          <div className={terminal ? 'pt-6' : 'pt-1'}>
             <a
               href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`}
-              className={buttonVariants({ size: 'lg', className: 'h-auto w-full min-w-0 min-h-[52px] whitespace-normal px-4 py-3 text-center text-[15px] leading-snug' })}
+              className={terminal
+                ? 'flex w-full items-center gap-3 rounded-full bg-[var(--color-token-green)] px-6 py-4 text-white'
+                : buttonVariants({ size: 'lg', className: 'h-auto w-full min-w-0 min-h-[52px] whitespace-normal px-4 py-3 text-center text-[15px] leading-snug' })}
             >
-              <Phone className="h-4 w-4 shrink-0" />
-              <span className="min-w-0 whitespace-normal break-words">{t.callReceptionHelp} · {data.clinic.phone}</span>
+              {terminal ? (
+                <>
+                  <Phone className="h-7 w-7 shrink-0 fill-current" />
+                  <span className="h-11 w-px shrink-0 bg-white/50" />
+                  <span className="min-w-0 text-left">
+                    <span className="block whitespace-nowrap text-[12.5px] font-medium leading-snug">{t.callReceptionHelp}</span>
+                    <span className="block text-[24px] font-bold leading-tight tabular-nums">{data.clinic.phone}</span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Phone className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 whitespace-normal break-words">{t.callReceptionHelp} · {data.clinic.phone}</span>
+                </>
+              )}
             </a>
           </div>
         )}

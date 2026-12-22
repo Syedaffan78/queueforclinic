@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TRACK_STRINGS } from './track-i18n';
 
-const page = readFileSync(new URL('../app/track/[slug]/page.tsx', import.meta.url), 'utf8');
+const page = readFileSync(new URL('../app/(shell)/track/[slug]/page.tsx', import.meta.url), 'utf8');
 
 describe('completed patient screen', () => {
   it('terminal screen hides OPD hours, shift and live, call capsule only', () => {
