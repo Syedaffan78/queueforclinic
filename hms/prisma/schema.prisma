@@ -333,3 +333,8 @@ model PasswordResetCode {
 
   @@index([expiresAt])
 }
+
+model UltraVote {
+  phoneHash String   @id
+  createdAt DateTime @default(now())
+}
