@@ -168,7 +168,7 @@ export function InvoicePdfDocument({ data }: { data: InvoicePdfData }) {
               {data.clinic.tagline ? <Text style={styles.muted}>{data.clinic.tagline}</Text> : null}
               {data.clinic.address ? <Text style={styles.muted}>{data.clinic.address}</Text> : null}
               {data.clinic.phone ? <Text style={styles.muted}>Phone: {data.clinic.phone}</Text> : null}
-              {data.clinic.upiId ? <Text style={styles.muted}>UPI: {data.clinic.upiId}</Text> : null}
+              {data.clinic.upiId && data.status !== 'VOID' ? <Text style={styles.muted}>UPI: {data.clinic.upiId}</Text> : null}
             </View>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
@@ -182,8 +182,8 @@ export function InvoicePdfDocument({ data }: { data: InvoicePdfData }) {
                 style={[
                   styles.badge,
                   {
-                    color: data.status === 'PAID' ? '#047857' : accent,
-                    backgroundColor: data.status === 'PAID' ? '#d1fae5' : '#e6f3fe',
+                    color: data.status === 'PAID' ? '#047857' : data.status === 'VOID' ? '#757575' : accent,
+                    backgroundColor: data.status === 'PAID' ? '#d1fae5' : data.status === 'VOID' ? '#f0efed' : '#e6f3fe',
                   },
                 ]}
               >
@@ -230,7 +230,7 @@ export function InvoicePdfDocument({ data }: { data: InvoicePdfData }) {
         ))}
 
         <View style={styles.totalsBox}>
-          {data.qrDataUrl && data.status !== 'PAID' ? (
+          {data.qrDataUrl && (data.status === 'UNPAID' || data.status === 'PARTIAL') ? (
             <View style={styles.qrBox}>
               <Image src={data.qrDataUrl} style={styles.qrImg} />
               <Text style={{ fontSize: 7, color: '#615d59', marginTop: 4 }}>Scan to Pay via UPI</Text>

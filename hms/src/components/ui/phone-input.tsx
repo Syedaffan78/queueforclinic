@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Phone } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, Phone, Plus } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { capPhoneInput, isValidPhone10 } from '@/lib/domain';
 import { cn } from '@/lib/utils';
@@ -19,13 +19,24 @@ export interface LookedUpPatient {
   _count?: { queueTokens: number; invoices?: number };
 }
 
+export interface PatientFoundMeta {
+  /** Reception tapped "+ New person" (or edited the name away from the picked member): clear health fields. */
+  newPerson?: boolean;
+  /** Name was typed by hand for the new person: keep it, only clear health fields. */
+  keepName?: boolean;
+}
+
 interface PhoneInputProps {
   value: string;
   onChange: (digits: string) => void;
-  onPatientFound?: (patient: LookedUpPatient | null) => void;
+  onPatientFound?: (patient: LookedUpPatient | null, meta?: PatientFoundMeta) => void;
   enableLookup?: boolean;
   autoFocus?: boolean;
   placeholder?: string;
+  /** Billing needs an existing patient id, so it hides "+ New person". */
+  allowNewPerson?: boolean;
+  /** Bump to drop the current pick (e.g. name edited to a different person). */
+  resetSelectionKey?: number;
 }
 
 export function PhoneInput({
@@ -35,9 +46,13 @@ export function PhoneInput({
   enableLookup = true,
   autoFocus = false,
   placeholder = 'Mobile (starts 6-9)',
+  allowNewPerson = true,
+  resetSelectionKey = 0,
 }: PhoneInputProps) {
   const [lookingUp, setLookingUp] = useState(false);
-  const [matched, setMatched] = useState<LookedUpPatient | null>(null);
+  const [matches, setMatches] = useState<LookedUpPatient[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [newPerson, setNewPerson] = useState(false);
 
   const digits = capPhoneInput(value);
   const isTenDigits = digits.length === 10;
@@ -46,7 +61,9 @@ export function PhoneInput({
 
   useEffect(() => {
     if (!enableLookup || !isComplete) {
-      setMatched(null);
+      setMatches([]);
+      setSelectedId(null);
+      setNewPerson(false);
       onPatientFound?.(null);
       return;
     }
@@ -57,12 +74,27 @@ export function PhoneInput({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (cancelled) return;
-        const p = data?.found ? (data.patient as LookedUpPatient) : null;
-        setMatched(p);
-        onPatientFound?.(p);
+        const list: LookedUpPatient[] = data?.found
+          ? ((data.patients as LookedUpPatient[] | undefined) ?? (data.patient ? [data.patient] : []))
+          : [];
+        setMatches(list);
+        setNewPerson(false);
+        if (list.length === 1) {
+          // Single member: same auto-fill as before.
+          setSelectedId(list[0].id);
+          onPatientFound?.(list[0]);
+        } else {
+          // Family on one number (or nobody): never auto-fill the first
+          // member's health details. Reception picks, or taps New person.
+          setSelectedId(null);
+          onPatientFound?.(null);
+        }
       })
       .catch(() => {
-        if (!cancelled) setMatched(null);
+        if (!cancelled) {
+          setMatches([]);
+          setSelectedId(null);
+        }
       })
       .finally(() => {
         if (!cancelled) setLookingUp(false);
@@ -72,6 +104,32 @@ export function PhoneInput({
       cancelled = true;
     };
   }, [digits, isComplete, enableLookup]);
+
+  const firstReset = useRef(true);
+  useEffect(() => {
+    if (firstReset.current) {
+      firstReset.current = false;
+      return;
+    }
+    setSelectedId(null);
+    setNewPerson(true);
+    onPatientFound?.(null, { newPerson: true, keepName: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetSelectionKey]);
+
+  const pick = (p: LookedUpPatient) => {
+    setSelectedId(p.id);
+    setNewPerson(false);
+    onPatientFound?.(p);
+  };
+
+  const pickNewPerson = () => {
+    setSelectedId(null);
+    setNewPerson(true);
+    onPatientFound?.(null, { newPerson: true });
+  };
+
+  const needsPick = matches.length > 1 && !selectedId && !newPerson;
 
   return (
     <div className="space-y-2">
@@ -123,8 +181,53 @@ export function PhoneInput({
         <p className="text-[12px] text-[#0075de]">Checking patient…</p>
       )}
 
-      {matched && (
-        <span className="inline-flex items-center rounded-full bg-[#e6f3fe] px-2 py-0.5 text-[11px] font-semibold text-[#0075de]">Revisit</span>
+      {matches.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-[12px] font-medium opacity-90">
+            {needsPick ? 'Who is this for? Pick one:' : 'Family on this number:'}
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {matches.map((p) => {
+              const active = selectedId === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => pick(p)}
+                  aria-pressed={active}
+                  className={cn(
+                    'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold',
+                    active
+                      ? 'border-[#005bab] bg-[#005bab] text-white'
+                      : 'border-black/[0.14] bg-white text-[#111111]'
+                  )}
+                >
+                  {p.name}
+                  {p.age != null && <span className={active ? 'text-white/80' : 'text-[#757575]'}>· {p.age}</span>}
+                  {p.mrn && <span className={cn('text-[11px] font-medium', active ? 'text-white/70' : 'text-[#757575]')}>{p.mrn}</span>}
+                </button>
+              );
+            })}
+            {allowNewPerson && (
+              <button
+                type="button"
+                onClick={pickNewPerson}
+                aria-pressed={newPerson}
+                className={cn(
+                  'inline-flex min-h-9 items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-[13px] font-semibold',
+                  newPerson
+                    ? 'border-[#005bab] bg-[#005bab] text-white'
+                    : 'border-black/[0.25] bg-white text-[#0075de]'
+                )}
+              >
+                <Plus className="h-3.5 w-3.5" /> New person
+              </button>
+            )}
+          </div>
+          {selectedId && (
+            <span className="inline-flex items-center rounded-full bg-[#e6f3fe] px-2 py-0.5 text-[11px] font-semibold text-[#0075de]">Revisit</span>
+          )}
+        </div>
       )}
     </div>
   );

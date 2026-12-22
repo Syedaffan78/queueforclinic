@@ -28,7 +28,7 @@ import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
-import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
+import { PhoneInput, type LookedUpPatient, type PatientFoundMeta } from '@/components/ui/phone-input';
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { DEFAULT_SHIFT_TIMINGS, formatBookedAt, hasReportsPlan, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
@@ -113,6 +113,8 @@ export default function ReceptionDeskPage() {
   const [showMoreFields, setShowMoreFields] = useState(false);
 
   const [patientName, setPatientName] = useState('');
+  const [pickedPatientName, setPickedPatientName] = useState<string | null>(null);
+  const [pickerResetKey, setPickerResetKey] = useState(0);
   const [patientPhone, setPatientPhone] = useState('');
   const [gender, setGender] = useState('');
   const [age, setAge] = useState('');
@@ -269,6 +271,7 @@ export default function ReceptionDeskPage() {
 
     // Clear immediately so receptionist can keep adding patients without waiting
     setPatientName('');
+    setPickedPatientName(null);
     setPatientPhone('');
     setGender('');
     setAge('');
@@ -408,13 +411,39 @@ export default function ReceptionDeskPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [activeDocId, shift, mutateQueue, canManageActiveDoc, actionPending, servingId]);
 
-  const handlePatientFound = (p: LookedUpPatient | null) => {
+  const clearHealthFields = () => {
+    setGender('');
+    setAge('');
+    setBloodGroup('');
+    setAllergies('');
+  };
+
+  const handlePatientFound = (p: LookedUpPatient | null, meta?: PatientFoundMeta) => {
     if (p) {
+      // Picked family member: fill exactly their details, clear the rest.
+      setPickedPatientName(p.name);
       setPatientName(p.name);
-      if (p.gender) setGender(p.gender);
-      if (p.age) setAge(String(p.age));
-      if (p.bloodGroup) setBloodGroup(p.bloodGroup);
-      if (p.allergies) setAllergies(p.allergies);
+      setGender(p.gender ?? '');
+      setAge(p.age != null ? String(p.age) : '');
+      setBloodGroup(p.bloodGroup ?? '');
+      setAllergies(p.allergies ?? '');
+      return;
+    }
+    // No pick / family not chosen yet / new person: never carry another
+    // member's age, allergies etc. into this booking.
+    setPickedPatientName(null);
+    clearHealthFields();
+    if (meta?.newPerson && !meta.keepName) setPatientName('');
+  };
+
+  const handlePatientNameChange = (name: string) => {
+    setPatientName(name);
+    // Name edited away from the picked member = different person:
+    // drop their health details and the picker selection.
+    if (pickedPatientName && name.trim().toLowerCase() !== pickedPatientName.trim().toLowerCase()) {
+      setPickedPatientName(null);
+      clearHealthFields();
+      setPickerResetKey((k) => k + 1);
     }
   };
 
@@ -558,13 +587,13 @@ export default function ReceptionDeskPage() {
           <form className="space-y-3" onSubmit={handleEnqueueBooking}>
             <div className="grid gap-2.5 sm:grid-cols-12 items-start">
               <div className="sm:col-span-4">
-                <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} />
+                <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} resetSelectionKey={pickerResetKey} />
               </div>
               <div className="sm:col-span-4">
                 <Input
                   placeholder="Patient Name *"
                   value={patientName}
-                  onChange={(e) => setPatientName(e.target.value)}
+                  onChange={(e) => handlePatientNameChange(e.target.value)}
                   required
                 />
               </div>

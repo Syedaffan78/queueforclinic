@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
-import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
+import { PhoneInput, type LookedUpPatient, type PatientFoundMeta } from '@/components/ui/phone-input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -110,12 +110,17 @@ export default function PatientsPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
-  const handleFound = (p: LookedUpPatient | null) => {
+  const handleFound = (p: LookedUpPatient | null, meta?: PatientFoundMeta) => {
     if (p) {
       setName(p.name);
-      if (p.age) setAge(String(p.age));
-      if (p.allergies) setAllergies(p.allergies);
+      setAge(p.age != null ? String(p.age) : '');
+      setAllergies(p.allergies ?? '');
+      return;
     }
+    // Family not picked yet / new person: clear the other member's details.
+    setAge('');
+    setAllergies('');
+    if (meta?.newPerson && !meta.keepName) setName('');
   };
 
   return (

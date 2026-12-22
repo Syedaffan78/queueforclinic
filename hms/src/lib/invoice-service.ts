@@ -31,7 +31,7 @@ export async function generateInvoicePdfById(invoiceId: string, clinicId?: strin
   if (!invoice) return null;
 
   let qrDataUrl: string | undefined;
-  if (invoice.clinic.upiId && invoice.total > 0 && invoice.status !== 'PAID') {
+  if (invoice.clinic.upiId && invoice.total > 0 && (invoice.status === 'UNPAID' || invoice.status === 'PARTIAL')) {
     const upiUri = `upi://pay?pa=${encodeURIComponent(invoice.clinic.upiId)}&pn=${encodeURIComponent(
       invoice.clinic.name
     )}&am=${invoice.total}&cu=INR&tn=${encodeURIComponent(invoice.invoiceNo)}`;

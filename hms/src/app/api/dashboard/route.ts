@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
         db.queueToken.count({ where: { clinicId, dateKey, status: 'WAITING' } }),
         db.queueToken.count({ where: { clinicId, dateKey, status: 'SERVING' } }),
         db.queueToken.count({ where: { clinicId, dateKey, status: 'DONE' } }),
-        pinUnlocked ? db.invoice.count({ where: { clinicId, status: { not: 'PAID' } } }) : Promise.resolve(0),
+        pinUnlocked ? db.invoice.count({ where: { clinicId, status: { notIn: ['PAID', 'VOID'] } } }) : Promise.resolve(0),
 pinUnlocked ? db.invoice.aggregate({ where: { clinicId, status: 'PAID' }, _sum: { total: true } }) : Promise.resolve({ _sum: { total: null } }),
         db.doctor.count({ where: { clinicId, isActive: true } }),
         user.role === 'CLINIC_ADMIN'
