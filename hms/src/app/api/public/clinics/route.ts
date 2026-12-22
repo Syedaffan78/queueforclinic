@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { isClinicPaused } from '@/lib/domain';
 import { apiError } from '@/lib/http';
+import { withDbRetry } from '@/lib/db-retry';
 
 export async function GET(req: NextRequest) {
   try {
     const q = (req.nextUrl.searchParams.get('q') || '').trim();
-    const clinics = await db.clinic.findMany({
+    const clinics = await withDbRetry(() => db.clinic.findMany({
       where: {
         status: 'ACTIVE',
         ...(q
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest) {
         renewsAt: true,
         graceDays: true,
       },
-    });
+    }));
 
     const activeClinics = clinics
       .filter((c) => !isClinicPaused(c))
