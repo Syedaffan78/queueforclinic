@@ -319,7 +319,8 @@ const emailsToCheck=[doctorEmail, clinicEmail];
 
     const origin = resolvePublicBaseUrl(req.nextUrl.origin);
     const loginUrl = `${origin}/login/${clinic.slug}`;
-    void Promise.all([sendWelcomeEmail({ to: doctorEmail, recipientName: d.doctorName, role: 'DOCTOR', hospitalName: clinic.name, hospitalSlug: clinic.slug, temporaryPassword: doctorPassword, loginUrl, plan: d.plan, renewsAt: clinic.renewsAt ?? undefined }), sendWelcomeEmail({ to: clinicEmail, recipientName: receptionistName, role: 'RECEPTIONIST', hospitalName: clinic.name, hospitalSlug: clinic.slug, temporaryPassword: recPasswords[0], loginUrl })]).catch(() => undefined);
+    const emailResults = await Promise.allSettled([sendWelcomeEmail({ to: doctorEmail, recipientName: d.doctorName, role: 'DOCTOR', hospitalName: clinic.name, hospitalSlug: clinic.slug, temporaryPassword: doctorPassword, loginUrl, plan: d.plan, renewsAt: clinic.renewsAt ?? undefined }), sendWelcomeEmail({ to: clinicEmail, recipientName: receptionistName, role: 'RECEPTIONIST', hospitalName: clinic.name, hospitalSlug: clinic.slug, temporaryPassword: recPasswords[0], loginUrl })]);
+    const emailSent = { doctor: emailResults[0].status === 'fulfilled' && emailResults[0].value.sent, reception: emailResults[1].status === 'fulfilled' && emailResults[1].value.sent };
 
     const trackUrl = `${origin}/track/${clinic.slug}`;
     const copyMessage = [
@@ -331,7 +332,7 @@ const emailsToCheck=[doctorEmail, clinicEmail];
       `Patient link: ${trackUrl}`,
     ].join('\n');
     return NextResponse.json(
-      { clinic, trackUrl, loginUrl, copyMessage, credentials: { doctor: { email: doctorEmail, password: doctorPassword }, reception: { email: clinicEmail, password: recPasswords[0] } } },
+      { clinic, trackUrl, loginUrl, copyMessage, emailSent, credentials: { doctor: { email: doctorEmail, password: doctorPassword }, reception: { email: clinicEmail, password: recPasswords[0] } } },
       { status: 201 }
     );
   } catch (err) {
@@ -452,7 +453,7 @@ export async function PATCH(req: NextRequest) {
         data: { email: emailCheck.email },
       });
       if (targetUser.role === 'DOCTOR' || targetUser.role === 'RECEPTIONIST' || targetUser.role === 'CLINIC_ADMIN') {
-        void sendWelcomeEmail({
+        await sendWelcomeEmail({
           to: emailCheck.email,
           recipientName: targetUser.name,
           role: targetUser.role,
