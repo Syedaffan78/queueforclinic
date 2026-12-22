@@ -107,16 +107,9 @@ describe('batch1 queue server fixes', () => {
     expect(block).toContain("data: { status: 'CANCELLED' }");
     expect(block).toContain('tx.invoice.updateMany');
     expect(block).toContain('where: { queueTokenId: d.tokenId, clinicId }');
-    for (const field of [
-      "status: 'UNPAID'",
-      'total: 0',
-      'subtotal: 0',
-      'discount: 0',
-      'paidAt: null',
-      'paymentMethod: null',
-    ]) {
-      expect(block).toContain(field);
-    }
+    // VOID keeps amount/payment record for refund audit; never zeroed.
+    expect(block).toContain("data: { status: 'VOID' }");
+    expect(block).not.toContain('total: 0');
     // Invoice is only voided after the conditional cancel succeeds.
     expect(block.indexOf('cancelled.count === 0')).toBeLessThan(block.indexOf('tx.invoice.updateMany'));
   });

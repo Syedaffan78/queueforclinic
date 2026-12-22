@@ -575,3 +575,14 @@ export function trackHeroState(input: {
   }
   return { kind: 'empty', label: `${name} · Queue Open`, big: 'No active wait', sub: 'Call reception to book a token' };
 }
+
+/** Family members share one phone: identity is phone + name, never phone alone. */
+export function normalizePatientName(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function pickPatientByName<T extends { name: string }>(patients: T[], patientName: string): T | null {
+  const wanted = normalizePatientName(patientName);
+  if (!wanted) return patients[0] ?? null;
+  return patients.find((p) => normalizePatientName(p.name) === wanted) ?? null;
+}

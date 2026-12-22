@@ -491,17 +491,10 @@ export async function PATCH(req: NextRequest) {
           data: { status: 'CANCELLED' },
         });
         if (cancelled.count === 0) return cancelled;
-        // Void the invoice in the same tx (no VOID enum: zero it out).
+        // Void the invoice in the same tx, keeping amount/payment record for refund audit.
         await tx.invoice.updateMany({
           where: { queueTokenId: d.tokenId, clinicId },
-          data: {
-            status: 'UNPAID',
-            total: 0,
-            subtotal: 0,
-            discount: 0,
-            paidAt: null,
-            paymentMethod: null,
-          },
+          data: { status: 'VOID' },
         });
         return cancelled;
       });

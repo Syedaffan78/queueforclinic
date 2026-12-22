@@ -124,7 +124,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const updated = await db.invoice.updateMany({
-      where: { id: parsed.data.invoiceId, clinicId, status: { not: 'PAID' } },
+      where: { id: parsed.data.invoiceId, clinicId, status: { notIn: ['PAID', 'VOID'] } },
       data: {
         status: 'PAID',
         paymentMethod: parsed.data.paymentMethod,
