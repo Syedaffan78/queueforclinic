@@ -47,6 +47,8 @@ export interface TrackStrings {
   tokenSkipped: string;
   metDoctor: string;
   metDoctorSub: string;
+  getWellSoon: string;
+  linkExpired: string;
   tokenCancelled: string;
   tokenCancelledSub: string;
   morningShift: string;
@@ -97,6 +99,8 @@ const en: TrackStrings = {
   tokenSkipped: 'Skipped — check with reception',
   metDoctor: 'You have met the doctor',
   metDoctorSub: 'Get well soon. This link has expired.',
+  getWellSoon: 'Get well soon.',
+  linkExpired: 'This link has expired.',
   tokenCancelled: 'This token was cancelled',
   tokenCancelledSub: 'This link has expired. Please check with reception.',
   morningShift: 'Morning Shift',
@@ -147,6 +151,8 @@ const hi: TrackStrings = {
   tokenSkipped: 'छूट गया — रिसेप्शन से पूछें',
   metDoctor: 'आप डॉक्टर से मिल चुके हैं',
   metDoctorSub: 'जल्दी ठीक हों। यह लिंक समाप्त हो गया है।',
+  getWellSoon: 'जल्दी ठीक हों।',
+  linkExpired: 'यह लिंक समाप्त हो गया है।',
   tokenCancelled: 'यह टोकन रद्द कर दिया गया है',
   tokenCancelledSub: 'यह लिंक समाप्त हो गया है। कृपया रिसेप्शन से पूछें।',
   morningShift: 'सुबह की शिफ्ट',
@@ -197,6 +203,8 @@ const kn: TrackStrings = {
   tokenSkipped: 'ತಪ್ಪಿಹೋಗಿದೆ — ರಿಸೆಪ್ಷನ್‌ನಲ್ಲಿ ಕೇಳಿ',
   metDoctor: 'ನೀವು ವೈದ್ಯರನ್ನು ಭೇಟಿಯಾಗಿದ್ದೀರಿ',
   metDoctorSub: 'ಬೇಗ ಗುಣಮುಖರಾಗಿ. ಈ ಲಿಂಕ್ ಅವಧಿ ಮುಗಿದಿದೆ.',
+  getWellSoon: 'ಬೇಗ ಗುಣಮುಖರಾಗಿ.',
+  linkExpired: 'ಈ ಲಿಂಕ್ ಅವಧಿ ಮುಗಿದಿದೆ.',
   tokenCancelled: 'ಈ ಟೋಕನ್ ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ',
   tokenCancelledSub: 'ಈ ಲಿಂಕ್ ಅವಧಿ ಮುಗಿದಿದೆ. ದಯವಿಟ್ಟು ರಿಸೆಪ್ಷನ್‌ನಲ್ಲಿ ಕೇಳಿ.',
   morningShift: 'ಬೆಳಿಗ್ಗೆ ಶಿಫ್ಟ್',
@@ -247,6 +255,8 @@ const ur: TrackStrings = {
   tokenSkipped: 'چھوٹ گیا — استقبالیہ سے پوچھیں',
   metDoctor: 'آپ ڈاکٹر سے مل چکے ہیں',
   metDoctorSub: 'جلد صحت یاب ہوں۔ یہ لنک ختم ہو گیا ہے۔',
+  getWellSoon: 'جلد صحت یاب ہوں۔',
+  linkExpired: 'یہ لنک ختم ہو گیا ہے۔',
   tokenCancelled: 'یہ ٹوکن منسوخ کر دیا گیا ہے',
   tokenCancelledSub: 'یہ لنک ختم ہو گیا ہے۔ براہ کرم استقبالیہ سے پوچھیں۔',
   morningShift: 'صبح کی شفٹ',
@@ -297,6 +307,8 @@ const te: TrackStrings = {
   tokenSkipped: 'దాటవేయబడింది — రిసెప్షన్‌ను అడగండి',
   metDoctor: 'మీరు వైద్యుడిని కలిశారు',
   metDoctorSub: 'త్వరగా కోలుకోండి. ఈ లింక్ గడువు ముగిసింది.',
+  getWellSoon: 'త్వరగా కోలుకోండి.',
+  linkExpired: 'ఈ లింక్ గడువు ముగిసింది.',
   tokenCancelled: 'ఈ టోకెన్ రద్దు చేయబడింది',
   tokenCancelledSub: 'ఈ లింక్ గడువు ముగిసింది. దయచేసి రిసెప్షన్‌ను అడగండి.',
   morningShift: 'ఉదయం షిఫ్ట్',
@@ -347,6 +359,8 @@ const mr: TrackStrings = {
   tokenSkipped: 'वगळला गेला — रिसेप्शनला विचारा',
   metDoctor: 'तुम्ही डॉक्टरांना भेटला आहात',
   metDoctorSub: 'लवकर बरे व्हा. ही लिंक संपली आहे.',
+  getWellSoon: 'लवकर बरे व्हा.',
+  linkExpired: 'ही लिंक संपली आहे.',
   tokenCancelled: 'हा टोकन रद्द केला आहे',
   tokenCancelledSub: 'ही लिंक संपली आहे. कृपया रिसेप्शनला विचारा.',
   morningShift: 'सकाळची शिफ्ट',
