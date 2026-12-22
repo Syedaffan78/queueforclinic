@@ -4,6 +4,10 @@ import { getToken } from 'next-auth/jwt';
 import { buildContentSecurityPolicy } from '@/lib/csp';
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // Landing pages are rewritten from the static landing deployment; its
+  // same-origin bundle has no nonce, so the app CSP would block it.
+  const landingPaths = ['/', '/features', '/features.html', '/how', '/how.html', '/plans', '/plans.html', '/pricing', '/contact', '/contact.html'];
+  if (landingPaths.includes(pathname) || pathname.startsWith('/assets/') || pathname.startsWith('/img/')) return NextResponse.next();
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const csp = buildContentSecurityPolicy(nonce);
   const requestHeaders = new Headers(req.headers);

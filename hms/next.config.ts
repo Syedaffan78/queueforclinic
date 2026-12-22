@@ -14,6 +14,25 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // pdfkit standard fonts break when bundled (runtime 'Load failed' on booking routes)
   serverExternalPackages: ['@react-pdf/renderer', 'pdfkit'],
+  async rewrites() {
+    const landing = 'https://queueforclinic-landing-pages.vercel.app';
+    return {
+      beforeFiles: [
+        { source: '/', destination: `${landing}/` },
+        { source: '/features', destination: `${landing}/features.html` },
+        { source: '/features.html', destination: `${landing}/features.html` },
+        { source: '/how', destination: `${landing}/how.html` },
+        { source: '/how.html', destination: `${landing}/how.html` },
+        { source: '/plans', destination: `${landing}/plans.html` },
+        { source: '/plans.html', destination: `${landing}/plans.html` },
+        { source: '/pricing', destination: `${landing}/plans.html` },
+        { source: '/contact', destination: `${landing}/contact.html` },
+        { source: '/contact.html', destination: `${landing}/contact.html` },
+        { source: '/assets/:path*', destination: `${landing}/assets/:path*` },
+        { source: '/img/:path*', destination: `${landing}/img/:path*` },
+      ],
+    };
+  },
   async headers() {
     return [
       {
