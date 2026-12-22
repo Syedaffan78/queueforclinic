@@ -201,8 +201,8 @@ export async function PATCH(req: NextRequest) {
         : await db.user.create({ data: { name: d.name, email, passwordHash, role: 'RECEPTIONIST', clinicId }, select: { id: true, name: true, email: true, role: true } });
       const clinic = await db.clinic.findUniqueOrThrow({ where: { id: clinicId }, select: { name: true, slug: true } });
       const origin = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
-      void sendWelcomeEmail({ to: email, recipientName: d.name, role: 'RECEPTIONIST', hospitalName: clinic.name, hospitalSlug: clinic.slug, temporaryPassword, loginUrl: `${origin.replace(/\/+$/, '')}/login/${clinic.slug}` }).catch(() => undefined);
-      return NextResponse.json({ reception: updated, oldSessionRevoked: Boolean(reception) });
+      const emailResult = await sendWelcomeEmail({ to: email, recipientName: d.name, role: 'RECEPTIONIST', hospitalName: clinic.name, hospitalSlug: clinic.slug, temporaryPassword, loginUrl: `${origin.replace(/\/+$/, '')}/login/${clinic.slug}` });
+      return NextResponse.json({ reception: updated, emailSent: emailResult.sent, oldSessionRevoked: Boolean(reception) });
     }
 
     if (d.kind === 'PERMISSION') {

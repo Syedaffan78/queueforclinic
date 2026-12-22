@@ -56,7 +56,7 @@ export function buildWelcomeEmailHtml(p: WelcomeEmailParams): string {
         ? `<div style="border:1px solid rgba(0,117,222,0.2);background:#e6f3fe;border-radius:10px;padding:14px 16px;margin-bottom:20px;font-size:13px;">
             <div style="font-weight:600;color:#0075de;margin-bottom:4px;">Subscription Plan · ${p.plan}</div>
             <div style="color:#111111;">Up to ${ent.maxDoctors} Doctors · ${ent.dailyTokenCap} Daily Tokens${renewStr ? ` · Renews ${renewStr}` : ''}</div>
-            <div style="color:#615d59;font-size:12px;margin-top:4px;">Your subscription invoice PDF is attached to this email.</div>
+            
           </div>`
         : ''
     }
@@ -93,28 +93,11 @@ export async function sendWelcomeEmail(params: WelcomeEmailParams): Promise<{ se
       ? `Doctor login ready — ${params.hospitalName} (${params.plan} Plan)`
       : params.role==='DOCTOR' ? `Doctor login ready — ${params.hospitalName}` : `Reception login ready — ${params.hospitalName}`;
 
-    const attachments: Array<{ filename: string; content: Buffer }> = [];
-    if (params.role === 'DOCTOR' && params.plan && params.renewsAt && !params.isEmailUpdate) {
-      const { generateSubscriptionInvoicePdf } = await import('@/lib/subscription-pdf');
-      const pdf = await generateSubscriptionInvoicePdf({
-        clinicName: params.hospitalName,
-        clinicSlug: params.hospitalSlug,
-        plan: params.plan,
-        renewsAt: params.renewsAt,
-        recipientName: params.recipientName,
-        recipientEmail: params.to,
-      }).catch(() => null);
-      if (pdf) {
-        attachments.push({ filename: pdf.filename, content: pdf.buffer });
-      }
-    }
-
     const { data, error } = await resend.emails.send({
       from,
       to: params.to,
       subject,
       html: buildWelcomeEmailHtml(params),
-      ...(attachments.length > 0 ? { attachments } : {}),
     });
 
     if (error) {
