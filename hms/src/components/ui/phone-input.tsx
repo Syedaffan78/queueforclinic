@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Phone, UserCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Phone } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { capPhoneInput, isValidPhone10 } from '@/lib/domain';
 import { cn } from '@/lib/utils';
@@ -124,15 +124,7 @@ export function PhoneInput({
       )}
 
       {matched && (
-        <div className="flex items-start gap-2.5 rounded-[8px] border border-[#0075de]/25 bg-[#e6f3fe] px-3 py-2.5 text-[13px] text-[#111111]">
-          <UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#0075de]" />
-          <div>
-            <div className="font-semibold">
-              Returning Patient · {matched.name}{matched.mrn ? ` (${matched.mrn})` : ''}
-            </div>
-            {matched._count ? <div className="text-[12px] text-[#615d59] tabular-nums">{matched._count.queueTokens} past {matched._count.queueTokens === 1 ? 'visit' : 'visits'} · {matched._count.invoices ?? 0} {(matched._count.invoices ?? 0) === 1 ? 'invoice' : 'invoices'}</div> : <div className="text-[12px] text-[#615d59]">Patient history is Doctor login only.</div>}
-          </div>
-        </div>
+        <span className="inline-flex items-center rounded-full bg-[#e6f3fe] px-2 py-0.5 text-[11px] font-semibold text-[#0075de]">Revisit</span>
       )}
     </div>
   );
