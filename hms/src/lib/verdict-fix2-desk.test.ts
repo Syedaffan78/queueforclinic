@@ -71,9 +71,11 @@ describe('verdict fix2 desk', () => {
     expect(desk).toContain('{formError && <p');
     // Editing the number clears the stale phone form error.
     expect(desk).toContain("if (formError.includes('mobile number')) setFormError('')");
-    // Both inline messages are behind the opt-out; other pages keep them.
+    // Invalid-number error is behind the opt-out (single form error on the
+    // desk); the digits-remaining hint always shows while typing.
     expect(phone).toContain('showValidationMessage = true');
-    expect(phone).toContain('{showValidationMessage && digits.length > 0 && !isTenDigits && (');
+    expect(phone).toContain('{digits.length > 0 && !isTenDigits && (');
+    expect(phone).toContain('remaining)');
     expect(phone).toContain('{showValidationMessage && isInvalidTen && (');
   });
 

@@ -482,8 +482,15 @@ export async function PATCH(req: NextRequest) {
       const outcome = await db.$transaction(async (tx) => {
         await acquireTxLock(tx, `queue:${clinicId}`);
         const token = await tx.queueToken.findFirst({
-          where: { id: d.tokenId, clinicId, ...doctorScopeWhere },
-          select: { id: true, invoice: { select: { id: true, status: true } } },
+          // Today only: reception must not rewrite a past day's payment
+          // (historical invoices are doctor-only Billing territory).
+          where: { id: d.tokenId, clinicId, dateKey, ...doctorScopeWhere },
+          select: {
+            id: true,
+            invoice: {
+              select: { id: true, status: true, paymentMethod: true, paymentRef: true, paidAt: true },
+            },
+          },
         });
         if (!token?.invoice) return { error: 'Invoice not found for this token.', status: 404 as const };
         if (token.invoice.status === 'VOID') return { error: 'This invoice is void and cannot be paid.', status: 409 as const };
@@ -521,7 +528,17 @@ export async function PATCH(req: NextRequest) {
             action: d.action === 'UNDO_PAID' ? 'UNDO_PAID' : 'MARK_PAID',
             entityType: 'Invoice',
             entityId: invoice.id,
-            metadata: { tokenId: token.id, paymentMethod: invoice.paymentMethod },
+            metadata: {
+              tokenId: token.id,
+              paymentMethod: invoice.paymentMethod,
+              // Keep what UNDO_PAID erased (method/UTR/paidAt) auditable.
+              previous: {
+                status: token.invoice.status,
+                paymentMethod: token.invoice.paymentMethod,
+                paymentRef: token.invoice.paymentRef,
+                paidAt: token.invoice.paidAt?.toISOString() ?? null,
+              },
+            },
           },
         });
         return { invoice };

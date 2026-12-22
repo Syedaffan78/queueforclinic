@@ -182,7 +182,7 @@ export function PhoneInput({
         </span>
       </div>
 
-      {showValidationMessage && digits.length > 0 && !isTenDigits && (
+      {digits.length > 0 && !isTenDigits && (
         <p className="text-[12px] text-[var(--color-graphite)]">
           Enter all 10 digits ({10 - digits.length} remaining)
         </p>

@@ -38,6 +38,16 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Global daily cap: distributed spam must not exhaust the shared Resend
+  // quota and break welcome/OTP mail.
+  const globalRl = await checkSharedRateLimit('contact:global', 50, 24 * 60 * 60_000);
+  if (!globalRl.ok) {
+    return NextResponse.json(
+      { error: 'Too many requests today. Please email hello@tasweekind.com.' },
+      { status: 429, headers: { 'Retry-After': String(globalRl.retryAfterSec) } }
+    );
+  }
+
   const body = await req.json().catch(() => null);
   const parsed = contactSchema.safeParse(body);
   if (!parsed.success) {
@@ -67,7 +77,7 @@ export async function POST(req: NextRequest) {
     const { error } = await resend.emails.send({
       from,
       to: CONTACT_TO,
-      subject: `Demo request — ${clinic}`,
+      subject: `Demo request — ${clinic.replace(/[\r\n]+/g, ' ')}`,
       text: [
         'New QueueForClinic demo request',
         '',

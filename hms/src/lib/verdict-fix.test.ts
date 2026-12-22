@@ -65,11 +65,12 @@ describe('verdict fixes', () => {
     expect(c).not.toContain('onboarding@resend.dev\';');
   });
 
-  it('8 invoice proof is runnable via npm and PDF route returns Uint8Array(pdf.buffer)', () => {
+  it('8 invoice proof is runnable via npm and PDF route returns exact pooled-buffer bytes', () => {
     const pkg = JSON.parse(read('package.json'));
     expect(pkg.scripts['proof:invoice']).toBe('tsx scripts/render-invoice-pdf-proof.ts');
     const route = read('src/app/api/billing/[invoiceId]/pdf/route.ts');
-    expect(route).toContain('new NextResponse(new Uint8Array(pdf.buffer)');
+    expect(route).toContain('new Uint8Array(pdf.buffer.buffer, pdf.buffer.byteOffset, pdf.buffer.byteLength)');
+    expect(route).not.toContain('new Uint8Array(pdf.buffer)');
   });
 
   it('9 welcome, OTP and renewal senders default to hello@tasweekind.com', () => {

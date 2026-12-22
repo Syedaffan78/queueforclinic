@@ -1,1 +1,1 @@
-{ "crons": [{ "path": "/api/cron/renewal-reminders", "schedule": "30 3 * * *" }] }
+{"buildCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run build:prod; else npm run build; fi", "crons": [{"path": "/api/cron/renewal-reminders", "schedule": "30 3 * * *"}]}
