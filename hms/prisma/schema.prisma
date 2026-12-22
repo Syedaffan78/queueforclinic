@@ -52,6 +52,7 @@ enum InvoiceStatus {
   UNPAID
   PARTIAL
   PAID
+  VOID
 }
 
 enum PaymentMethod {
@@ -207,7 +208,7 @@ model Patient {
   queueTokens QueueToken[]
   invoices    Invoice[]
 
-  @@unique([clinicId, phone])
+  @@index([clinicId, phone])
   @@unique([clinicId, mrn])
   @@index([clinicId, name])
 }
