@@ -46,7 +46,7 @@ describe('family member picker', () => {
     expect(input).toContain('New person');
     expect(input).toContain('allowNewPerson');
     // family branch clears via null, not first member
-    expect(input).toContain('onPatientFound?.(null);');
+    expect(input).toContain('needsPick: list.length > 1');
   });
   it('desk clears health fields on no-pick, new person and name edit', () => {
     const desk = read('../app/(shell)/app/desk/page.tsx');

@@ -109,10 +109,11 @@ describe('whatsapp reminder second message', () => {
     const first = buildBookingWhatsAppPayload(p);
     expect(first.messageText.split('\n')).toHaveLength(4);
     expect(first.messageText.startsWith('Thank you for booking appointment in Sharma Clinic')).toBe(true);
-    expect(first.reminderMessageText).toContain('Reception is calling you next at Sharma Clinic. Other patients are on hold. Please come to OPD now, or your token may be put on hold.');
+    expect(first.reminderMessageText).toContain('Reminder from Sharma Clinic: your token is in the queue.');
+    expect(buildReminderWhatsAppPayload({ ...p, context: 'called-next', othersOnHold: true }).messageText).toContain('Reception is calling you next at Sharma Clinic. Other patients are on hold. Please come to OPD now, or your token may be put on hold.');
     expect(first.reminderMessageText).toContain('Name: Aarav'); expect(first.reminderMessageText).toContain('Token: #004');
     expect(first.reminderMessageText).toContain(first.trackUrl); expect(first.reminderMessageText).not.toContain('Thank you for booking');
-    expect(decodeURIComponent(first.reminderWhatsappUrl)).toContain('Reception is calling you next');
+    expect(decodeURIComponent(first.reminderWhatsappUrl)).not.toContain('calling you next');
     expect(buildReminderWhatsAppPayload(p).messageText).toContain('Link: https://x.example/track/sharma?token=4&dt=2026-12-21&shift=Morning&doctorId=d1');
   });
   it('desk list reminder only, no duplicate welcome', () => {

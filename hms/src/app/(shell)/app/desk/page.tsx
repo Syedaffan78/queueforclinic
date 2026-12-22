@@ -36,6 +36,7 @@ import { fetchJson } from '@/lib/fetch-json';
 import { useBookingQueue } from '@/lib/use-booking-queue';
 import { usePermissions } from '@/lib/use-permissions';
 import { useQueueStream } from '@/lib/use-queue-stream';
+import { reminderContextFor, reminderMessage, waActionForToken, waMeUrl, welcomeMessage } from '@/lib/whatsapp-messages';
 
 interface QueueResponse {
   clinic: {
@@ -118,7 +119,13 @@ export default function ReceptionDeskPage() {
   const [discount, setDiscount] = useState('0');
 
   const [lastIssued, setLastIssued] = useState<LastIssuedInfo | null>(null);
-  const pendingWaRef = useRef<{ phone: string; win: Window | null } | null>(null);
+  const [pickRequired, setPickRequired] = useState(false);
+  // Welcome-sent token ids for today (hidden recovery state): list shows
+  // welcome-send only when the welcome never opened, Reminder after sent.
+  const [waSentIds, setWaSentIds] = useState<Set<string>>(new Set());
+  // One pending WhatsApp window per booking job: rapid bookings never
+  // close/steal each other's welcome window.
+  const pendingWaRef = useRef(new Map<string, Window | null>());
   const [formError, setFormError] = useState<string>('');
   const [shiftDraft, setShiftDraft] = useState<ShiftTimingsMap>(DEFAULT_SHIFT_TIMINGS);
 
@@ -131,6 +138,22 @@ export default function ReceptionDeskPage() {
   });
 
   useEffect(()=>{ if(lastIssued && data && !data.tokens.some(t=>t.id===lastIssued.tokenId && (t.status==='WAITING'||t.status==='SERVING'||t.status==='SKIPPED'))) setLastIssued(null); },[data,lastIssued]);
+
+  const waSentKey = data?.clinic?.slug && data?.dateKey ? `qfc-wa-sent:${data.clinic.slug}:${data.dateKey}` : null;
+  useEffect(() => {
+    if (!waSentKey) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(waSentKey) ?? '[]') as string[];
+      setWaSentIds(new Set(saved));
+    } catch { setWaSentIds(new Set()); }
+  }, [waSentKey]);
+  const markWaSent = (tokenId: string) => {
+    setWaSentIds((prev) => {
+      const next = new Set(prev).add(tokenId);
+      if (waSentKey) { try { localStorage.setItem(waSentKey, JSON.stringify([...next])); } catch {} }
+      return next;
+    });
+  };
   useEffect(() => {
     if (!timingsOpen && data?.clinic?.shiftTimings) {
       setShiftDraft(data.clinic.shiftTimings);
@@ -165,12 +188,17 @@ export default function ReceptionDeskPage() {
     onSuccess: (res, job) => {
       const waUrl = res.whatsapp?.whatsappUrl ?? '';
       const autoSent = Boolean(res.whatsapp?.autoSent);
-      if (pendingWaRef.current?.phone === res.token.patient.phone) {
-        const win = pendingWaRef.current.win;
-        pendingWaRef.current = null;
-        if (!autoSent && waUrl) { if (win && !win.closed) win.location.href = waUrl; else window.open(waUrl, '_blank'); }
-        else if (win && !win.closed) win.close();
+      const win = pendingWaRef.current.get(job.id);
+      pendingWaRef.current.delete(job.id);
+      if (autoSent) {
+        if (win && !win.closed) win.close();
+        markWaSent(res.token.id);
+      } else if (waUrl && win && !win.closed) {
+        win.location.href = waUrl;
+        markWaSent(res.token.id);
       }
+      // No window (popup blocked / retry / other device): welcome stays
+      // unsent, so the patient list offers welcome-send recovery.
       setLastIssued({
         tokenId: res.token.id,
         tokenNumber: res.token.tokenNumber,
@@ -199,10 +227,8 @@ export default function ReceptionDeskPage() {
       toast.success(`Token #${padToken(res.token.tokenNumber)} issued for ${res.token.patient.name}`);
     },
     onError: (err, job) => {
-      if (pendingWaRef.current?.phone === job.payload.patientPhone) {
-        pendingWaRef.current.win?.close();
-        pendingWaRef.current = null;
-      }
+      pendingWaRef.current.get(job.id)?.close();
+      pendingWaRef.current.delete(job.id);
       toast.error(`${job.payload.patientName}: ${err.message}`);
     },
     onDrain: () => {
@@ -225,6 +251,10 @@ export default function ReceptionDeskPage() {
       setFormError('Please enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).');
       return;
     }
+    if (pickRequired) {
+      setFormError('Family on this number: pick who this token is for, or tap New person.');
+      return;
+    }
     if (patientName.trim().length < 2) {
       setFormError('Patient name must be at least 2 characters.');
       return;
@@ -240,11 +270,8 @@ export default function ReceptionDeskPage() {
       return;
     }
 
-    if (sendWhatsApp) {
-      pendingWaRef.current?.win?.close();
-      pendingWaRef.current = { phone: patientPhone, win: window.open('about:blank', '_blank') };
-    }
-    bookingQueue.enqueue({
+    const waWin = sendWhatsApp ? window.open('about:blank', '_blank') : null;
+    const jobId = bookingQueue.enqueue({
       doctorId: activeDocId,
       patientName: patientName.trim(),
       patientPhone,
@@ -258,10 +285,12 @@ export default function ReceptionDeskPage() {
       paymentStatus,
       discount: parsedDiscount,
     });
+    if (sendWhatsApp) pendingWaRef.current.set(jobId, waWin);
 
     // Clear immediately so receptionist can keep adding patients without waiting
     setPatientName('');
     setPickedPatientName(null);
+    setPickRequired(false);
     setPatientPhone('');
     setGender('');
     setAge('');
@@ -412,6 +441,7 @@ export default function ReceptionDeskPage() {
     if (p) {
       // Picked family member: fill exactly their details, clear the rest.
       setPickedPatientName(p.name);
+      setPickRequired(false);
       setPatientName(p.name);
       setGender(p.gender ?? '');
       setAge(p.age != null ? String(p.age) : '');
@@ -419,11 +449,12 @@ export default function ReceptionDeskPage() {
       setAllergies(p.allergies ?? '');
       return;
     }
-    // No pick / family not chosen yet / new person: never carry another
-    // member's age, allergies etc. into this booking.
+    // No pick / family not chosen yet / new person / phone changed /
+    // lookup failed: never carry another person's name or health details.
     setPickedPatientName(null);
+    setPickRequired(Boolean(meta?.needsPick));
     clearHealthFields();
-    if (meta?.newPerson && !meta.keepName) setPatientName('');
+    if (meta?.cleared || (meta?.newPerson && !meta.keepName)) setPatientName('');
   };
 
   const handlePatientNameChange = (name: string) => {
@@ -686,7 +717,7 @@ export default function ReceptionDeskPage() {
                 <p className="text-[12px] text-[#615d59]">
                   {lastIssued.autoSent
                     ? 'WhatsApp welcome sent automatically.'
-                    : 'WhatsApp welcome opened — press send in WhatsApp. Reminder is in the patient list below.'}
+                    : 'Press send in WhatsApp. If it did not open, use Send WhatsApp in the patient list below.'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -842,9 +873,13 @@ export default function ReceptionDeskPage() {
                 <TableBody>
                   {visibleTokens.map((t) => {
                     const trackLink = `${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '')}/track/${data?.clinic?.slug}?token=${t.tokenNumber}&dt=${data?.dateKey ?? ''}&shift=${shift}${t.doctorId ? `&doctorId=${t.doctorId}` : ''}`;
-                    const waMessage = `Reception is calling you next at ${data?.clinic?.name}. Other patients are on hold. Please come to OPD now, or your token may be put on hold.\nName: ${t.patient.name}\nToken: #${padToken(t.tokenNumber)}\nLink: ${trackLink}`;
-                    const waHref = `https://wa.me/${data?.clinic?.countryCode ?? '91'}${t.patient.phone}?text=${encodeURIComponent(waMessage)}`;
-                    const waLabel = 'WhatsApp Reminder';
+                    const waAction = waActionForToken(t.status, waSentIds.has(t.id));
+                    const waParams = { clinicName: data?.clinic?.name ?? '', patientName: t.patient.name, tokenNumber: t.tokenNumber, trackLink };
+                    const waMessage = waAction === 'welcome'
+                      ? welcomeMessage(waParams)
+                      : reminderMessage({ ...waParams, context: reminderContextFor(t.status, waiting[0]?.id === t.id), othersOnHold: onHold.length > 0 });
+                    const waHref = waMeUrl(data?.clinic?.countryCode ?? '91', t.patient.phone, waMessage);
+                    const waLabel = waAction === 'welcome' ? 'Send WhatsApp' : 'WhatsApp Reminder';
                     return (
                       <TableRow key={t.id}>
                         <TableCell className="font-mono font-semibold tabular-nums">
@@ -954,11 +989,12 @@ export default function ReceptionDeskPage() {
                               </Button>
                             </>
                           )}
-                          {t.status !== 'SERVING' && (<a
+                          {waAction && (<a
                             href={waHref}
                             target="_blank"
                             rel="noreferrer"
                             title={waLabel}
+                            onClick={() => { if (waAction === 'welcome') markWaSent(t.id); }}
                             className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-normal break-words rounded-full bg-[#16a34a] px-3 py-2 text-center text-[13px] font-semibold leading-tight text-white"
                           >
                             <MessageCircle className="h-4 w-4 shrink-0" /> {waLabel}
