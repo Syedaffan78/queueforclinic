@@ -22,7 +22,7 @@ describe('separate Doctor/Reception logins',()=>{
  });
  it('doctor changes reception gmail, old session revoked by password change',()=>{
   const s=read('../app/api/settings/route.ts'); expect(s).toContain('CHANGE_RECEPTION_EMAIL'); expect(s).toContain('passwordHash');
-  expect(read('../app/app/settings/page.tsx')).toContain('Change Reception Login');
+  expect(read('../app/(shell)/app/settings/page.tsx')).toContain('Change Reception Login');
  });
- it('add patient theme background',()=>{ expect(read('../app/app/desk/page.tsx')).toContain('bg-[#0075de] text-white'); });
+ it('add patient theme background',()=>{ expect(read('../app/(shell)/app/desk/page.tsx')).toContain('bg-[#0075de] text-white'); });
 });

@@ -5,7 +5,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 
 describe('strict UI regressions', () => {
   it('delete hospital uses in-app modal, toast and inline error, never native confirm', () => {
-    const page = read('../app/superadmin/page.tsx');
+    const page = read('../app/(shell)/superadmin/page.tsx');
     expect(page).not.toContain('window.confirm');
     expect(page).toContain('setDeleteTarget({ id: selected.id, name: selected.name })');
     expect(page).toContain('Delete permanently');
@@ -58,7 +58,7 @@ describe('strict UI regressions', () => {
   it('patient self-booking removed, reception only, track kept', () => {
     const page = read('../app/book/[slug]/page.tsx');
     const queue = read('../app/api/public/queue/route.ts');
-    const desk = read('../app/app/desk/page.tsx');
+    const desk = read('../app/(shell)/app/desk/page.tsx');
     expect(page).toContain('Tokens are issued by reception only');
     expect(page).toContain('Track my token');
     expect(page).not.toContain('Get Token');
@@ -69,7 +69,7 @@ describe('strict UI regressions', () => {
   });
 
   it('superadmin Ultra coming soon, no duplicate add button, track wording', () => {
-    const page = read('../app/superadmin/page.tsx');
+    const page = read('../app/(shell)/superadmin/page.tsx');
     const route = read('../app/api/superadmin/clinics/route.ts');
     expect(page).not.toContain('Add Hospital & Staff');
     expect(page).toContain('Ultra · ₹8,999/mo — Coming Soon');

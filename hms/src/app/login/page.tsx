@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { ArrowRight, Eye, EyeOff } from 'lucide-react';
@@ -10,8 +11,14 @@ import { Button } from '@/components/ui/button';
 import { ClinicMascot } from '@/components/ui/clinic-mascot';
 import { Input } from '@/components/ui/input';
 import { QLogo } from '@/components/ui/q-logo';
-import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { isValidEmail } from '@/lib/domain';
+
+// The forgot-password flow is behind a link most visitors never touch; keeping
+// it out of the first-load bundle keeps the sign-in form cheap on a cold phone.
+const ChangePasswordForm = dynamic(
+  () => import('@/components/ChangePasswordForm').then((m) => m.ChangePasswordForm),
+  { ssr: false, loading: () => <p className="py-6 text-center text-[13px] text-[var(--color-graphite)]">Loading…</p> }
+);
 
 export default function LoginPage() {
   const pathname = usePathname();
@@ -26,7 +33,15 @@ export default function LoginPage() {
   const [forgot, setForgot] = useState(false);
   const [clinic,setClinic]=useState<{name:string;logoUrl?:string;slug:string}|null>(null);
   useEffect(()=>{if(!clinicSlug)return;fetch(`/api/public/clinics?q=${encodeURIComponent(clinicSlug)}`).then(r=>r.json()).then(b=>setClinic((b.clinics||[]).find((c:any)=>c.slug===clinicSlug)||null)).catch(()=>{});},[clinicSlug]);
-  useEffect(() => { fetch('/api/health').catch(() => {}); }, []); // wake Neon while typing
+  // Wake the suspended database while the user types, but never compete with
+  // hydration and the first paint: this runs once the page is idle.
+  useEffect(() => {
+    const wake = () => { void fetch('/api/health').catch(() => {}); };
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    if (typeof w.requestIdleCallback === 'function') { w.requestIdleCallback(wake, { timeout: 3000 }); return; }
+    const t = setTimeout(wake, 1200);
+    return () => clearTimeout(t);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

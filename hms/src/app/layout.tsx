@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import { Providers } from '@/components/providers';
 import './globals.css';
 
 export const dynamic = 'force-dynamic';
@@ -15,9 +14,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   await headers();
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#ffffff] text-[#1d1d1f]">
-        <Providers>{children}</Providers>
-      </body>
+      <body className="min-h-screen bg-[#ffffff] text-[#1d1d1f]">{children}</body>
     </html>
   );
 }

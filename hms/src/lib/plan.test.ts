@@ -50,7 +50,7 @@ describe('plan entitlements (Syed 2026-12-21)', () => {
     expect(perms).toContain("href === '/app/plan'");
   });
   it('Your Plan page: current, renewal, other plans, manual upgrade, Ultra coming soon', () => {
-    const page = read('../app/app/plan/page.tsx');
+    const page = read('../app/(shell)/app/plan/page.tsx');
     for (const t of ['Your Plan', 'Renews on', '70 patients/day', '150 patients/day', 'Upgrade to Pro', 'Coming Soon', 'Upgrade is manual', 'hello@tasweekind.com']) {
       expect(page).toContain(t);
     }
@@ -60,7 +60,7 @@ describe('plan entitlements (Syed 2026-12-21)', () => {
     expect(page).toContain('min-h-[44px]');
   });
   it('desk limit failure shows Upgrade button to Your Plan', () => {
-    const desk = read('../app/app/desk/page.tsx');
+    const desk = read('../app/(shell)/app/desk/page.tsx');
     expect(desk).toContain("j.errorCode === 'DAILY_LIMIT_EXCEEDED'");
     expect(desk).toContain('href="/app/plan"');
     expect(desk).toContain('>Upgrade</a>');

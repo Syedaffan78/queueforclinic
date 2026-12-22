@@ -37,7 +37,7 @@ describe('fix-batch2 track expiry', () => {
     expect(trackTokenView(99, tokens, null, 1).state).toBe('not-found');
   });
   it('no shift toggle, expired screen, all languages have strings', () => {
-    const page = read('../app/track/[slug]/page.tsx');
+    const page = read('../app/(shell)/track/[slug]/page.tsx');
     expect(page).not.toContain('setShift');
     expect(page).toContain('t.metDoctor');
     expect(page).toContain('whitespace-normal break-words');
@@ -58,12 +58,12 @@ describe('fix-batch2 fee + desk UI', () => {
     expect(api).toContain("kind: z.literal('UPDATE_DOCTOR_FEE')");
     expect(api).toContain('consultationFee: z.number().int().min(0).max(50000)');
     expect(api).toContain('requireDoctor');
-    expect(read('../app/app/settings/page.tsx')).toContain('Save Fee');
+    expect(read('../app/(shell)/app/settings/page.tsx')).toContain('Save Fee');
     expect(read('./queue.ts')).toContain('doctor.consultationFee ?? 500');
-    expect(read('../app/app/desk/page.tsx')).toContain('activeDoc?.consultationFee ?? 500');
+    expect(read('../app/(shell)/app/desk/page.tsx')).toContain('activeDoc?.consultationFee ?? 500');
   });
   it('shift modal fits, actions stacked labelled', () => {
-    const desk = read('../app/app/desk/page.tsx');
+    const desk = read('../app/(shell)/app/desk/page.tsx');
     expect(desk).toContain('w-[calc(100vw-2rem)] max-w-md overflow-x-hidden');
     expect(desk).toContain('min-w-0 max-w-full px-2');
     expect(desk).toContain('flex w-[124px] max-w-full flex-col items-stretch');
@@ -116,7 +116,7 @@ describe('whatsapp reminder second message', () => {
     expect(buildReminderWhatsAppPayload(p).messageText).toContain('Link: https://x.example/track/sharma?token=4&dt=2026-12-21&shift=Morning&doctorId=d1');
   });
   it('desk switches label/message after sent, no duplicate first', () => {
-    const desk = read('../app/app/desk/page.tsx');
+    const desk = read('../app/(shell)/app/desk/page.tsx');
     expect(desk).toContain('alreadySent'); expect(desk).toContain("'WhatsApp: You Are Next'"); expect(desk).toContain("'WhatsApp Reminder'");
     expect(desk).toContain('markWaSent(lastIssued.tokenId)'); expect(desk).toContain('reminderWhatsappUrl');
     expect(desk).toContain('&dt=${data?.dateKey'); // desk WhatsApp link carries dt
