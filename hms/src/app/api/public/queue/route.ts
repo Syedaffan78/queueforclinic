@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { computeAvgMins, formatBookedAt, freshTrackDate, isClinicPaused, isCloudApiEnabled, isPaymentEnabled, isValidPhone10, todayKey } from '@/lib/domain';
 import { apiError } from '@/lib/http';
+import { withDbRetry } from '@/lib/db-retry';
 
 export async function GET(req: NextRequest) {
   try {
@@ -10,7 +11,7 @@ export async function GET(req: NextRequest) {
     const shiftParam = req.nextUrl.searchParams.get('shift') || 'Morning';
     const shift = shiftParam === 'Evening' ? 'Evening' : 'Morning';
 
-    const clinic = await db.clinic.findUnique({
+    const clinic = await withDbRetry(() => db.clinic.findUnique({
       where: { slug },
       select: {
         id: true,
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
         paymentGatewayEnabled: true,
         whatsappCloudApiEnabled: true,
       },
-    });
+    }));
     if (!clinic || isClinicPaused(clinic)) {
       return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
     }
