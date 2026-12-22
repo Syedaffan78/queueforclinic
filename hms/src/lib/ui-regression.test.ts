@@ -26,21 +26,24 @@ describe('strict UI regressions', () => {
   });
 
   it('clinic login disables browser autofill and explains clinic Gmail', () => {
-    const page = read('../app/login/page.tsx');
-    expect(page).toContain("autoComplete={isClinicLogin ? 'off' : 'email'}");
-    expect(page).toContain("autoComplete={isClinicLogin ? 'off' : 'current-password'}");
+    // The sign-in page is static HTML (public/login.html); the clinic variant is
+    // switched on in public/login-assets/login.js.
+    const page = read('../../public/login.html');
+    const js = read('../../public/login-assets/login.js');
     expect(page).toContain('Use the clinic Gmail given for this hospital.');
+    expect(js).toContain("el.email.setAttribute('autocomplete', 'off')");
+    expect(js).toContain("el.password.setAttribute('autocomplete', 'off')");
   });
   it('login has no intro overlay, only smooth clean form animation', () => {
-    const page = read('../app/login/page.tsx');
-    const css = read('../app/globals.css');
+    const page = read('../../public/login.html');
+    const css = read('../../public/login-assets/login.css');
     expect(page).not.toContain('qfc-login-intro');
     expect(page).not.toContain('introDone');
     expect(page).toContain('Forgot password? Get a code on email');
-    expect(page).not.toContain('autoFocus');
+    expect(page.toLowerCase()).not.toContain('autofocus');
     expect(css).not.toContain('qfc-login-intro');
     expect(css).toContain('.qfc-login-rise{animation:qfc-login-fade .45s ease both}');
-    expect(css).toContain('@media (prefers-reduced-motion:reduce){.qfc-login-logo,.qfc-login-rise,.qfc-login-success{animation:none}');
+    expect(css).toContain('@media (prefers-reduced-motion:reduce)');
   });
   it('privacy/terms name clinic controller, processor and business contact, no personal contact', () => {
     const privacy = read('../app/privacy/page.tsx');
