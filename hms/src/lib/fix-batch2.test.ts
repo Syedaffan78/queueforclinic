@@ -109,16 +109,16 @@ describe('whatsapp reminder second message', () => {
     const first = buildBookingWhatsAppPayload(p);
     expect(first.messageText.split('\n')).toHaveLength(4);
     expect(first.messageText.startsWith('Thank you for booking appointment in Sharma Clinic')).toBe(true);
-    expect(first.reminderMessageText).toContain('You are next at Sharma Clinic. Please come to OPD now, or your token may be put on hold.');
+    expect(first.reminderMessageText).toContain('Reception is calling you next at Sharma Clinic. Other patients are on hold. Please come to OPD now, or your token may be put on hold.');
     expect(first.reminderMessageText).toContain('Name: Aarav'); expect(first.reminderMessageText).toContain('Token: #004');
     expect(first.reminderMessageText).toContain(first.trackUrl); expect(first.reminderMessageText).not.toContain('Thank you for booking');
-    expect(decodeURIComponent(first.reminderWhatsappUrl)).toContain('You are next');
+    expect(decodeURIComponent(first.reminderWhatsappUrl)).toContain('Reception is calling you next');
     expect(buildReminderWhatsAppPayload(p).messageText).toContain('Link: https://x.example/track/sharma?token=4&dt=2026-12-21&shift=Morning&doctorId=d1');
   });
-  it('desk switches label/message after sent, no duplicate first', () => {
+  it('desk list reminder only, no duplicate welcome', () => {
     const desk = read('../app/(shell)/app/desk/page.tsx');
-    expect(desk).toContain('alreadySent'); expect(desk).toContain("'WhatsApp: You Are Next'"); expect(desk).toContain("'WhatsApp Reminder'");
-    expect(desk).toContain('markWaSent(lastIssued.tokenId)'); expect(desk).toContain('reminderWhatsappUrl');
+    expect(desk).toContain("'WhatsApp Reminder'"); expect(desk).not.toContain('WhatsApp: You Are Next');
+    expect(desk).not.toContain('Send on WhatsApp');
     expect(desk).toContain('&dt=${data?.dateKey'); // desk WhatsApp link carries dt
   });
 });

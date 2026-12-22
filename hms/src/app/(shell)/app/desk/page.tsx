@@ -102,14 +102,6 @@ export default function ReceptionDeskPage() {
   const [shift, setShift] = useState<'Morning' | 'Evening'>('Morning');
   const [queueFilter, setQueueFilter] = useState<'ACTIVE' | 'ON_HOLD' | 'DONE'>('ACTIVE');
   const [timingsOpen, setTimingsOpen] = useState(false);
-  const [waSent, setWaSent] = useState<Record<string, boolean>>(() => {
-    try { return JSON.parse(localStorage.getItem('qfc-wa-sent') || '{}'); } catch { return {}; }
-  });
-  const markWaSent = (id: string) => setWaSent((prev) => {
-    const next = { ...prev, [id]: true };
-    try { localStorage.setItem('qfc-wa-sent', JSON.stringify(next)); } catch {}
-    return next;
-  });
   const [showMoreFields, setShowMoreFields] = useState(false);
 
   const [patientName, setPatientName] = useState('');
@@ -173,12 +165,10 @@ export default function ReceptionDeskPage() {
     onSuccess: (res, job) => {
       const waUrl = res.whatsapp?.whatsappUrl ?? '';
       const autoSent = Boolean(res.whatsapp?.autoSent);
-      setWaSent((prev)=>{const next={...prev}; delete next[res.token.id]; try{localStorage.setItem('qfc-wa-sent',JSON.stringify(next));}catch{} return next;});
-      if (autoSent) markWaSent(res.token.id);
       if (pendingWaRef.current?.phone === res.token.patient.phone) {
         const win = pendingWaRef.current.win;
         pendingWaRef.current = null;
-        if (!autoSent && waUrl) { markWaSent(res.token.id); if (win && !win.closed) win.location.href = waUrl; else window.open(waUrl, '_blank'); }
+        if (!autoSent && waUrl) { if (win && !win.closed) win.location.href = waUrl; else window.open(waUrl, '_blank'); }
         else if (win && !win.closed) win.close();
       }
       setLastIssued({
@@ -584,7 +574,7 @@ export default function ReceptionDeskPage() {
             </div>
           </div>
 
-          <form className="space-y-3" onSubmit={handleEnqueueBooking}>
+          <form className="space-y-3" onSubmit={(e) => handleEnqueueBooking(e, true)}>
             <div className="grid gap-2.5 sm:grid-cols-12 items-start">
               <div className="sm:col-span-4">
                 <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} resetSelectionKey={pickerResetKey} />
@@ -617,19 +607,10 @@ export default function ReceptionDeskPage() {
                 ))}
               </div>
             </div>
-            <div className="flex gap-2.5">
-              <Button type="submit" className="min-w-0 flex-1 px-2 text-[14px] bg-white text-[#0075de] hover:bg-white/90">
-                {`Book + ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
-              </Button>
-              <Button
-                type="button"
-                onClick={(e) => handleEnqueueBooking(e, true)}
-                className="min-w-0 flex-1 px-2 text-[14px] bg-[#16a34a] text-white hover:bg-[#15803d]"
-              >
-                <MessageCircle className="h-4 w-4" />
-                Send WhatsApp
-              </Button>
-            </div>
+            <Button type="submit" className="w-full px-2 text-[15px] bg-[#16a34a] text-white hover:bg-[#15803d]">
+              <MessageCircle className="h-4 w-4" />
+              {`Send WhatsApp · ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
+            </Button>
 
             {showMoreFields && (
               <div className="grid gap-2 sm:grid-cols-5 pt-1 border-t border-black/[0.06]">
@@ -704,8 +685,8 @@ export default function ReceptionDeskPage() {
                 </p>
                 <p className="text-[12px] text-[#615d59]">
                   {lastIssued.autoSent
-                    ? 'WhatsApp tracking & invoice link sent automatically.'
-                    : 'WhatsApp link ready with live tracking & branded invoice.'}
+                    ? 'WhatsApp welcome sent automatically.'
+                    : 'WhatsApp welcome opened — press send in WhatsApp. Reminder is in the patient list below.'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -718,18 +699,6 @@ export default function ReceptionDeskPage() {
                   >
                     <FileText className="h-3.5 w-3.5" />
                     Invoice PDF
-                  </a>
-                )}
-                {lastIssued.whatsappUrl && (
-                  <a
-                    href={waSent[lastIssued.tokenId] && lastIssued.reminderWhatsappUrl ? lastIssued.reminderWhatsappUrl : lastIssued.whatsappUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => markWaSent(lastIssued.tokenId)}
-                    className="inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[#16a34a] px-5 text-center text-[16px] font-semibold text-white"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-                    {waSent[lastIssued.tokenId] ? 'WhatsApp Reminder' : 'Send on WhatsApp'}
                   </a>
                 )}
               </div>
@@ -873,13 +842,9 @@ export default function ReceptionDeskPage() {
                 <TableBody>
                   {visibleTokens.map((t) => {
                     const trackLink = `${(process.env.NEXT_PUBLIC_APP_URL || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '')}/track/${data?.clinic?.slug}?token=${t.tokenNumber}&dt=${data?.dateKey ?? ''}&shift=${shift}${t.doctorId ? `&doctorId=${t.doctorId}` : ''}`;
-                    const alreadySent = Boolean(waSent[t.id]);
-                    const isNext = t.status === 'SERVING' || waiting[0]?.id === t.id;
-                    const waMessage = alreadySent
-                      ? `You are next at ${data?.clinic?.name}. Please come to OPD now, or your token may be put on hold.\nName: ${t.patient.name}\nToken: #${padToken(t.tokenNumber)}\nLink: ${trackLink}`
-                      : `Thank you for booking appointment in ${data?.clinic?.name}\nName: ${t.patient.name}\nToken: #${padToken(t.tokenNumber)}\nLink: ${trackLink}`;
+                    const waMessage = `Reception is calling you next at ${data?.clinic?.name}. Other patients are on hold. Please come to OPD now, or your token may be put on hold.\nName: ${t.patient.name}\nToken: #${padToken(t.tokenNumber)}\nLink: ${trackLink}`;
                     const waHref = `https://wa.me/${data?.clinic?.countryCode ?? '91'}${t.patient.phone}?text=${encodeURIComponent(waMessage)}`;
-                    const waLabel = alreadySent ? (isNext ? 'WhatsApp: You Are Next' : 'WhatsApp Reminder') : 'WhatsApp';
+                    const waLabel = 'WhatsApp Reminder';
                     return (
                       <TableRow key={t.id}>
                         <TableCell className="font-mono font-semibold tabular-nums">
@@ -910,9 +875,6 @@ export default function ReceptionDeskPage() {
                           >
                             {t.status === 'SKIPPED' ? 'ON HOLD' : t.status}
                           </Badge>
-                          {(t.status === 'WAITING' || t.status === 'SERVING') && !waSent[t.id] && (
-                            <div className="mt-1"><Badge variant="marigold">WhatsApp not sent</Badge></div>
-                          )}
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
                           {t.invoice ? (
@@ -997,7 +959,6 @@ export default function ReceptionDeskPage() {
                             target="_blank"
                             rel="noreferrer"
                             title={waLabel}
-                            onClick={() => markWaSent(t.id)}
                             className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-normal break-words rounded-full bg-[#16a34a] px-3 py-2 text-center text-[13px] font-semibold leading-tight text-white"
                           >
                             <MessageCircle className="h-4 w-4 shrink-0" /> {waLabel}
