@@ -1,6 +1,6 @@
 import { Prisma, type InvoiceStatus, type PaymentMethod, type TokenSource } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { dailyLimitMessage, formatInvoiceNo, isClinicPaused, isValidPhone10, normalizePhone10, planEntitlements, todayKey } from '@/lib/domain';
+import { dailyLimitMessage, formatInvoiceNo, isClinicPaused, isValidPhone10, normalizePhone10, pickPatientByName, planEntitlements, todayKey } from '@/lib/domain';
 
 export class QueueError extends Error {
   constructor(
@@ -134,7 +134,7 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
       },
       patients: {
         where: { phone: phoneKey },
-        take: 1,
+        orderBy: { createdAt: 'asc' },
       },
     },
   });
@@ -169,7 +169,7 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
       where: {
         clinicId,
         doctorId,
-        patientId: clinic.patients[0].id,
+        patientId: { in: clinic.patients.map((p) => p.id) },
         dateKey,
         shift,
         status: { in: ['WAITING', 'SERVING'] },
@@ -199,7 +199,7 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
     throw new QueueError(dailyLimitMessage(clinic.plan), 429, 'DAILY_LIMIT_EXCEEDED');
   }
 
-  let patient = clinic.patients[0] ?? null;
+  let patient = pickPatientByName(clinic.patients, patientName);
   if (!patient) {
     const lastNum = counters?.lastMrn ? parseInt(counters.lastMrn.replace(/^MRN-/, ''), 10) : 0;
     const nextNum = Number.isFinite(lastNum) && lastNum > 0 ? lastNum + 1 : 1;
@@ -219,8 +219,7 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
     });
   } else if (
     source === 'DESK' &&
-    ((patientName.trim() && patientName.trim() !== patient.name) ||
-      gender ||
+    (gender ||
       age !== null ||
       bloodGroup ||
       allergies)
@@ -228,7 +227,6 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
     patient = await tx.patient.update({
       where: { id: patient.id },
       data: {
-        ...(patientName.trim() ? { name: patientName.trim().slice(0, 80) } : {}),
         ...(gender ? { gender } : {}),
         ...(age !== null ? { age } : {}),
         ...(bloodGroup ? { bloodGroup } : {}),

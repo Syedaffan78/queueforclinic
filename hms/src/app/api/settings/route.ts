@@ -112,7 +112,7 @@ export async function PATCH(req: NextRequest) {
     const d = parsed.data;
 
     if (d.kind === 'SHIFT_TIMINGS') {
-      const { clinicId } = await requireTenantSession('OPD_QUEUE', 'canUpdate');
+      const { clinicId, user } = await requireTenantSession('SETTINGS', 'canUpdate'); requireDoctor(user);
       const opdHours = formatOpdHoursFromShifts(d.shiftTimings);
       const clinic = await db.clinic.update({
         where: { id: clinicId },
