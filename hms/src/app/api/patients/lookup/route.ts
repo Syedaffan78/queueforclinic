@@ -11,10 +11,12 @@ export async function GET(req: NextRequest) {
     const phone = normalizePhone10(rawPhone);
 
     if (!isValidPhone10(phone)) {
-      return NextResponse.json({ found: false, valid: false });
+      return NextResponse.json({ found: false, valid: false, patients: [] });
     }
 
-    const patient = await db.patient.findFirst({
+    // One phone can belong to a whole family: return every member so the
+    // desk picks the right person instead of auto-filling the first one.
+    const patients = await db.patient.findMany({
       where: { clinicId, phone },
       orderBy: { createdAt: 'asc' },
       select: {
@@ -31,13 +33,19 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    if (!patient) {
-      return NextResponse.json({ found: false, valid: true, phone });
+    if (patients.length === 0) {
+      return NextResponse.json({ found: false, valid: true, phone, patients: [] });
     }
 
-    if (!isDoctorRole(user.role)) return NextResponse.json({ found: true, valid: true, patient: { id: patient.id, name: patient.name, phone: patient.phone, preferredLang: patient.preferredLang } });
+    if (!isDoctorRole(user.role)) {
+      const safe = patients.map((p) => ({ id: p.id, name: p.name, phone: p.phone, preferredLang: p.preferredLang }));
+      return NextResponse.json({ found: true, valid: true, patient: safe[0], patients: safe });
+    }
     const clinic = await db.clinic.findUnique({ where: { id: clinicId }, select: { plan: true } });
-    return NextResponse.json({ found: true, valid: true, patient: hasReportsPlan(clinic?.plan) ? patient : { ...patient, _count: { ...patient._count, invoices: 0 } } });
+    const visible = hasReportsPlan(clinic?.plan)
+      ? patients
+      : patients.map((p) => ({ ...p, _count: { ...p._count, invoices: 0 } }));
+    return NextResponse.json({ found: true, valid: true, patient: visible[0], patients: visible });
   } catch (err) {
     return apiError(err);
   }

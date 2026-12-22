@@ -31,7 +31,7 @@ interface BillingResponse {
     id: string;
     invoiceNo: string;
     total: number;
-    status: 'UNPAID' | 'PARTIAL' | 'PAID';
+    status: 'UNPAID' | 'PARTIAL' | 'PAID' | 'VOID';
     paymentMethod: string | null;
     source?: string;
     patient: { name: string; phone: string; mrn: string };
@@ -166,7 +166,7 @@ export default function BillingPage() {
                         </div>
                         <div className="text-right space-y-1">
                           <div className="text-[16px] font-semibold tabular-nums">₹{inv.total}</div>
-                          <Badge variant={inv.status === 'PAID' ? 'success' : 'ember'}>
+                          <Badge variant={inv.status === 'PAID' ? 'success' : inv.status === 'VOID' ? 'neutral' : 'ember'}>
                             {inv.status}
                             {inv.paymentMethod ? ` · ${inv.paymentMethod}` : ''}
                           </Badge>
@@ -182,7 +182,7 @@ export default function BillingPage() {
                           <AnimatedIcon icon={FileDown} className="h-3.5 w-3.5" />
                           PDF
                         </a>
-                        {canUpdateBilling && inv.status !== 'PAID' && (
+                        {canUpdateBilling && (inv.status === 'UNPAID' || inv.status === 'PARTIAL') && (
                           <>
                             <Button
                               size="sm"
@@ -234,7 +234,7 @@ export default function BillingPage() {
                             <div className="text-[12px] text-[#757575] tabular-nums">{inv.patient.mrn}</div>
                           </TableCell>
                           <TableCell>
-                            <Badge variant={inv.status === 'PAID' ? 'success' : 'ember'}>
+                            <Badge variant={inv.status === 'PAID' ? 'success' : inv.status === 'VOID' ? 'neutral' : 'ember'}>
                               {inv.status}
                               {inv.paymentMethod ? ` · ${inv.paymentMethod}` : ''}
                             </Badge>
@@ -253,7 +253,7 @@ export default function BillingPage() {
                                 <AnimatedIcon icon={FileDown} className="h-3.5 w-3.5" />
                                 PDF
                               </a>
-                              {canUpdateBilling && inv.status !== 'PAID' && (
+                              {canUpdateBilling && (inv.status === 'UNPAID' || inv.status === 'PARTIAL') && (
                                 <>
                                   <Button
                                     size="sm"
@@ -303,6 +303,7 @@ export default function BillingPage() {
                 value={phone}
                 onChange={setPhone}
                 onPatientFound={setSelectedPatient}
+                allowNewPerson={false}
               />
 
               <div className="space-y-2">

@@ -99,7 +99,7 @@ export async function settlePaymentIntentIdempotent(params: {
         where: {
           queueTokenId: existing.queueTokenId,
           clinicId: existing.clinicId,
-          status: { not: 'PAID' },
+          status: { notIn: ['PAID', 'VOID'] },
         },
         data: {
           status: 'PAID',
