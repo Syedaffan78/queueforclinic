@@ -182,81 +182,11 @@ export default function PublicTrackPage() {
     );
   }
 
-  if (data.clinicPaused) {
-    // Same shell as the completed patient page: hospital top bar with logo
-    // (or the default doctor illustration), name + OPD timings, theme
-    // colours, then the paused message and the green call capsule.
-    return (
-      <div dir={isRtl ? 'rtl' : 'ltr'} lang={lang} className="min-h-screen bg-[var(--color-pure-white)] text-[var(--color-charcoal)]">
-        <header className="sticky top-0 z-40 border-b border-black/[0.06] bg-[var(--color-pure-white)]/85 backdrop-blur-md">
-          <div className="mx-auto flex h-[72px] max-w-xl items-center justify-between gap-3 px-4">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <QLogo className="h-6 w-6" />
-              {data.clinic.logoUrl ? (
-                <img
-                  src={data.clinic.logoUrl}
-                  alt={data.clinic.name}
-                  className="h-11 w-11 shrink-0 rounded-[10px] border border-black/[0.08] bg-white object-contain p-0.5"
-                />
-              ) : (
-                <ClinicMascot mood="calm" size="sm" className="h-11 w-11 shrink-0" />
-              )}
-              <div className="min-w-0">
-                <h1 className="truncate text-[20px] font-bold tracking-[-0.015em] text-[var(--color-ink-black)]">
-                  {data.clinic.name}
-                </h1>
-                {data.clinic.opdHours && (
-                  <p className="flex items-center gap-1 truncate text-[12px] font-medium text-[var(--color-stone)]">
-                    <Clock className="h-3.5 w-3.5 shrink-0" /> {data.clinic.opdHours}
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="flex shrink-0 items-center gap-2">
-              <LanguageMenu lang={lang} onConfirm={confirmLang} />
-            </div>
-          </div>
-        </header>
-
-        <main className="mx-auto max-w-xl px-4 py-6">
-          <section className="animate-reveal-mask px-1 pb-2 pt-8 text-center">
-            <ClinicMascot mood="search" size="lg" className="mx-auto h-[168px] w-[168px]" />
-            <h2 className="mx-auto mt-5 max-w-[360px] text-[29px] font-bold leading-[1.15] tracking-[-0.02em] text-[var(--color-ink-black)] min-[400px]:text-[32px]">
-              Clinic queue is <span className="text-[var(--color-token-green)]">paused</span>
-            </h2>
-            <p className="mx-auto mt-4 max-w-[320px] text-[16px] leading-relaxed text-[var(--color-graphite)]">
-              Please call reception for help.
-            </p>
-            {data.clinic.opdHours && (
-              <p className="mx-auto mt-5 flex w-fit items-center gap-2.5 rounded-full bg-[var(--color-token-mint)] px-6 py-2.5 text-[16px] font-semibold text-[var(--color-token-green)]">
-                <Clock className="h-5 w-5 shrink-0" /> {data.clinic.opdHours}
-              </p>
-            )}
-          </section>
-
-          {data.clinic.phone && (
-            <div className="pt-6">
-              <a
-                href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`}
-                className="flex w-full items-center gap-3 rounded-full bg-[var(--color-token-green)] px-6 py-4 text-white"
-              >
-                <Phone className="h-7 w-7 shrink-0 fill-current" />
-                <span className="h-11 w-px shrink-0 bg-white/50" />
-                <span className="min-w-0 text-left">
-                  <span className="block whitespace-nowrap text-[12.5px] font-medium leading-snug">{t.callReceptionHelp}</span>
-                  <span className="block text-[24px] font-bold leading-tight tabular-nums">{data.clinic.phone}</span>
-                </span>
-              </a>
-            </div>
-          )}
-        </main>
-      </div>
-    );
-  }
   const stateBanner = trackStateBanner(t, data.activeDoctor?.doctorState, data.activeDoctor?.name);
   // Spotlight/ahead/est-wait only when the token exists in today's queue.
   // Est. Wait = people ahead x avg per patient; not-found shows no fake wait.
-  const tokenView = trackTokenView(myToken, data.tokens, data.servingToken, data.waitingCount);
+  // Expired clinic reuses the existing Token not found screen exactly.
+  const tokenView = data.clinicPaused ? { state: 'not-found' as const, peopleAhead: 0 } : trackTokenView(myToken, data.tokens, data.servingToken, data.waitingCount);
   const peopleAhead = tokenView.peopleAhead;
   const estWaitLabel =
     tokenView.state === 'done'
