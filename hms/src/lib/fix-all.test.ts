@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'fs';
 import { reminderContextFor, reminderMessage, waActionForToken, welcomeMessage } from './whatsapp-messages';
-import { normalizeIndianMobile } from './ultra-vote';
+import { normalizeBrowserToken } from './ultra-vote';
 
 const base = { clinicName: 'Sharma Clinic', patientName: 'Aarav', tokenNumber: 10, trackLink: 'https://x.example/track/sharma?token=10' };
 
@@ -54,14 +54,14 @@ describe('truthful reminder wording', () => {
   });
 });
 
-describe('ultra vote valid mobile only (server)', () => {
-  it('rejects long, short, wrong-start and repeated numbers', () => {
-    expect(normalizeIndianMobile('3615810104849')).toBeNull();
-    expect(normalizeIndianMobile('3615810104')).toBeNull();
-    expect(normalizeIndianMobile('9999999999')).toBeNull();
-    expect(normalizeIndianMobile('5876543210')).toBeNull();
-    expect(normalizeIndianMobile('+91 86609 77071')).toBe('8660977071');
-    expect(normalizeIndianMobile('08660977071')).toBe('8660977071');
+describe('ultra vote browser token only (server)', () => {
+  it('accepts browser tokens, rejects phone numbers and junk', () => {
+    expect(normalizeBrowserToken('550e8400-e29b-41d4-a716-446655440000')).toBe('550e8400-e29b-41d4-a716-446655440000');
+    expect(normalizeBrowserToken('a'.repeat(32))).toBe('a'.repeat(32));
+    expect(normalizeBrowserToken('9642454545')).toBeNull();
+    expect(normalizeBrowserToken('hello')).toBeNull();
+    expect(normalizeBrowserToken('')).toBeNull();
+    expect(normalizeBrowserToken(123)).toBeNull();
   });
 });
 

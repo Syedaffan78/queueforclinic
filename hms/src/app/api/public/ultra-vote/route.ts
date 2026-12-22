@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { apiError } from '@/lib/http';
 import { withDbRetry } from '@/lib/db-retry';
 import { checkRateLimit, checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
-import { castUltraVote, getUltraVoteCount, normalizeIndianMobile } from '@/lib/ultra-vote';
+import { castUltraVote, getUltraVoteCount, normalizeBrowserToken } from '@/lib/ultra-vote';
 
 export async function GET(req: NextRequest) {
   const rl = checkRateLimit(`ultra-vote-get:${getClientIp(req.headers)}`, 120, 60_000);
@@ -30,14 +30,11 @@ export async function POST(req: NextRequest) {
   }
   try {
     const body = await req.json().catch(() => null);
-    const phone = normalizeIndianMobile(body?.phone);
-    if (!phone) {
-      return NextResponse.json(
-        { error: 'Enter a valid 10-digit Indian mobile number.' },
-        { status: 400 }
-      );
+    const token = normalizeBrowserToken(body?.token);
+    if (!token) {
+      return NextResponse.json({ error: 'Vote could not be recorded. Please refresh and try again.' }, { status: 400 });
     }
-    const result = await withDbRetry(() => castUltraVote(phone));
+    const result = await withDbRetry(() => castUltraVote(token));
     return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (err) {
     return apiError(err);
