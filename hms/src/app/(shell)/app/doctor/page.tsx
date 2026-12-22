@@ -16,6 +16,7 @@ import { padToken } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { usePermissions } from '@/lib/use-permissions';
 import { useQueueStream } from '@/lib/use-queue-stream';
+import { useAutoShift } from '@/lib/use-auto-shift';
 
 interface DoctorQueueResponse {
   dateKey: string;
@@ -42,9 +43,9 @@ const DOC_STATES = [
 
 export default function DoctorOpdConsolePage() {
   const qc = useQueryClient();
-  const { can } = usePermissions();
+  const { can, data: meData } = usePermissions();
   const canUpdateQueue = can('OPD_QUEUE', 'canUpdate');
-  const [shift, setShift] = useState<'Morning' | 'Evening'>('Morning');
+  const { shift, setShift } = useAutoShift(meData?.clinic?.shiftTimings, meData?.clinic?.timezone);
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>('');
 
   useQueueStream({ queryKey: ['queue'] });

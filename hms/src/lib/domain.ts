@@ -174,6 +174,20 @@ function fmtTime12h(hhmm: string): string {
   return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
 }
 
+export function currentShiftForClinic(
+  shifts: Partial<ShiftTimingsMap> | null | undefined,
+  now: Date = new Date(),
+  timezone = 'Asia/Kolkata'
+): 'Morning' | 'Evening' {
+  const merged = { ...DEFAULT_SHIFT_TIMINGS, ...(shifts ?? {}) };
+  if (merged.Morning?.enabled && !merged.Evening?.enabled) return 'Morning';
+  if (merged.Evening?.enabled && !merged.Morning?.enabled) return 'Evening';
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+  const mins = Number(parts.find((x) => x.type === 'hour')?.value ?? 0) * 60 + Number(parts.find((x) => x.type === 'minute')?.value ?? 0);
+  const [eh, em] = (merged.Evening?.start || '17:30').split(':').map(Number);
+  return mins >= eh * 60 + em ? 'Evening' : 'Morning';
+}
+
 export function formatOpdHoursFromShifts(shifts: Partial<ShiftTimingsMap> | null | undefined): string {
   const merged = { ...DEFAULT_SHIFT_TIMINGS, ...(shifts ?? {}) };
   const parts: string[] = [];

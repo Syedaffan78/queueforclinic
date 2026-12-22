@@ -26,6 +26,7 @@ import {
 import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface PublicQueueData {
+  clinicPaused?: boolean;
   clinic: { slug: string; name: string; phone: string; opdHours: string; logoUrl?: string; brandColor?: string };
   doctors: Array<{ id: string; name: string; specialty: string; doctorState: string }>;
   activeDoctor: { id: string; name: string; specialty: string; doctorState: string } | null;
@@ -139,6 +140,7 @@ export default function PublicTrackPage() {
     refetchInterval: (query) => {
       const d = query.state.data as PublicQueueData | undefined;
       const mine = d?.tokens.find((x) => x.t === myToken);
+      if (d?.clinicPaused) return false;
       if (mine && (mine.s === 'DONE' || mine.s === 'CANCELLED')) return false;
       return query.state.error && !d ? false : 4000;
     },
@@ -183,7 +185,8 @@ export default function PublicTrackPage() {
   const stateBanner = trackStateBanner(t, data.activeDoctor?.doctorState, data.activeDoctor?.name);
   // Spotlight/ahead/est-wait only when the token exists in today's queue.
   // Est. Wait = people ahead x avg per patient; not-found shows no fake wait.
-  const tokenView = trackTokenView(myToken, data.tokens, data.servingToken, data.waitingCount);
+  // Expired clinic reuses the existing Token not found screen exactly.
+  const tokenView = data.clinicPaused ? { state: 'not-found' as const, peopleAhead: 0 } : trackTokenView(myToken, data.tokens, data.servingToken, data.waitingCount);
   const peopleAhead = tokenView.peopleAhead;
   const estWaitLabel =
     tokenView.state === 'done'

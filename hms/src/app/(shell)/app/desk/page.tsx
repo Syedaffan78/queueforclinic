@@ -36,6 +36,7 @@ import { fetchJson } from '@/lib/fetch-json';
 import { useBookingQueue } from '@/lib/use-booking-queue';
 import { usePermissions } from '@/lib/use-permissions';
 import { useQueueStream } from '@/lib/use-queue-stream';
+import { useAutoShift } from '@/lib/use-auto-shift';
 import { reminderContextFor, reminderMessage, waActionForToken, waMeUrl, welcomeMessage } from '@/lib/whatsapp-messages';
 
 interface QueueResponse {
@@ -100,7 +101,8 @@ const DOC_STATES = [
 export default function ReceptionDeskPage() {
   const qc = useQueryClient();
   const [doctorId, setDoctorId] = useState('');
-  const [shift, setShift] = useState<'Morning' | 'Evening'>('Morning');
+  const { can, isDoctor, data: meData } = usePermissions();
+  const { shift, setShift } = useAutoShift(meData?.clinic?.shiftTimings, meData?.clinic?.timezone);
   const [queueFilter, setQueueFilter] = useState<'ACTIVE' | 'ON_HOLD' | 'DONE'>('ACTIVE');
   const [timingsOpen, setTimingsOpen] = useState(false);
   const [showMoreFields, setShowMoreFields] = useState(false);
@@ -160,7 +162,6 @@ export default function ReceptionDeskPage() {
     }
   }, [data?.clinic?.shiftTimings, timingsOpen]);
 
-  const { can, isDoctor, data: meData } = usePermissions();
   const showBilling = hasReportsPlan(meData?.clinic?.plan);
   const canCreateQueue = can('OPD_QUEUE', 'canCreate');
   const canUpdateQueue = can('OPD_QUEUE', 'canUpdate');

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { hasReportsPlan, type PermissionAction } from '@/lib/domain';
+import { hasReportsPlan, type PermissionAction, type ShiftTimingsMap } from '@/lib/domain';
 
 export interface MePermissionsResponse {
   user: {
@@ -22,6 +22,8 @@ export interface MePermissionsResponse {
     status?: string;
     renewsAt?: string;
     graceDays?: number;
+    shiftTimings?: ShiftTimingsMap;
+    timezone?: string;
   } | null;
   permissions: Array<{
     moduleKey: string;

@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
         name,
         tagline,
         address,
-        logoUrl,
+        logoUrl: logoUrl ? `/api/public/clinic-logo?slug=${encodeURIComponent(slug)}` : '',
         opdHours,
       }));
 
