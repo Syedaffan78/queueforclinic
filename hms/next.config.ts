@@ -18,6 +18,10 @@ const nextConfig: NextConfig = {
     const landing = 'https://queueforclinic-landing-pages.vercel.app';
     return {
       beforeFiles: [
+        // Sign-in is static HTML (public/login.html) served from the CDN: the React
+        // page shipped ~150 kB of JS to show two fields and cost 3-5 s on a phone.
+        { source: '/login', destination: '/login.html' },
+        { source: '/login/:slug', destination: '/login.html' },
         { source: '/', destination: `${landing}/` },
         { source: '/features', destination: `${landing}/features.html` },
         { source: '/features.html', destination: `${landing}/features.html` },

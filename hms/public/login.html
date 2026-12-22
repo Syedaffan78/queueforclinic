@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QueueForClinic · Sign In</title>
+<meta name="description" content="Sign in to your hospital Reception Desk.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="stylesheet" href="/login-assets/login.css">
+<script src="/login-assets/login.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="/"><img src="/login-assets/q-logo.png" alt="" width="28" height="28">QueueForClinic</a>
+    <a class="top-link" href="/track">Live Queue Board →</a>
+  </header>
+
+  <main>
+    <div class="head">
+      <div class="mascot qfc-login-logo" id="mascot-wrap" aria-hidden="true">
+        <svg viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg" class="float">
+          <circle cx="60" cy="62" r="48" fill="#e6f3fe"></circle>
+          <circle cx="60" cy="62" r="48" stroke="#0066e8" stroke-opacity="0.16" stroke-width="1.5"></circle>
+          <path d="M28 104 C28 84, 40 76, 60 76 C80 76, 92 84, 92 104" fill="#ffffff" stroke="#111111" stroke-width="2.5" stroke-linecap="round"></path>
+          <path d="M49 77 L60 95 L71 77 Z" fill="#0066e8"></path>
+          <path d="M44 78 C42 90, 48 96, 60 96 C72 96, 78 90, 76 78" stroke="#111111" stroke-width="2.4" stroke-linecap="round" fill="none"></path>
+          <circle cx="60" cy="97" r="4.5" fill="#ffb110" stroke="#111111" stroke-width="2" class="pulse"></circle>
+          <rect x="53" y="67" width="14" height="12" rx="6" fill="#f3c6a5"></rect>
+          <circle cx="37" cy="50" r="4.5" fill="#f3c6a5" stroke="#111111" stroke-width="2"></circle>
+          <circle cx="83" cy="50" r="4.5" fill="#f3c6a5" stroke="#111111" stroke-width="2"></circle>
+          <rect x="39" y="26" width="42" height="46" rx="20" fill="#f7d3b8" stroke="#111111" stroke-width="2.5"></rect>
+          <path d="M39 42 C39 27, 49 21, 61 21 C74 21, 81 28, 81 41 C76 34, 68 32, 59 32 C50 32, 43 35, 39 42 Z" fill="#1f2937"></path>
+          <ellipse cx="51" cy="48" rx="2.6" ry="3.4" fill="#111111" class="blink"></ellipse>
+          <ellipse cx="69" cy="48" rx="2.6" ry="3.4" fill="#111111" class="blink"></ellipse>
+          <path d="M53 58 C56 62, 64 62, 67 58" stroke="#111111" stroke-width="2.3" stroke-linecap="round"></path>
+          <circle cx="46" cy="55" r="2.8" fill="#f64932" fill-opacity="0.18"></circle>
+          <circle cx="74" cy="55" r="2.8" fill="#f64932" fill-opacity="0.18"></circle>
+          <g class="wave"><rect x="91" y="62" width="12" height="16" rx="6" fill="#f7d3b8" stroke="#111111" stroke-width="2.2"></rect></g>
+        </svg>
+      </div>
+      <img id="clinic-logo" class="clinic-logo qfc-login-logo" src="" alt="" width="64" height="64" hidden>
+      <h1 id="title" class="qfc-login-rise qfc-login-delay-1">QueueForClinic Sign In</h1>
+      <p id="subtitle" class="sub qfc-login-rise qfc-login-delay-1">Sign in with your clinic Gmail and password</p>
+    </div>
+
+    <div id="signin-view">
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="login-email">Clinic Gmail</label>
+          <input id="login-email" name="email" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="clinic@gmail.com">
+          <p id="clinic-email-hint" class="hint" hidden>Use the clinic Gmail given for this hospital.</p>
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <div class="pw-wrap">
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="••••••••" class="pw">
+            <button type="button" id="pw-toggle" class="pw-toggle" aria-label="Show password">
+              <svg id="eye-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              <svg id="eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" hidden><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path><line x1="2" x2="22" y1="2" y2="22"></line></svg>
+            </button>
+          </div>
+        </div>
+        <p id="error" class="alert" role="alert" hidden></p>
+        <button type="submit" id="submit" class="btn primary qfc-login-button">
+          <span id="submit-label">Continue</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+        </button>
+      </form>
+      <p class="foot-note">This opens your hospital Reception Desk.<br><button type="button" id="forgot" class="linkbtn">Forgot password? Get a code on email</button></p>
+    </div>
+
+    <div id="forgot-view" hidden>
+      <div class="field">
+        <label for="forgot-email">Your login email</label>
+        <input id="forgot-email" type="email" autocomplete="email" placeholder="name@hospital.com">
+      </div>
+      <button type="button" id="send-code" class="btn subtle" disabled>Send code to my email</button>
+      <div id="reset-fields" hidden>
+        <div class="field">
+          <label for="reset-code">6-digit code from email</label>
+          <input id="reset-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" class="code">
+        </div>
+        <div class="field">
+          <label for="reset-password">New password (min 8 characters)</label>
+          <input id="reset-password" type="password" autocomplete="new-password" placeholder="••••••••">
+        </div>
+        <button type="button" id="do-reset" class="btn primary" disabled>Change password</button>
+      </div>
+      <p id="forgot-status" class="status" role="status" hidden></p>
+      <p id="forgot-error" class="alert" role="alert" hidden></p>
+      <button type="button" id="back-to-signin" class="linkbtn back">← Back to sign in</button>
+    </div>
+  </main>
+
+  <footer>QueueForClinic · Multi-Hospital OPD<br><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></footer>
+</div>
+
+<div id="overlay" class="overlay" hidden>
+  <img id="overlay-logo" class="clinic-logo" src="" alt="" width="80" height="80" hidden>
+  <p id="overlay-name" class="overlay-name">QueueForClinic</p>
+  <p class="overlay-sub">Opening…</p>
+</div>
+</body>
+</html>
