@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { ModuleKey } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { formatOpdHoursFromShifts, hasReportsPlan, isSafeLogoUrl, MAX_LOGO_DATA_URI_LEN, planEntitlements } from '@/lib/domain';
+import { formatOpdHoursFromShifts, hasReportsPlan, isSafeLogoUrl, isValidPhone10, isValidUpiId, MAX_LOGO_DATA_URI_LEN, planEntitlements } from '@/lib/domain';
 import { sendWelcomeEmail } from '@/lib/email';
 import { verifyEmailDeliverable } from '@/lib/email-server';
 import { requireTenantSession, requireDoctor } from '@/lib/guard';
@@ -13,18 +13,28 @@ import { apiError } from '@/lib/http';
 const patchSettingsSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('CLINIC'),
-    name: z.string().min(2).max(80),
-    phone: z.string().optional(),
-    address: z.string().optional(),
-    tagline: z.string().optional(),
+    name: z.string().trim().min(2).max(80),
+    phone: z
+      .string()
+      .trim()
+      .max(10)
+      .refine((v) => v === '' || isValidPhone10(v), 'Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9), or leave it blank.')
+      .optional(),
+    address: z.string().trim().max(300).optional(),
+    tagline: z.string().trim().max(160).optional(),
     logoUrl: z
       .string()
       .max(MAX_LOGO_DATA_URI_LEN)
       .refine((v) => isSafeLogoUrl(v, { allowEmpty: true, allowRelative: true }), 'Invalid or unsafe logo URL')
       .optional(),
     brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
-    upiId: z.string().optional(),
-    opdHours: z.string().optional(),
+    upiId: z
+      .string()
+      .trim()
+      .max(80)
+      .refine((v) => isValidUpiId(v), 'Enter a valid UPI ID (like clinic@okaxis), or leave it blank.')
+      .optional(),
+    opdHours: z.string().trim().max(120).optional(),
   }),
   z.object({
     kind: z.literal('SHIFT_TIMINGS'),
@@ -112,7 +122,7 @@ export async function PATCH(req: NextRequest) {
     const d = parsed.data;
 
     if (d.kind === 'SHIFT_TIMINGS') {
-      const { clinicId, user } = await requireTenantSession('SETTINGS', 'canUpdate'); requireDoctor(user);
+      const { clinicId } = await requireTenantSession('SETTINGS', 'canUpdate');
       const opdHours = formatOpdHoursFromShifts(d.shiftTimings);
       const clinic = await db.clinic.update({
         where: { id: clinicId },
@@ -206,27 +216,45 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (d.kind === 'PERMISSION') {
-      const updated = await db.rolePermission.upsert({
-        where: {
-          clinicId_role_moduleKey: { clinicId, role: d.role, moduleKey: d.moduleKey },
-        },
-        update: {
-          canRead: d.canRead,
-          canCreate: d.canCreate,
-          canUpdate: d.canUpdate,
-          canDelete: d.canDelete,
-        },
-        create: {
-          clinicId,
-          role: d.role,
-          moduleKey: d.moduleKey,
-          canRead: d.canRead,
-          canCreate: d.canCreate,
-          canUpdate: d.canUpdate,
-          canDelete: d.canDelete,
-        },
+      const values = {
+        canRead: d.canRead,
+        canCreate: d.canCreate,
+        canUpdate: d.canUpdate,
+        canDelete: d.canDelete,
+      };
+      // The guard prefers seeded per-user rows over the role row, so sync
+      // every user of this role too — otherwise matrix toggles never apply.
+      const result = await db.$transaction(async (tx) => {
+        const updated = await tx.rolePermission.upsert({
+          where: {
+            clinicId_role_moduleKey: { clinicId, role: d.role, moduleKey: d.moduleKey },
+          },
+          update: values,
+          create: { clinicId, role: d.role, moduleKey: d.moduleKey, ...values },
+        });
+        const users = await tx.user.findMany({
+          where: { clinicId, role: d.role },
+          select: { id: true },
+        });
+        const userIds = users.map((u) => u.id);
+        await tx.userPermission.updateMany({
+          where: { moduleKey: d.moduleKey, userId: { in: userIds } },
+          data: values,
+        });
+        const existing = await tx.userPermission.findMany({
+          where: { moduleKey: d.moduleKey, userId: { in: userIds } },
+          select: { userId: true },
+        });
+        const haveRow = new Set(existing.map((r) => r.userId));
+        const missing = userIds.filter((id) => !haveRow.has(id));
+        if (missing.length > 0) {
+          await tx.userPermission.createMany({
+            data: missing.map((userId) => ({ userId, moduleKey: d.moduleKey, ...values })),
+          });
+        }
+        return { permission: updated, syncedUsers: userIds.length };
       });
-      return NextResponse.json({ permission: updated });
+      return NextResponse.json(result);
     }
 
     return NextResponse.json({ error: 'Unsupported action' }, { status: 400 });

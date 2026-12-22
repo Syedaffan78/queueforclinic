@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { hasReportsPlan, type PermissionAction, type ShiftTimingsMap } from '@/lib/domain';
+import { redirectToLoginOn401 } from '@/lib/fetch-json';
 
 export interface MePermissionsResponse {
   user: {
@@ -39,7 +40,10 @@ export function usePermissions() {
     queryKey: ['me-permissions'],
     queryFn: async () => {
       const res = await fetch('/api/permissions/me');
-      if (!res.ok) throw new Error('Unauthorized');
+      if (!res.ok) {
+        redirectToLoginOn401(res.status);
+        throw new Error('Unauthorized');
+      }
       return res.json();
     },
     staleTime: 30_000,

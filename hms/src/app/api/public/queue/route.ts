@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { computeAvgMins, formatBookedAt, freshTrackDate, isClinicPaused, todayKey } from '@/lib/domain';
+import { computeAvgMins, formatBookedAt, isClinicPaused, isExpiredTrackDate, opdOpenState, todayKey, type ShiftTimingsMap } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 import { withDbRetry } from '@/lib/db-retry';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -42,17 +42,29 @@ export async function GET(req: NextRequest) {
       },
     }));
     if (!clinic) return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
+    const publicClinic = { slug: clinic.slug, name: clinic.name, phone: clinic.phone, opdHours: clinic.opdHours, logoUrl: clinic.logoUrl ? `/api/public/clinic-logo?slug=${encodeURIComponent(clinic.slug)}` : '', brandColor: clinic.brandColor };
+    const opdState = opdOpenState(clinic.shiftTimings as Partial<ShiftTimingsMap> | null, new Date(), clinic.timezone);
+    // Old/future/hand-typed dt = expired link: 410 expired view, never
+    // today's board and never that day's tokens. Missing dt = today (legacy).
+    const rawDt = req.nextUrl.searchParams.get('dt') || '';
+    if (isExpiredTrackDate(rawDt, todayKey(clinic.timezone))) {
+      return NextResponse.json({
+        error: 'This link has expired.', expired: true,
+        clinic: publicClinic,
+        doctors: [], activeDoctor: null, dateKey: rawDt, shift, opdState,
+        servingToken: null, waitingCount: 0, seenToday: 0, avgWaitMin: 0, bookedAt: null, tokens: [],
+      }, { status: 410 });
+    }
     if (isClinicPaused(clinic)) {
       return NextResponse.json({
         clinicPaused: true,
-        clinic: { slug: clinic.slug, name: clinic.name, phone: clinic.phone, opdHours: clinic.opdHours, logoUrl: clinic.logoUrl ? `/api/public/clinic-logo?slug=${encodeURIComponent(clinic.slug)}` : '', brandColor: clinic.brandColor },
-        doctors: [], activeDoctor: null, dateKey: todayKey(clinic.timezone), shift,
+        clinic: publicClinic,
+        doctors: [], activeDoctor: null, dateKey: todayKey(clinic.timezone), shift, opdState,
         servingToken: null, waitingCount: 0, seenToday: 0, avgWaitMin: 0, bookedAt: null, tokens: [],
       });
     }
 
-    // Public board is today-only: past/future dt never enumerates history.
-    const dateKey = freshTrackDate(req.nextUrl.searchParams.get('dt') || '', todayKey(clinic.timezone));
+    const dateKey = todayKey(clinic.timezone);
     // Parallel: doctors and tokens (when doctor known) in one round-trip batch
     const [doctors, prefetchedTokens] = await Promise.all([
       db.doctor.findMany({
@@ -101,6 +113,7 @@ export async function GET(req: NextRequest) {
       activeDoctor,
       dateKey,
       shift,
+      opdState,
       servingToken: serving?.tokenNumber ?? null,
       waitingCount,
       seenToday,

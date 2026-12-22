@@ -4,9 +4,9 @@ import Link from 'next/link';
 export const metadata: Metadata = { title: 'Terms · QueueForClinic' };
 
 const sections: [string, string][] = [
-  ['The service', 'QueueForClinic is an OPD token queue system for clinics and small hospitals: reception token desk, doctor queue screen, patient live tracking page, and WhatsApp token messages. It is not a medical record system and does not give medical advice.'],
+  ['The service', 'QueueForClinic is an OPD token queue system for clinics and small hospitals: reception token desk, doctor queue screen, patient live tracking page, and WhatsApp token messages. It is not a full medical or clinical record system and does not give medical advice, but it does store limited patient details entered by the clinic — name, mobile number, age, gender, blood group, allergies, preferred language, the MRN (medical record number) assigned to identify the patient, visit history, token notes and fee details — only to identify patients and run the queue. The clinic remains responsible for its own medical records.'],
   ['Plans and price', 'Basic ₹2,499/month, Pro ₹4,999/month, Ultra ₹8,999/month. On Basic and Pro, patients pay the consultation fee at the clinic desk; there is no online payment. Online payment and automatic WhatsApp sending are Ultra features, enabled per clinic when available.'],
-  ['Clinic responsibilities', 'The clinic is the data controller (Data Fiduciary under India DPDP Act, 2023) for its patient data; QueueForClinic is only the data processor acting on clinic instructions. The clinic is responsible for correct patient details, patient consent where required, its Doctor and Reception logins and passwords, the WhatsApp number it sends from, and fees it charges patients. Staff must change the first password given to them and keep them private.'],
+  ['Clinic responsibilities', 'The clinic is the data controller (Data Fiduciary under India DPDP Act, 2023) for its patient data; QueueForClinic is only the data processor acting on clinic instructions. The clinic is responsible for correct patient details (including age, gender, blood group, allergies and token notes it enters), patient consent where required for collecting and using those details, its Doctor and Reception logins and passwords, the WhatsApp number it sends from, and fees it charges patients. Staff must change the first password given to them and keep them private.'],
   ['Patient use', 'The patient tracking page is read-only. Token order is decided by the clinic; emergency patients may be seen out of turn at the doctor discretion. QueueForClinic does not guarantee a fixed waiting time.'],
   ['Fair use', 'Do not misuse the service: no fake bookings, no trying to access another clinic data, no spam messages. We may suspend an account that breaks these rules or does not pay after notice.'],
   ['Availability', 'We work to keep the service fast and available, but internet, hosting or WhatsApp outages can interrupt it. Clinics should keep a paper token backup for emergencies.'],
@@ -20,7 +20,7 @@ export default function TermsPage() {
   return (
     <main className="mx-auto w-full max-w-2xl px-5 py-10">
       <h1 className="text-3xl font-bold">Terms of Service</h1>
-      <p className="mt-2 text-sm text-neutral-500">QueueForClinic · Updated 20 December 2026 · Contact: <a href="mailto:hello@tasweekind.com" className="underline">hello@tasweekind.com</a></p>
+      <p className="mt-2 text-sm text-neutral-500">QueueForClinic · Updated 23 December 2026 · Contact: <a href="mailto:hello@tasweekind.com" className="underline">hello@tasweekind.com</a></p>
       {sections.map(([title, body]) => (
         <section key={title} className="mt-6">
           <h2 className="text-lg font-semibold">{title}</h2>

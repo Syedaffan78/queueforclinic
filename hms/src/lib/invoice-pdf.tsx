@@ -33,7 +33,9 @@ export interface InvoicePdfData {
 
 const styles = StyleSheet.create({
   page: {
-    padding: 40,
+    paddingTop: 40,
+    paddingHorizontal: 40,
+    paddingBottom: 64,
     fontSize: 10,
     fontFamily: 'Helvetica',
     color: '#111111',
@@ -101,7 +103,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#f0efed',
   },
-  colDesc: { flex: 4 },
+  colDesc: { flex: 4, paddingRight: 8 },
   colQty: { flex: 1, textAlign: 'right' },
   colRate: { flex: 1.5, textAlign: 'right' },
   colAmt: { flex: 1.5, textAlign: 'right' },
@@ -133,7 +135,7 @@ const styles = StyleSheet.create({
   },
   footer: {
     position: 'absolute',
-    bottom: 30,
+    bottom: 28,
     left: 40,
     right: 40,
     textAlign: 'center',
@@ -220,6 +222,14 @@ export function InvoicePdfDocument({ data }: { data: InvoicePdfData }) {
           <Text style={styles.colAmt}>Amount (INR)</Text>
         </View>
 
+        {data.items.length === 0 ? (
+          <View style={styles.tableRow}>
+            <Text style={styles.colDesc}>No line items</Text>
+            <Text style={styles.colQty}>-</Text>
+            <Text style={styles.colRate}>-</Text>
+            <Text style={styles.colAmt}>-</Text>
+          </View>
+        ) : null}
         {data.items.map((item, idx) => (
           <View key={idx} style={styles.tableRow}>
             <Text style={styles.colDesc}>{item.label}</Text>
@@ -229,19 +239,20 @@ export function InvoicePdfDocument({ data }: { data: InvoicePdfData }) {
           </View>
         ))}
 
-        <View style={styles.totalsBox}>
-          {data.qrDataUrl && (data.status === 'UNPAID' || data.status === 'PARTIAL') ? (
-            <View style={styles.qrBox}>
-              <Image src={data.qrDataUrl} style={styles.qrImg} />
-              <Text style={{ fontSize: 7, color: '#615d59', marginTop: 4 }}>Scan to Pay via UPI</Text>
-            </View>
-          ) : (
-            <View>
-              {data.paymentRef ? (
-                <Text style={styles.muted}>Payment Ref: {data.paymentRef}</Text>
-              ) : null}
-            </View>
-          )}
+        <View style={styles.totalsBox} wrap={false}>
+          <View>
+            {data.qrDataUrl && (data.status === 'UNPAID' || data.status === 'PARTIAL') ? (
+              <View style={styles.qrBox}>
+                <Image src={data.qrDataUrl} style={styles.qrImg} />
+                <Text style={{ fontSize: 7, color: '#615d59', marginTop: 4 }}>Scan to Pay via UPI</Text>
+              </View>
+            ) : null}
+            {data.paymentRef && data.status === 'PAID' ? (
+              <Text style={[styles.muted, { marginTop: 6 }]}>
+                UTR / Payment Ref: {data.paymentRef}
+              </Text>
+            ) : null}
+          </View>
 
           <View style={styles.summaryTable}>
             <View style={styles.summaryRow}>
@@ -261,9 +272,13 @@ export function InvoicePdfDocument({ data }: { data: InvoicePdfData }) {
           </View>
         </View>
 
-        <Text style={styles.footer}>
-          {data.clinic.name} · Computer-generated OPD Invoice
-        </Text>
+        <Text
+          style={styles.footer}
+          fixed
+          render={({ pageNumber, totalPages }) =>
+            `${data.clinic.name} · Computer-generated OPD Invoice · Page ${pageNumber} of ${totalPages}`
+          }
+        />
       </Page>
     </Document>
   );
@@ -276,7 +291,9 @@ export async function renderInvoicePdfBuffer(data: InvoicePdfData): Promise<Buff
     ...data,
     subtotal: num(data.subtotal), discount: num(data.discount), total: num(data.total),
     items: (Array.isArray(data.items) ? data.items : []).map((i) => ({
-      label: String(i?.label ?? 'Consultation'), qty: num(i?.qty) || 1, rate: num(i?.rate),
+      label: String(i?.label ?? '').trim() || 'Consultation',
+      qty: Math.max(1, Math.round(num(i?.qty) || 1)),
+      rate: Math.max(0, num(i?.rate)),
     })),
   };
   try {

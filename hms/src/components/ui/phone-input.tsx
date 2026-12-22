@@ -28,6 +28,8 @@ export interface PatientFoundMeta {
   cleared?: boolean;
   /** Multiple family members on this number and none picked yet: booking must wait for a pick. */
   needsPick?: boolean;
+  /** Single match auto-filled by lookup (not an explicit tap): a typed name wins over it. */
+  auto?: boolean;
 }
 
 interface PhoneInputProps {
@@ -57,6 +59,7 @@ export function PhoneInput({
   const [matches, setMatches] = useState<LookedUpPatient[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [newPerson, setNewPerson] = useState(false);
+  const [lookupDone, setLookupDone] = useState(false);
 
   const digits = capPhoneInput(value);
   const isTenDigits = digits.length === 10;
@@ -68,6 +71,7 @@ export function PhoneInput({
       setMatches([]);
       setSelectedId(null);
       setNewPerson(false);
+      setLookupDone(false);
       onPatientFound?.(null, { cleared: true });
       return;
     }
@@ -83,10 +87,11 @@ export function PhoneInput({
           : [];
         setMatches(list);
         setNewPerson(false);
+        setLookupDone(true);
         if (list.length === 1) {
           // Single member: same auto-fill as before.
           setSelectedId(list[0].id);
-          onPatientFound?.(list[0]);
+          onPatientFound?.(list[0], { auto: true });
         } else {
           // Family on one number (or nobody): never auto-fill the first
           // member's health details. Reception picks, or taps New person.
@@ -99,6 +104,7 @@ export function PhoneInput({
           setMatches([]);
           setSelectedId(null);
           setNewPerson(false);
+          setLookupDone(false);
           onPatientFound?.(null, { cleared: true });
         }
       })
@@ -136,6 +142,8 @@ export function PhoneInput({
   };
 
   const needsPick = matches.length > 1 && !selectedId && !newPerson;
+  const selected = matches.find((p) => p.id === selectedId) ?? null;
+  const notFound = lookupDone && isComplete && matches.length === 0;
 
   return (
     <div className="space-y-2">
@@ -230,10 +238,26 @@ export function PhoneInput({
               </button>
             )}
           </div>
-          {selectedId && (
-            <span className="inline-flex items-center rounded-full bg-[#e6f3fe] px-2 py-0.5 text-[11px] font-semibold text-[#0075de]">Revisit</span>
+          {selected && !newPerson && (
+            <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-medium text-[#005bab]" role="status">
+              {`Selected: ${selected.name}`}
+              <span className="inline-flex items-center rounded-full bg-[#e6f3fe] px-2 py-0.5 text-[11px] font-semibold text-[#0075de]">Revisit</span>
+            </p>
+          )}
+          {newPerson && (
+            <p className="text-[12px] font-medium text-[#005bab]" role="status">
+              New person selected — type their name.
+            </p>
           )}
         </div>
+      )}
+
+      {notFound && (
+        <p className="text-[12px] font-medium opacity-90" role="status">
+          {allowNewPerson
+            ? 'No patient on this number yet — new patient, type their name.'
+            : 'No registered patient on this number.'}
+        </p>
       )}
     </div>
   );

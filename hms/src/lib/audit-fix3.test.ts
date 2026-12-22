@@ -16,7 +16,7 @@ describe('audit fix 2/3/5',()=>{
  it('paused patient page + gated deduped renewal cron',()=>{
   expect(read('src/app/api/public/queue/route.ts')).toContain('clinicPaused: true');
   const track=read('src/app/(shell)/track/[slug]/page.tsx');
-  expect(track).toContain("data.clinicPaused ? { state: 'not-found'");
+  expect(track).toContain("data.clinicPaused || data.expired ? { state: 'not-found'");
   expect(track).not.toContain('Queue updates are unavailable');
   expect(track).not.toContain('Clinic queue is');
   expect(track).toContain('color-token-green');

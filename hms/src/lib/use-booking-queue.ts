@@ -12,8 +12,9 @@ export interface BookingJobPayload {
   allergies: string;
   notes: string;
   shift: 'Morning' | 'Evening';
-  paymentMethod: 'CASH' | 'UPI' | 'CARD';
+  paymentMethod: 'CASH' | 'UPI' | 'CARD' | null;
   paymentStatus: 'PAID' | 'UNPAID';
+  paymentRef?: string;
   discount: number;
 }
 
@@ -27,11 +28,12 @@ export interface BookingJobResult {
     patient: { id: string; mrn: string; name: string; phone: string; age?: number | null; gender?: string };
   };
   invoice?: {
-    id: string;
-    invoiceNo: string;
+    // Basic plan: status/method only (no invoice id/number/total leak).
+    id?: string;
+    invoiceNo?: string;
     status: string;
     paymentMethod: string | null;
-    total: number;
+    total?: number;
   } | null;
   whatsapp?: {
     whatsappUrl?: string;

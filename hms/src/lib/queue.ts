@@ -1,6 +1,6 @@
 import { Prisma, type InvoiceStatus, type PaymentMethod, type TokenSource } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { dailyLimitMessage, formatInvoiceNo, isClinicPaused, isValidPhone10, normalizePhone10, pickPatientByName, planEntitlements, todayKey } from '@/lib/domain';
+import { dailyLimitMessage, formatInvoiceNo, isClinicPaused, isValidPaymentRef, isValidPhone10, normalizePhone10, pickPatientByName, planEntitlements, todayKey } from '@/lib/domain';
 
 export class QueueError extends Error {
   constructor(
@@ -91,12 +91,20 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
     source = 'DESK',
     createInvoice = true,
     paymentMethod = 'CASH',
-    paymentStatus = 'PAID',
+    paymentStatus = 'UNPAID',
     paymentRef = '',
     discount = 0,
   } = params;
 
-  const cleanRef = paymentRef.trim();
+  // UTR/payment reference is optional, and only ever stored for a paid
+  // UPI/Card invoice. Cash and Unpaid always clear it.
+  const cleanRef =
+    paymentStatus === 'PAID' && (paymentMethod === 'UPI' || paymentMethod === 'CARD')
+      ? paymentRef.trim()
+      : '';
+  if (cleanRef && (paymentMethod === 'UPI' || paymentMethod === 'CARD') && !isValidPaymentRef(paymentMethod, cleanRef)) {
+    throw new QueueError('Enter a valid UTR / payment reference, or leave it blank.', 400);
+  }
   const cleanPhone = normalizePhone10(patientPhone);
   if (!isValidPhone10(cleanPhone) && source !== 'WHATSAPP') {
     throw new QueueError('Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9)', 400);
@@ -150,7 +158,7 @@ async function allocateTokenInTx(tx: Prisma.TransactionClient, params: Omit<Allo
   const doctor = clinic.doctors[0];
   if (!doctor) throw new QueueError('Doctor not found in clinic', 404);
 
-  if (cleanRef && (paymentMethod === 'UPI' || paymentMethod === 'CARD')) {
+  if (cleanRef) {
     const existingRef = await tx.invoice.findFirst({
       where: { clinicId, paymentRef: cleanRef },
       select: { id: true },

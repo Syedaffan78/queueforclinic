@@ -208,7 +208,7 @@ describe('domain rules', () => {
       paymentMethod: 'CASH',
       baseUrl: 'https://opd.example.com',
     });
-    expect(payload.messageText).toBe(`Thank you for booking appointment in Sharma Clinic\nName: Aarav\nToken: #012\nLink: ${payload.trackUrl}`);
+    expect(payload.messageText).toBe(`Thank you for visiting Sharma Clinic\nName: Aarav\nToken: #012\nLink: ${payload.trackUrl}`);
     expect(payload.invoiceUrl).toBeNull();
 
     expect(payload.whatsappUrl).toContain('https://wa.me/919845011223?text=');

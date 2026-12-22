@@ -296,7 +296,7 @@ export default function DoctorOpdConsolePage() {
                   onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: serving.id })}
                 >
                   <CheckCircle2 className="h-4 w-4" />
-                  Done
+                  Mark Done
                 </Button>
               )}
               {doctor && (
@@ -360,6 +360,16 @@ export default function DoctorOpdConsolePage() {
                     </TableCell>
                     {canUpdateQueue && (
                       <TableCell className="text-right space-x-1">
+                        {t.status === 'SERVING' && (
+                          <Button
+                            size="sm"
+                            variant="subtle"
+                            disabled={actionMutation.isPending}
+                            onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: t.id })}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" /> Mark Done
+                          </Button>
+                        )}
                         {t.status === 'WAITING' && (
                           <>
                             <Button

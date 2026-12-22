@@ -183,7 +183,9 @@ export async function getEffectivePermissions(clinicId: string, role: UserRole, 
   const userPermMap = new Map(userPerms.map((p) => [p.moduleKey, p]));
 
   return modules
-    .filter((m) => m.enabled && (hasReportsPlan(clinic?.plan) || m.moduleKey !== 'OPD_BILLING') && (role!=='RECEPTIONIST' || m.moduleKey==='OPD_QUEUE'))
+    // No role hard-filter here: the matrix decides. Billing on Basic stays
+    // hidden, and doctor-only pages/APIs keep their own hard blocks.
+    .filter((m) => m.enabled && (hasReportsPlan(clinic?.plan) || m.moduleKey !== 'OPD_BILLING'))
     .map((m) => {
       const p = userPermMap.get(m.moduleKey) ?? rolePermMap.get(m.moduleKey);
       return {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { todayKey } from '@/lib/domain';
+import { isValidPaymentRef, todayKey } from '@/lib/domain';
 import { requireReportsPlan, requireTenantSession, requireDoctor } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { nextClinicInvoiceNo, QueueError } from '@/lib/queue';
@@ -20,14 +20,31 @@ const createInvoiceSchema = z.object({
     .min(1)
     .max(50),
   discount: z.number().int().min(0).max(1_000_000).default(0),
-  paymentMethod: z.nativeEnum(PaymentMethod).optional(),
+  paymentMethod: z.nativeEnum(PaymentMethod).nullable().optional(),
   markPaid: z.boolean().optional(),
+  paymentRef: z.string().trim().max(64).optional(),
 });
 
-const settleInvoiceSchema = z.object({
-  invoiceId: z.string().min(1),
-  paymentMethod: z.nativeEnum(PaymentMethod),
-});
+const settleInvoiceSchema = z
+  .object({
+    invoiceId: z.string().min(1),
+    paymentMethod: z.nativeEnum(PaymentMethod).optional(),
+    paymentRef: z.string().trim().max(64).optional(),
+    undoPaid: z.boolean().optional(),
+  })
+  .refine((v) => v.undoPaid === true || Boolean(v.paymentMethod), {
+    message: 'Pick Cash, UPI or Card, or undo the payment.',
+  });
+
+// UTR is optional for UPI/Card, validated when given, cleared for Cash/Unpaid.
+function cleanPaymentRef(method: string | null | undefined, raw?: string): string {
+  return method === 'UPI' || method === 'CARD' ? (raw ?? '').trim() : '';
+}
+function assertValidRef(method: string | null | undefined, ref: string) {
+  if (ref && (method === 'UPI' || method === 'CARD') && !isValidPaymentRef(method, ref)) {
+    throw new QueueError('Enter a valid UTR / payment reference, or leave it blank.', 400);
+  }
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -81,6 +98,8 @@ export async function POST(req: NextRequest) {
     const subtotal = d.items.reduce((acc, i) => acc + i.qty * i.rate, 0);
     const discount = Math.min(subtotal, d.discount); const total = subtotal - discount;
     const isPaid = Boolean(d.markPaid && d.paymentMethod);
+    const paymentRef = isPaid ? cleanPaymentRef(d.paymentMethod, d.paymentRef) : '';
+    assertValidRef(d.paymentMethod, paymentRef);
 
     const invoice = await db.$transaction(async (tx) => {
       await acquireTxLock(tx, `queue:${clinicId}`);
@@ -90,6 +109,15 @@ export async function POST(req: NextRequest) {
       ]);
       if (!patient) {
         throw new QueueError('Patient not found in clinic', 404);
+      }
+      if (paymentRef) {
+        const duplicate = await tx.invoice.findFirst({
+          where: { clinicId, paymentRef },
+          select: { id: true },
+        });
+        if (duplicate) {
+          throw new QueueError('This payment reference / UTR has already been used for another booking.', 409);
+        }
       }
       const dateKey = todayKey(clinic.timezone);
       const invoiceNo = await nextClinicInvoiceNo(tx, clinicId, clinic.name, dateKey, patient.mrn);
@@ -105,6 +133,7 @@ export async function POST(req: NextRequest) {
           total,
           status: isPaid ? 'PAID' : 'UNPAID',
           paymentMethod: isPaid ? d.paymentMethod : null,
+          paymentRef,
           paidAt: isPaid ? new Date() : null,
         },
       });
@@ -123,33 +152,60 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
 
-    const updated = await db.invoice.updateMany({
-      where: { id: parsed.data.invoiceId, clinicId, status: { notIn: ['PAID', 'VOID'] } },
-      data: {
-        status: 'PAID',
-        paymentMethod: parsed.data.paymentMethod,
-        paidAt: new Date(),
-      },
+    const d = parsed.data;
+    const paymentRef = d.undoPaid ? '' : cleanPaymentRef(d.paymentMethod, d.paymentRef);
+    assertValidRef(d.paymentMethod, paymentRef);
+
+    const outcome = await db.$transaction(async (tx) => {
+      await acquireTxLock(tx, `queue:${clinicId}`);
+      if (paymentRef) {
+        const duplicate = await tx.invoice.findFirst({
+          where: { clinicId, paymentRef, id: { not: d.invoiceId } },
+          select: { id: true },
+        });
+        if (duplicate) {
+          throw new QueueError('This payment reference / UTR has already been used for another booking.', 409);
+        }
+      }
+      const updated = d.undoPaid
+        ? await tx.invoice.updateMany({
+            where: { id: d.invoiceId, clinicId, status: 'PAID' },
+            data: { status: 'UNPAID', paymentMethod: null, paymentRef: '', paidAt: null },
+          })
+        : await tx.invoice.updateMany({
+            where: { id: d.invoiceId, clinicId, status: { notIn: ['PAID', 'VOID'] } },
+            data: {
+              status: 'PAID',
+              paymentMethod: d.paymentMethod,
+              paymentRef,
+              paidAt: new Date(),
+            },
+          });
+      if (updated.count === 0) return updated;
+      await tx.auditLog.create({
+        data: {
+          clinicId,
+          userId: user.id,
+          action: d.undoPaid ? 'INVOICE_UNPAID' : 'INVOICE_SETTLED',
+          entityType: 'Invoice',
+          entityId: d.invoiceId,
+          metadata: { paymentMethod: d.undoPaid ? null : d.paymentMethod },
+        },
+      });
+      return updated;
     });
 
-    if (updated.count === 0) {
+    if (outcome.count === 0) {
       return NextResponse.json(
-        { error: 'Invoice not found or already marked as PAID.' },
+        {
+          error: d.undoPaid
+            ? 'Invoice not found or not marked as PAID.'
+            : 'Invoice not found or already marked as PAID.',
+        },
         { status: 409 }
       );
     }
-
-    await db.auditLog.create({
-      data: {
-        clinicId,
-        userId: user.id,
-        action: 'INVOICE_SETTLED',
-        entityType: 'Invoice',
-        entityId: parsed.data.invoiceId,
-        metadata: { paymentMethod: parsed.data.paymentMethod },
-      },
-    });
-    return NextResponse.json({ updated });
+    return NextResponse.json({ updated: outcome });
   } catch (err) {
     return apiError(err);
   }

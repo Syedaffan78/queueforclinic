@@ -200,6 +200,63 @@ export function formatOpdHoursFromShifts(shifts: Partial<ShiftTimingsMap> | null
   return parts.join(' · ') || 'OPD Closed';
 }
 
+export interface OpdOpenState {
+  closed: boolean;
+  nextOpening: { dayOffset: 0 | 1; shift: 'Morning' | 'Evening'; time: string } | null;
+}
+
+/**
+ * Patient-facing open/closed from the clinic's own shift timings (clinic tz).
+ * Outside every enabled shift the clinic is closed, even if doctorState was
+ * left on 'in'; nextOpening is the next enabled shift start, today or tomorrow.
+ */
+export function opdOpenState(
+  shifts: Partial<ShiftTimingsMap> | null | undefined,
+  now: Date = new Date(),
+  timezone = 'Asia/Kolkata'
+): OpdOpenState {
+  const merged = { ...DEFAULT_SHIFT_TIMINGS, ...(shifts ?? {}) };
+  const toMins = (hhmm: string) => {
+    const [h, m] = String(hhmm || '').split(':').map(Number);
+    return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : NaN;
+  };
+  const slots = (['Morning', 'Evening'] as const)
+    .map((shift) => ({ shift, slot: merged[shift], start: toMins(merged[shift]?.start), end: toMins(merged[shift]?.end) }))
+    .filter((s) => s.slot?.enabled && Number.isFinite(s.start) && Number.isFinite(s.end) && s.end > s.start)
+    .sort((a, b) => a.start - b.start);
+  if (slots.length === 0) return { closed: true, nextOpening: null };
+  let mins: number;
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+    mins = Number(parts.find((x) => x.type === 'hour')?.value ?? 0) * 60 + Number(parts.find((x) => x.type === 'minute')?.value ?? 0);
+  } catch {
+    mins = now.getHours() * 60 + now.getMinutes();
+  }
+  if (slots.some((s) => mins >= s.start && mins < s.end)) return { closed: false, nextOpening: null };
+  const laterToday = slots.find((s) => s.start > mins);
+  const next = laterToday ?? slots[0];
+  return {
+    closed: true,
+    nextOpening: { dayOffset: laterToday ? 0 : 1, shift: next.shift, time: fmtTime12h(next.slot.start) },
+  };
+}
+
+/**
+ * Show the closed + next-opening view. Before/between today's shifts it
+ * always shows; after the last shift an active queue means the doctor is
+ * finishing up, so the live board wins over the clock.
+ */
+export function isTrackClosedView(state: OpdOpenState | null | undefined, servingToken: number | null, waitingCount: number): boolean {
+  if (!state?.closed) return false;
+  if (state.nextOpening?.dayOffset === 0) return true;
+  return !servingToken && waitingCount === 0;
+}
+
+/** No "Your Turn"/"You Are Next" and no 0 wait while the doctor is not seeing patients or the clinic is closed. */
+export function trackWaitSuppressed(doctorState: string | null | undefined, closed: boolean): boolean {
+  return closed || (!!doctorState && doctorState !== 'in');
+}
+
 export function buildDefaultRolePermissions(clinicId: string) {
   const rows: Array<{
     clinicId: string;
@@ -508,6 +565,16 @@ export function formatEstWait(mins: number): string {
 export function freshTrackDate(dt: string | null | undefined, today: string = todayKey()): string {
   if (!dt) return today;
   return dt === today ? dt : '';
+}
+
+/**
+ * A present-but-not-today dt is an expired link (410 view), never today.
+ * Callers must pass the RAW dt: freshTrackDate('') means today, so converting
+ * a stale dt to '' first would silently turn an old link into today's board.
+ * Missing dt is not expired (legacy links without dt mean today).
+ */
+export function isExpiredTrackDate(dt: string | null | undefined, today: string = todayKey()): boolean {
+  return !!dt && dt !== today;
 }
 
 export type TrackTokenState = 'none' | 'not-found' | 'waiting' | 'serving' | 'done' | 'skipped' | 'cancelled';

@@ -5,6 +5,9 @@
   var slug = (location.pathname.match(/^\/login\/([^/?#]+)\/?$/) || [])[1] || '';
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var busy = false;
+  // Return to the page that sent us here (401 / middleware), app paths only.
+  var callbackUrl = new URLSearchParams(location.search).get('callbackUrl') || '';
+  if (!/^\/(app|superadmin)(\/|\?|$)/.test(callbackUrl) || callbackUrl.indexOf('//') === 0) callbackUrl = '';
 
   var el = {
     form: $('login-form'), email: $('login-email'), password: $('login-password'),
@@ -93,7 +96,7 @@
             email: email,
             password: el.password.value,
             csrfToken: csrf.csrfToken,
-            callbackUrl: location.href
+            callbackUrl: callbackUrl ? location.origin + callbackUrl : location.href
           }).toString()
         });
       })
@@ -112,7 +115,10 @@
           .then(function (r) { return r.json().catch(function () { return null; }); })
           .catch(function () { return null; })
           .then(function (me) {
-            var target = me && me.user && me.user.role === 'SUPER_ADMIN' ? '/superadmin' : '/app/dashboard';
+            var isSuper = me && me.user && me.user.role === 'SUPER_ADMIN';
+            var target = callbackUrl && (isSuper ? callbackUrl.indexOf('/superadmin') === 0 : callbackUrl.indexOf('/app') === 0)
+              ? callbackUrl
+              : isSuper ? '/superadmin' : '/app/dashboard';
             el.overlay.hidden = false;
             window.setTimeout(function () { window.location.assign(target); }, reduced ? 0 : 420);
           });

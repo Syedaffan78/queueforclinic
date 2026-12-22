@@ -46,7 +46,7 @@ describe('truthful reminder wording', () => {
   });
   it('welcome is exactly the 4-line first message', () => {
     expect(welcomeMessage(base).split('\n')).toEqual([
-      'Thank you for booking appointment in Sharma Clinic',
+      'Thank you for visiting Sharma Clinic',
       'Name: Aarav',
       'Token: #010',
       'Link: https://x.example/track/sharma?token=10',
@@ -77,6 +77,8 @@ describe('desk wiring guards', () => {
     expect(desk).toContain('if (pickRequired)');
     expect(phone).toContain('needsPick: list.length > 1');
     expect(phone).toContain('{ cleared: true }');
-    expect(desk).toContain("if (meta?.cleared || (meta?.newPerson && !meta.keepName)) setPatientName('')");
+    // Typed name wins: only a name that came from a pick is cleared.
+    expect(desk).toContain("if (typedIsPick) setPatientName('')");
+    expect(desk).not.toContain("if (meta?.cleared || (meta?.newPerson && !meta.keepName)) setPatientName('')");
   });
 });

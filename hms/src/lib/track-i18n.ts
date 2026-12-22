@@ -35,6 +35,9 @@ export interface TrackStrings {
   nextSoon: string;
   waitSafe: string;
   queueOpen: string;
+  clinicClosed: string;
+  opensToday: (time: string) => string;
+  opensTomorrow: (time: string) => string;
   noActiveWait: string;
   callToBook: string;
   estWait: string;
@@ -87,6 +90,9 @@ const en: TrackStrings = {
   nextSoon: 'Next token will be called soon',
   waitSafe: 'Please wait. Your token is safe.',
   queueOpen: 'Queue Open',
+  clinicClosed: 'Clinic is closed',
+  opensToday: (time) => `Next opening: Today ${time}`,
+  opensTomorrow: (time) => `Next opening: Tomorrow ${time}`,
   noActiveWait: 'No active wait',
   callToBook: 'Call reception to book a token',
   estWait: 'Est. Wait',
@@ -139,6 +145,9 @@ const hi: TrackStrings = {
   nextSoon: 'अगला टोकन जल्द बुलाया जाएगा',
   waitSafe: 'कृपया प्रतीक्षा करें। आपका टोकन सुरक्षित है।',
   queueOpen: 'कतार खुली है',
+  clinicClosed: 'क्लिनिक बंद है',
+  opensToday: (time) => `अगला खुलना: आज ${time}`,
+  opensTomorrow: (time) => `अगला खुलना: कल ${time}`,
   noActiveWait: 'कोई प्रतीक्षा नहीं',
   callToBook: 'टोकन बुक करने के लिए रिसेप्शन को कॉल करें',
   estWait: 'अनुमानित प्रतीक्षा',
@@ -191,6 +200,9 @@ const kn: TrackStrings = {
   nextSoon: 'ಮುಂದಿನ ಟೋಕನ್ ಶೀಘ್ರದಲ್ಲೇ ಕರೆಯಲಾಗುತ್ತದೆ',
   waitSafe: 'ದಯವಿಟ್ಟು ಕಾಯಿರಿ. ನಿಮ್ಮ ಟೋಕನ್ ಸುರಕ್ಷಿತವಾಗಿದೆ.',
   queueOpen: 'ಸರತಿ ತೆರೆದಿದೆ',
+  clinicClosed: 'ಕ್ಲಿನಿಕ್ ಮುಚ್ಚಿದೆ',
+  opensToday: (time) => `ಮುಂದಿನ ತೆರೆಯುವಿಕೆ: ಇಂದು ${time}`,
+  opensTomorrow: (time) => `ಮುಂದಿನ ತೆರೆಯುವಿಕೆ: ನಾಳೆ ${time}`,
   noActiveWait: 'ಕಾಯುವಿಕೆ ಇಲ್ಲ',
   callToBook: 'ಟೋಕನ್ ಬುಕ್ ಮಾಡಲು ರಿಸೆಪ್ಷನ್‌ಗೆ ಕರೆ ಮಾಡಿ',
   estWait: 'ಅಂದಾಜು ಕಾಯುವಿಕೆ',
@@ -243,6 +255,9 @@ const ur: TrackStrings = {
   nextSoon: 'اگلا ٹوکن جلد بلایا جائے گا',
   waitSafe: 'براہ کرم انتظار کریں۔ آپ کا ٹوکن محفوظ ہے۔',
   queueOpen: 'قطار کھلی ہے',
+  clinicClosed: 'کلینک بند ہے',
+  opensToday: (time) => `اگلا کھلنا: آج ${time}`,
+  opensTomorrow: (time) => `اگلا کھلنا: کل ${time}`,
   noActiveWait: 'کوئی انتظار نہیں',
   callToBook: 'ٹوکن بک کرنے کے لیے استقبالیہ کو کال کریں',
   estWait: 'متوقع انتظار',
@@ -295,6 +310,9 @@ const te: TrackStrings = {
   nextSoon: 'తదుపరి టోకెన్ త్వరలో పిలుస్తారు',
   waitSafe: 'దయచేసి వేచి ఉండండి. మీ టోకెన్ సురక్షితం.',
   queueOpen: 'క్యూ తెరిచి ఉంది',
+  clinicClosed: 'క్లినిక్ మూసివేయబడింది',
+  opensToday: (time) => `తదుపరి తెరవడం: ఈరోజు ${time}`,
+  opensTomorrow: (time) => `తదుపరి తెరవడం: రేపు ${time}`,
   noActiveWait: 'వేచి ఉండటం లేదు',
   callToBook: 'టోకెన్ బుక్ చేయడానికి రిసెప్షన్‌కు కాల్ చేయండి',
   estWait: 'అంచనా వేచి సమయం',
@@ -347,6 +365,9 @@ const mr: TrackStrings = {
   nextSoon: 'पुढचा टोकन लवकरच बोलावला जाईल',
   waitSafe: 'कृपया थांबा. तुमचा टोकन सुरक्षित आहे.',
   queueOpen: 'रांग खुली आहे',
+  clinicClosed: 'क्लिनिक बंद आहे',
+  opensToday: (time) => `पुढचे उघडणे: आज ${time}`,
+  opensTomorrow: (time) => `पुढचे उघडणे: उद्या ${time}`,
   noActiveWait: 'प्रतीक्षा नाही',
   callToBook: 'टोकन बुक करण्यासाठी रिसेप्शनला कॉल करा',
   estWait: 'अंदाजे प्रतीक्षा',
