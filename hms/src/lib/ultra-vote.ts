@@ -1,19 +1,24 @@
 import { createHash } from 'crypto';
 import { db } from '@/lib/db';
 
-/** Indian mobile: 10 digits starting 6-9. Accepts +91 / 0 prefix and spaces. */
-export function normalizeIndianMobile(input: unknown): string | null {
+/**
+ * Browser vote token: random value the landing page generates once and
+ * keeps in localStorage. UUID / hex only, so the endpoint cannot be fed
+ * arbitrary strings. No phone number is collected.
+ */
+export function normalizeBrowserToken(input: unknown): string | null {
   if (typeof input !== 'string') return null;
-  let digits = input.replace(/\D/g, '');
-  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
-  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
-  return /^[6-9]\d{9}$/.test(digits) && !/^(\d)\1{9}$/.test(digits) ? digits : null;
+  const token = input.trim().toLowerCase();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(token) ||
+    /^[0-9a-f]{32,64}$/.test(token)
+    ? token
+    : null;
 }
 
-/** Phone is never stored raw: salted hash only, unique per number. */
-export function hashVotePhone(phone: string): string {
+/** Token is never stored raw: salted hash only, unique per browser. */
+export function hashVoteToken(token: string): string {
   const salt = process.env.AUTH_SECRET || process.env.INVOICE_SIGNING_SECRET || 'queueforclinic-ultra-vote';
-  return createHash('sha256').update(`${salt}:${phone}`).digest('hex');
+  return createHash('sha256').update(`${salt}:browser:${token}`).digest('hex');
 }
 
 let tableReady: Promise<void> | null = null;
@@ -39,11 +44,14 @@ export async function getUltraVoteCount(): Promise<number> {
   return rows[0]?.count ?? 0;
 }
 
-/** One vote per mobile: duplicate insert is ignored, count does not move. */
-export async function castUltraVote(phone: string): Promise<{ count: number; alreadyVoted: boolean }> {
+/**
+ * One vote per browser: duplicate insert is ignored, count does not move.
+ * Existing votes stay in the same table/column, so the live count is kept.
+ */
+export async function castUltraVote(token: string): Promise<{ count: number; alreadyVoted: boolean }> {
   await ensureVoteTable();
   const inserted = await db.$executeRaw`
-    INSERT INTO "UltraVote" ("phoneHash") VALUES (${hashVotePhone(phone)})
+    INSERT INTO "UltraVote" ("phoneHash") VALUES (${hashVoteToken(token)})
     ON CONFLICT ("phoneHash") DO NOTHING`;
   return { count: await getUltraVoteCount(), alreadyVoted: inserted === 0 };
 }
