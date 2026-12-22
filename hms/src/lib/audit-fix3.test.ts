@@ -15,7 +15,14 @@ describe('audit fix 2/3/5',()=>{
  });
  it('paused patient page + gated deduped renewal cron',()=>{
   expect(read('src/app/api/public/queue/route.ts')).toContain('clinicPaused: true');
-  expect(read('src/app/(shell)/track/[slug]/page.tsx')).toContain('Clinic queue is paused. Please call reception');
+  const track=read('src/app/(shell)/track/[slug]/page.tsx');
+  expect(track).toContain('Clinic queue is');
+  expect(track).toContain('Please call reception for help.');
+  // Paused page keeps the patient/completed shell: hospital top bar with
+  // logo or default illustration, OPD timings, theme colours, call capsule.
+  expect(track).toContain('data.clinic.opdHours');
+  expect(track).toContain('color-token-mint');
+  expect(track).toContain('color-token-green');
   const cron=read('src/app/api/cron/renewal-reminders/route.ts');expect(cron).toContain('CRON_SECRET');expect(cron).toContain('isRenewalReminderEmailEnabled');expect(cron).toContain('RENEWAL_REMINDER_EMAIL');expect(cron).toContain('dedupeKey');
   expect(read('vercel.json')).toContain('/api/cron/renewal-reminders');
  });
