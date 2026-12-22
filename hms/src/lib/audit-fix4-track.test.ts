@@ -92,7 +92,12 @@ describe('6: old-date track link is expired (410), never today board', () => {
     expect(page).toContain("const dt = search.get('dt') || '';");
     expect(page).not.toContain('freshTrackDate');
     expect(page).toContain('res.status === 410');
-    expect(page).toContain('data.expired ? t.linkExpired');
+    // Expired/invalid/paused all show queue-paused + call reception; DONE keeps met-doctor screen
+    expect(page).toContain('t.queuePausedNow');
+    expect(page).toContain('t.callReceptionForHelp');
+    expect(page).not.toContain('tokenNotFound');
+    expect(page).toContain('t.metDoctor');
+    expect(page).toContain('t.getWellSoon');
     expect(page).toContain('d?.expired) return false');
   });
 });
@@ -120,10 +125,12 @@ describe('7: break/closed patient state', () => {
     expect(opdOpenState(none, new Date('2026-12-23T05:00:00Z'))).toEqual({ closed: true, nextOpening: null });
   });
 
-  it('closed view: before/between shifts always; after close only when queue empty', () => {
+  it('closed view only when nothing serving AND nobody waiting', () => {
     const before = { closed: true, nextOpening: { dayOffset: 0 as const, shift: 'Morning' as const, time: '9:30 AM' } };
     const after = { closed: true, nextOpening: { dayOffset: 1 as const, shift: 'Morning' as const, time: '9:30 AM' } };
-    expect(isTrackClosedView(before, null, 3)).toBe(true);
+    expect(isTrackClosedView(before, null, 3)).toBe(false); // waiting wins over clock
+    expect(isTrackClosedView(before, 1, 0)).toBe(false); // serving wins over clock
+    expect(isTrackClosedView(before, null, 0)).toBe(true);
     expect(isTrackClosedView(after, null, 0)).toBe(true);
     expect(isTrackClosedView(after, 2, 3)).toBe(false); // doctor finishing up
     expect(isTrackClosedView({ closed: false, nextOpening: null }, null, 0)).toBe(false);

@@ -142,7 +142,7 @@ export default function SettingsPage() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="text-[20px] font-semibold">Role Permission Matrix</h2>
-                  <p className="text-[14px] text-[#707070]">Only enabled modules appear here.</p>
+                  <p className="text-[14px] text-[#707070]">Only enabled modules appear here. Billing, Analytics, Settings and shift timings are Doctor login only, so reception has no toggles for them.</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {ROLES.map((r) => (
@@ -171,7 +171,7 @@ export default function SettingsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {MODULE_CATALOG.filter((m) => enabledModules.has(m.key)).map((mod) => {
+                  {MODULE_CATALOG.filter((m) => enabledModules.has(m.key) && !(selectedRole === 'RECEPTIONIST' && (m.key === 'OPD_BILLING' || m.key === 'SETTINGS'))).map((mod) => {
                     const perm = (data?.rolePermissions ?? []).find(
                       (p) => p.role === selectedRole && p.moduleKey === mod.key
                     ) ?? { canRead: false, canCreate: false, canUpdate: false, canDelete: false };

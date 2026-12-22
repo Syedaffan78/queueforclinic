@@ -13,6 +13,7 @@ import {
   normalizePhone10,
   MAX_LOGO_DATA_URI_LEN,
   MODULE_CATALOG,
+  normalizeDoctorStatusOptions,
   PLAN_ENTITLEMENTS,
 } from '@/lib/domain';
 import { requireSuperAdmin } from '@/lib/guard';
@@ -99,6 +100,17 @@ const patchClinicSchema = z.object({
   extendDays: z.number().int().min(1).max(365).optional(),
   paymentGatewayEnabled: z.boolean().optional(),
   whatsappCloudApiEnabled: z.boolean().optional(),
+  // Editable doctor status buttons per clinic (label + on/off, e.g. no Ward).
+  doctorStatusOptions: z
+    .array(
+      z.object({
+        value: z.enum(['in', 'ward', 'break', 'not-started', 'paused', 'away', 'out']),
+        label: z.string().trim().min(1, 'Status label cannot be blank').max(40),
+        enabled: z.boolean(),
+      })
+    )
+    .max(7)
+    .optional(),
   moduleToggle: z
     .object({
       moduleKey: z.nativeEnum(ModuleKey),
@@ -484,6 +496,13 @@ export async function PATCH(req: NextRequest) {
     if (d.whatsappCloudApiEnabled !== undefined) {
       updateData.whatsappCloudApiEnabled = effectivePlan === 'ULTRA' && d.whatsappCloudApiEnabled;
     }
+    const doctorStatusOptions =
+      d.doctorStatusOptions !== undefined
+        ? normalizeDoctorStatusOptions(d.doctorStatusOptions)
+        : undefined;
+    if (doctorStatusOptions) {
+      updateData.doctorStatusOptions = doctorStatusOptions as unknown as Prisma.InputJsonValue;
+    }
     if (d.extendDays) {
       const base = Math.max(clinic.renewsAt.getTime(), Date.now());
       updateData.renewsAt = new Date(base + d.extendDays * 86_400_000);
@@ -515,6 +534,9 @@ export async function PATCH(req: NextRequest) {
           plan: d.plan,
           extendDays: d.extendDays,
           moduleToggle: d.moduleToggle,
+          ...(doctorStatusOptions
+            ? { doctorStatusOptions: doctorStatusOptions as unknown as Prisma.InputJsonValue }
+            : {}),
         },
       },
     });

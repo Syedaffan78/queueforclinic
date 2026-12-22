@@ -32,17 +32,21 @@ describe('track i18n', () => {
     }
   });
 
-  it('token-not-found text exists and is translated in all 6 languages', () => {
+  it('paused/unavailable text exists and is translated in all 6 languages, never a missing-token message', () => {
     for (const { code } of TRACK_LANGS) {
-      expect(TRACK_STRINGS[code].tokenNotFound.length).toBeGreaterThan(0);
-      expect(TRACK_STRINGS[code].tokenNotFoundSub.length).toBeGreaterThan(0);
+      expect(TRACK_STRINGS[code].queuePausedNow.length).toBeGreaterThan(0);
+      expect(TRACK_STRINGS[code].callReceptionForHelp.length).toBeGreaterThan(0);
       expect(TRACK_STRINGS[code].tokenSkipped.length).toBeGreaterThan(0);
+      for (const v of Object.values(TRACK_STRINGS[code])) {
+        if (typeof v === 'string') expect(v.toLowerCase()).not.toContain('token not found');
+      }
     }
     for (const code of ['hi', 'kn', 'ur', 'te', 'mr'] as const) {
-      expect(TRACK_STRINGS[code].tokenNotFound).not.toBe(TRACK_STRINGS.en.tokenNotFound);
-      expect(TRACK_STRINGS[code].tokenNotFoundSub).not.toBe(TRACK_STRINGS.en.tokenNotFoundSub);
+      expect(TRACK_STRINGS[code].queuePausedNow).not.toBe(TRACK_STRINGS.en.queuePausedNow);
+      expect(TRACK_STRINGS[code].callReceptionForHelp).not.toBe(TRACK_STRINGS.en.callReceptionForHelp);
     }
-    expect(TRACK_STRINGS.en.tokenNotFoundSub).toContain('reception');
+    expect(TRACK_STRINGS.en.queuePausedNow).toBe('Queue is paused right now');
+    expect(TRACK_STRINGS.en.callReceptionForHelp).toBe('Call the reception for help.');
   });
 
   it('queue-unavailable text never mentions QR (reception-only, no patient QR)', () => {

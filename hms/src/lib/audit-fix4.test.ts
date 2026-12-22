@@ -42,10 +42,10 @@ describe('audit-fix4 items 2/20/21 lookup + phone + family', () => {
     expect(d).not.toContain("if (meta?.cleared || (meta?.newPerson && !meta.keepName)) setPatientName('')");
     expect(d).toContain('if (typedIsPick) setPatientName(\'\')');
   });
-  it('one phone error: inline only, form error only when empty', () => {
+  it('invalid phone on Send shows a visible form error', () => {
     const d = desk();
-    expect(d).toContain("if (!patientPhone) setFormError('Enter the patient mobile number.')");
-    expect(d).not.toContain("setFormError('Please enter a valid Indian mobile number");
+    expect(d).toContain("'Please enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).'");
+    expect(d).toContain("'Enter the patient mobile number.'");
     expect(read('src/components/ui/phone-input.tsx')).toContain(
       'Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).'
     );
@@ -75,8 +75,8 @@ describe('audit-fix4 item 8 permission matrix enforcement', () => {
     const s = read('src/app/api/settings/route.ts');
     expect(s).toContain('tx.userPermission.updateMany');
     expect(s).toContain('matrix toggles never apply');
-    // shift timings gated by matrix SETTINGS canUpdate, not doctor-only
-    expect(s).toContain("const { clinicId } = await requireTenantSession('SETTINGS', 'canUpdate');");
+    // shift timings doctor-only on the server (verdict fix)
+    expect(s).toContain("const { clinicId, user } = await requireTenantSession('SETTINGS', 'canUpdate'); requireDoctor(user);");
     const g = read('src/lib/guard.ts');
     expect(g).not.toContain("role!=='RECEPTIONIST' || m.moduleKey==='OPD_QUEUE'");
     expect(g).toContain('const userPerm = dbUser.userPermissions?.[0];');

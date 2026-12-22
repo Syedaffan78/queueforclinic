@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { computeAvgMins, formatBookedAt, isClinicPaused, isExpiredTrackDate, opdOpenState, todayKey, type ShiftTimingsMap } from '@/lib/domain';
+import { computeAvgMins, doctorActivityLabel, doctorStateBanner, formatBookedAt, isClinicPaused, isExpiredTrackDate, normalizeDoctorStatusOptions, opdOpenState, todayKey, type ShiftTimingsMap } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 import { withDbRetry } from '@/lib/db-retry';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
@@ -39,10 +39,12 @@ export async function GET(req: NextRequest) {
         renewsAt: true,
         graceDays: true,
         opdBookingOpen: true,
+        doctorStatusOptions: true,
       },
     }));
     if (!clinic) return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
-    const publicClinic = { slug: clinic.slug, name: clinic.name, phone: clinic.phone, opdHours: clinic.opdHours, logoUrl: clinic.logoUrl ? `/api/public/clinic-logo?slug=${encodeURIComponent(clinic.slug)}` : '', brandColor: clinic.brandColor };
+    const doctorStatusOptions = normalizeDoctorStatusOptions(clinic.doctorStatusOptions);
+    const publicClinic = { slug: clinic.slug, name: clinic.name, phone: clinic.phone, opdHours: clinic.opdHours, logoUrl: clinic.logoUrl ? `/api/public/clinic-logo?slug=${encodeURIComponent(clinic.slug)}` : '', brandColor: clinic.brandColor, doctorStatusOptions };
     const opdState = opdOpenState(clinic.shiftTimings as Partial<ShiftTimingsMap> | null, new Date(), clinic.timezone);
     // Old/future/hand-typed dt = expired link: 410 expired view, never
     // today's board and never that day's tokens. Missing dt = today (legacy).
@@ -51,7 +53,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({
         error: 'This link has expired.', expired: true,
         clinic: publicClinic,
-        doctors: [], activeDoctor: null, dateKey: rawDt, shift, opdState,
+        doctors: [], activeDoctor: null, doctorStatusOptions, dateKey: rawDt, shift, opdState,
         servingToken: null, waitingCount: 0, seenToday: 0, avgWaitMin: 0, bookedAt: null, tokens: [],
       }, { status: 410 });
     }
@@ -59,7 +61,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({
         clinicPaused: true,
         clinic: publicClinic,
-        doctors: [], activeDoctor: null, dateKey: todayKey(clinic.timezone), shift, opdState,
+        doctors: [], activeDoctor: null, doctorStatusOptions, dateKey: todayKey(clinic.timezone), shift, opdState,
         servingToken: null, waitingCount: 0, seenToday: 0, avgWaitMin: 0, bookedAt: null, tokens: [],
       });
     }
@@ -108,9 +110,19 @@ export async function GET(req: NextRequest) {
         opdHours: clinic.opdHours,
         shiftTimings: clinic.shiftTimings,
         opdBookingOpen: clinic.opdBookingOpen,
+        doctorStatusOptions,
       },
+      doctorStatusOptions,
       doctors,
-      activeDoctor,
+      // Patient track label/banner in plain words (custom clinic label for
+      // ward/not-started included); banner is null when the doctor is in OPD.
+      activeDoctor: activeDoctor
+        ? {
+            ...activeDoctor,
+            doctorStatusLabel: doctorActivityLabel(activeDoctor.doctorState, doctorStatusOptions),
+            doctorStatusBanner: doctorStateBanner(activeDoctor.doctorState, activeDoctor.name, doctorStatusOptions),
+          }
+        : null,
       dateKey,
       shift,
       opdState,

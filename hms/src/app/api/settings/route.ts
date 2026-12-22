@@ -122,7 +122,7 @@ export async function PATCH(req: NextRequest) {
     const d = parsed.data;
 
     if (d.kind === 'SHIFT_TIMINGS') {
-      const { clinicId } = await requireTenantSession('SETTINGS', 'canUpdate');
+      const { clinicId, user } = await requireTenantSession('SETTINGS', 'canUpdate'); requireDoctor(user);
       const opdHours = formatOpdHoursFromShifts(d.shiftTimings);
       const clinic = await db.clinic.update({
         where: { id: clinicId },
@@ -216,12 +216,19 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (d.kind === 'PERMISSION') {
-      const values = {
-        canRead: d.canRead,
-        canCreate: d.canCreate,
-        canUpdate: d.canUpdate,
-        canDelete: d.canDelete,
-      };
+      // Billing/Analytics and Settings (incl. shift timings) are Doctor
+      // login only; reception rows for them can never be switched on, so
+      // the matrix cannot create a permission that only leads to a 403.
+      const doctorOnlyForReception =
+        d.role === 'RECEPTIONIST' && (d.moduleKey === 'OPD_BILLING' || d.moduleKey === 'SETTINGS');
+      const values = doctorOnlyForReception
+        ? { canRead: false, canCreate: false, canUpdate: false, canDelete: false }
+        : {
+            canRead: d.canRead,
+            canCreate: d.canCreate,
+            canUpdate: d.canUpdate,
+            canDelete: d.canDelete,
+          };
       // The guard prefers seeded per-user rows over the role row, so sync
       // every user of this role too — otherwise matrix toggles never apply.
       const result = await db.$transaction(async (tx) => {

@@ -93,6 +93,7 @@ model Clinic {
   maxDoctors     Int          @default(1)
   dailyTokenCap  Int          @default(50)
   opdBookingOpen Boolean      @default(true)
+  doctorStatusOptions Json    @default("[{\"value\":\"in\",\"label\":\"In OPD\",\"enabled\":true},{\"value\":\"ward\",\"label\":\"In Ward\",\"enabled\":true},{\"value\":\"break\",\"label\":\"On Break\",\"enabled\":true},{\"value\":\"not-started\",\"label\":\"Not Started\",\"enabled\":true},{\"value\":\"paused\",\"label\":\"Paused\",\"enabled\":true},{\"value\":\"away\",\"label\":\"Away\",\"enabled\":false},{\"value\":\"out\",\"label\":\"Out\",\"enabled\":true}]")
   createdAt      DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 

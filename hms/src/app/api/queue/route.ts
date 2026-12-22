@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { computeAvgMins, hasReportsPlan, isCloudApiEnabled, isPaymentEnabled, isValidPaymentRef, planEntitlements, todayKey } from '@/lib/domain';
+import { computeAvgMins, doctorStatusOption, hasReportsPlan, isCloudApiEnabled, isDoctorStatusEnabled, isPaymentEnabled, isValidPaymentRef, normalizeDoctorStatusOptions, planEntitlements, todayKey } from '@/lib/domain';
 import { requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { allocateTokenTx } from '@/lib/queue';
@@ -53,7 +53,7 @@ const patchQueueSchema = z.object({
   tokenId: z.string().optional(),
   doctorId: z.string().optional(),
   shift: z.enum(['Morning', 'Evening']).optional(),
-  doctorState: z.enum(['in', 'break', 'paused', 'away', 'out']).optional(),
+  doctorState: z.enum(['in', 'ward', 'break', 'not-started', 'paused', 'away', 'out']).optional(),
   opdBookingOpen: z.boolean().optional(),
   holdPreceding: z.boolean().optional(),
   expectedServingId: z.string().nullable().optional(),
@@ -83,6 +83,7 @@ export async function GET(req: NextRequest) {
         countryCode: true,
         dailyTokenCap: true,
         plan: true,
+        doctorStatusOptions: true,
       },
     });
     const dateKey = todayKey(clinic.timezone);
@@ -134,7 +135,7 @@ export async function GET(req: NextRequest) {
     const firstVisitAt = new Map(firstVisits.map((f) => [f.patientId, f._min.createdAt?.getTime() ?? 0]));
     const reports = hasReportsPlan(clinic.plan);
     return NextResponse.json({
-      clinic: { ...clinic, dailyTokenCap: planEntitlements(clinic.plan).dailyTokenCap },
+      clinic: { ...clinic, doctorStatusOptions: normalizeDoctorStatusOptions(clinic.doctorStatusOptions), dailyTokenCap: planEntitlements(clinic.plan).dailyTokenCap },
       dateKey,
       shift,
       avgMins,
@@ -249,7 +250,7 @@ export async function PATCH(req: NextRequest) {
     const d = parsed.data;
     const clinic = await db.clinic.findUniqueOrThrow({
       where: { id: clinicId },
-      select: { timezone: true },
+      select: { timezone: true, doctorStatusOptions: true },
     });
     const dateKey = todayKey(clinic.timezone);
 
@@ -280,6 +281,15 @@ export async function PATCH(req: NextRequest) {
     if (d.action === 'DOCTOR_STATE' && d.doctorId && d.doctorState) {
       const denied = await assertDoctorOwns(d.doctorId, 'Doctors can only update their own OPD status.');
       if (denied) return denied;
+      // Super Admin can disable a status per clinic (e.g. In Ward): reject
+      // setting it, even if a stale page still shows the button.
+      if (!isDoctorStatusEnabled(clinic.doctorStatusOptions, d.doctorState)) {
+        const label = doctorStatusOption(clinic.doctorStatusOptions, d.doctorState)?.label ?? d.doctorState;
+        return NextResponse.json(
+          { error: `Doctor status "${label}" is disabled for this clinic.` },
+          { status: 400 }
+        );
+      }
       const updated = await db.doctor.updateMany({
         where: { id: d.doctorId, clinicId },
         data: { doctorState: d.doctorState },
@@ -365,7 +375,7 @@ export async function PATCH(req: NextRequest) {
         select: { id: true, doctorId: true, dateKey: true, shift: true, tokenNumber: true, status: true },
       });
       if (!target) {
-        return NextResponse.json({ error: 'Token not found.' }, { status: 404 });
+        return NextResponse.json({ error: 'Queue is paused right now. Call the reception for help.' }, { status: 404 });
       }
       if (target.status !== 'WAITING' && target.status !== 'SKIPPED') {
         return NextResponse.json({ error: 'Only waiting or on-hold tokens can be called.' }, { status: 409 });

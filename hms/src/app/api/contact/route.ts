@@ -61,7 +61,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const resend = new Resend(apiKey);
-    const from = process.env.RESEND_FROM_EMAIL || 'QueueForClinic <onboarding@resend.dev>';
+    // Default to the verified tasweekind.com sender: onboarding@resend.dev
+    // can only mail the Resend account owner, so it 502s for hello@.
+    const from = process.env.RESEND_FROM_EMAIL || 'QueueForClinic <hello@tasweekind.com>';
     const { error } = await resend.emails.send({
       from,
       to: CONTACT_TO,

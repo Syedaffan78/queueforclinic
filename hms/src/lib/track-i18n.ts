@@ -45,8 +45,8 @@ export interface TrackStrings {
   seenToday: string;
   seen: string;
   yourToken: string;
-  tokenNotFound: string;
-  tokenNotFoundSub: string;
+  queuePausedNow: string;
+  callReceptionForHelp: string;
   tokenSkipped: string;
   metDoctor: string;
   metDoctorSub: string;
@@ -100,8 +100,8 @@ const en: TrackStrings = {
   seenToday: 'Seen Today',
   seen: 'Seen',
   yourToken: 'Your Token',
-  tokenNotFound: 'Token not found',
-  tokenNotFoundSub: 'This token is not in today’s queue. Please check with reception.',
+  queuePausedNow: 'Queue is paused right now',
+  callReceptionForHelp: 'Call the reception for help.',
   tokenSkipped: 'Skipped — check with reception',
   metDoctor: 'You have met the doctor',
   metDoctorSub: 'Get well soon. This link has expired.',
@@ -155,8 +155,8 @@ const hi: TrackStrings = {
   seenToday: 'आज देखे गए',
   seen: 'देखा गया',
   yourToken: 'आपका टोकन',
-  tokenNotFound: 'टोकन नहीं मिला',
-  tokenNotFoundSub: 'यह टोकन आज की कतार में नहीं है। कृपया रिसेप्शन से पूछें।',
+  queuePausedNow: 'कतार अभी रुकी हुई है',
+  callReceptionForHelp: 'मदद के लिए रिसेप्शन को कॉल करें।',
   tokenSkipped: 'छूट गया — रिसेप्शन से पूछें',
   metDoctor: 'आप डॉक्टर से मिल चुके हैं',
   metDoctorSub: 'जल्दी ठीक हों। यह लिंक समाप्त हो गया है।',
@@ -210,8 +210,8 @@ const kn: TrackStrings = {
   seenToday: 'ಇಂದು ನೋಡಿದವರು',
   seen: 'ನೋಡಲಾಗಿದೆ',
   yourToken: 'ನಿಮ್ಮ ಟೋಕನ್',
-  tokenNotFound: 'ಟೋಕನ್ ಸಿಗಲಿಲ್ಲ',
-  tokenNotFoundSub: 'ಈ ಟೋಕನ್ ಇಂದಿನ ಸರತಿಯಲ್ಲಿ ಇಲ್ಲ. ದಯವಿಟ್ಟು ರಿಸೆಪ್ಷನ್‌ನಲ್ಲಿ ಕೇಳಿ.',
+  queuePausedNow: 'ಸರತಿ ಈಗ ನಿಂತಿದೆ',
+  callReceptionForHelp: 'ಸಹಾಯಕ್ಕಾಗಿ ರಿಸೆಪ್ಷನ್‌ಗೆ ಕರೆ ಮಾಡಿ.',
   tokenSkipped: 'ತಪ್ಪಿಹೋಗಿದೆ — ರಿಸೆಪ್ಷನ್‌ನಲ್ಲಿ ಕೇಳಿ',
   metDoctor: 'ನೀವು ವೈದ್ಯರನ್ನು ಭೇಟಿಯಾಗಿದ್ದೀರಿ',
   metDoctorSub: 'ಬೇಗ ಗುಣಮುಖರಾಗಿ. ಈ ಲಿಂಕ್ ಅವಧಿ ಮುಗಿದಿದೆ.',
@@ -265,8 +265,8 @@ const ur: TrackStrings = {
   seenToday: 'آج دیکھے گئے',
   seen: 'دیکھا گیا',
   yourToken: 'آپ کا ٹوکن',
-  tokenNotFound: 'ٹوکن نہیں ملا',
-  tokenNotFoundSub: 'یہ ٹوکن آج کی قطار میں نہیں ہے۔ براہ کرم استقبالیہ سے پوچھیں۔',
+  queuePausedNow: 'قطار اس وقت رکی ہوئی ہے',
+  callReceptionForHelp: 'مدد کے لیے استقبالیہ کو کال کریں۔',
   tokenSkipped: 'چھوٹ گیا — استقبالیہ سے پوچھیں',
   metDoctor: 'آپ ڈاکٹر سے مل چکے ہیں',
   metDoctorSub: 'جلد صحت یاب ہوں۔ یہ لنک ختم ہو گیا ہے۔',
@@ -320,8 +320,8 @@ const te: TrackStrings = {
   seenToday: 'ఈరోజు చూసినవారు',
   seen: 'చూశారు',
   yourToken: 'మీ టోకెన్',
-  tokenNotFound: 'టోకెన్ కనబడలేదు',
-  tokenNotFoundSub: 'ఈ టోకెన్ ఈరోజు క్యూలో లేదు. దయచేసి రిసెప్షన్‌ను అడగండి.',
+  queuePausedNow: 'క్యూ ప్రస్తుతం ఆగి ఉంది',
+  callReceptionForHelp: 'సహాయం కోసం రిసెప్షన్‌కు కాల్ చేయండి.',
   tokenSkipped: 'దాటవేయబడింది — రిసెప్షన్‌ను అడగండి',
   metDoctor: 'మీరు వైద్యుడిని కలిశారు',
   metDoctorSub: 'త్వరగా కోలుకోండి. ఈ లింక్ గడువు ముగిసింది.',
@@ -375,8 +375,8 @@ const mr: TrackStrings = {
   seenToday: 'आज पाहिलेले',
   seen: 'पाहिले',
   yourToken: 'तुमचा टोकन',
-  tokenNotFound: 'टोकन सापडला नाही',
-  tokenNotFoundSub: 'हा टोकन आजच्या रांगेत नाही. कृपया रिसेप्शनला विचारा.',
+  queuePausedNow: 'रांग सध्या थांबलेली आहे',
+  callReceptionForHelp: 'मदतीसाठी रिसेप्शनला कॉल करा.',
   tokenSkipped: 'वगळला गेला — रिसेप्शनला विचारा',
   metDoctor: 'तुम्ही डॉक्टरांना भेटला आहात',
   metDoctorSub: 'लवकर बरे व्हा. ही लिंक संपली आहे.',

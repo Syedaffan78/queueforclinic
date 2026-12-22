@@ -198,7 +198,7 @@ export function PhoneInput({
       {matches.length > 0 && (
         <div className="space-y-1.5">
           <p className="text-[12px] font-medium opacity-90">
-            {needsPick ? 'Who is this for? Pick one:' : 'Family on this number:'}
+            {needsPick ? 'Who is this for? Pick one:' : matches.length > 1 ? 'Family on this number:' : 'Patient on this number:'}
           </p>
           <div className="flex flex-wrap gap-1.5">
             {matches.map((p) => {

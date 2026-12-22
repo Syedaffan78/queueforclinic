@@ -242,13 +242,12 @@ export function opdOpenState(
 }
 
 /**
- * Show the closed + next-opening view. Before/between today's shifts it
- * always shows; after the last shift an active queue means the doctor is
- * finishing up, so the live board wins over the clock.
+ * Show the closed + next-opening view only outside shift hours AND when
+ * nothing is serving and nobody is waiting. An active queue (doctor
+ * finishing up / started early) always wins over the clock.
  */
 export function isTrackClosedView(state: OpdOpenState | null | undefined, servingToken: number | null, waitingCount: number): boolean {
   if (!state?.closed) return false;
-  if (state.nextOpening?.dayOffset === 0) return true;
   return !servingToken && waitingCount === 0;
 }
 
@@ -519,10 +518,110 @@ export function computeAvgMins(
   return Math.max(2, Math.round(recent.reduce((a, b) => a + b, 0) / recent.length));
 }
 
+/**
+ * Doctor status options, editable per clinic by Super Admin (label + on/off).
+ * Stored as Clinic.doctorStatusOptions Json. 'in' can never be disabled, so
+ * the doctor can always come back. Legacy paused/away/out keep working;
+ * 'away' is off by default (it was never a desk/doctor button).
+ */
+export type DoctorStatusValue = 'in' | 'ward' | 'break' | 'not-started' | 'paused' | 'away' | 'out';
+
+export interface DoctorStatusOption {
+  value: DoctorStatusValue;
+  label: string;
+  enabled: boolean;
+}
+
+export const DOCTOR_STATUS_VALUES: DoctorStatusValue[] = [
+  'in',
+  'ward',
+  'break',
+  'not-started',
+  'paused',
+  'away',
+  'out',
+];
+
+export const DEFAULT_DOCTOR_STATUS_OPTIONS: DoctorStatusOption[] = [
+  { value: 'in', label: 'In OPD', enabled: true },
+  { value: 'ward', label: 'In Ward', enabled: true },
+  { value: 'break', label: 'On Break', enabled: true },
+  { value: 'not-started', label: 'Not Started', enabled: true },
+  { value: 'paused', label: 'Paused', enabled: true },
+  { value: 'away', label: 'Away', enabled: false },
+  { value: 'out', label: 'Out', enabled: true },
+];
+
+/**
+ * Any stored/sent shape -> the full canonical list, in fixed order.
+ * Accepts the stored array of {value,label,enabled} or a map
+ * {ward: {label, enabled} | boolean}. Unknown/duplicate values are dropped,
+ * missing ones fall back to defaults, blank labels fall back to the default.
+ */
+export function normalizeDoctorStatusOptions(input: unknown): DoctorStatusOption[] {
+  const byValue = new Map<DoctorStatusValue, { label?: string; enabled?: boolean }>();
+  const put = (value: unknown, raw: unknown) => {
+    if (!DOCTOR_STATUS_VALUES.includes(value as DoctorStatusValue)) return;
+    const v = value as DoctorStatusValue;
+    if (byValue.has(v)) return;
+    if (typeof raw === 'boolean') byValue.set(v, { enabled: raw });
+    else if (raw && typeof raw === 'object') {
+      const o = raw as Record<string, unknown>;
+      byValue.set(v, {
+        label: typeof o.label === 'string' ? o.label : undefined,
+        enabled: typeof o.enabled === 'boolean' ? o.enabled : undefined,
+      });
+    } else byValue.set(v, {});
+  };
+  if (Array.isArray(input)) {
+    for (const item of input) {
+      if (item && typeof item === 'object') put((item as Record<string, unknown>).value, item);
+    }
+  } else if (input && typeof input === 'object') {
+    for (const [key, value] of Object.entries(input as Record<string, unknown>)) put(key, value);
+  }
+  return DEFAULT_DOCTOR_STATUS_OPTIONS.map((def) => {
+    const got = byValue.get(def.value);
+    return {
+      value: def.value,
+      label: got?.label?.trim().slice(0, 40) || def.label,
+      enabled: def.value === 'in' ? true : (got?.enabled ?? def.enabled),
+    };
+  });
+}
+
+export function doctorStatusOption(
+  options: unknown,
+  state: string | null | undefined
+): DoctorStatusOption | null {
+  return normalizeDoctorStatusOptions(options).find((o) => o.value === state) ?? null;
+}
+
+export function isDoctorStatusEnabled(options: unknown, state: string | null | undefined): boolean {
+  return doctorStatusOption(options, state)?.enabled ?? false;
+}
+
+export function enabledDoctorStatusOptions(options: unknown): DoctorStatusOption[] {
+  return normalizeDoctorStatusOptions(options).filter((o) => o.enabled);
+}
+
 /** Plain-words banner for patient pages when the doctor is not seeing patients. Null = doctor is in. */
-export function doctorStateBanner(state: string | null | undefined, doctorName?: string | null): string | null {
+export function doctorStateBanner(
+  state: string | null | undefined,
+  doctorName?: string | null,
+  options?: unknown
+): string | null {
   const name = doctorName?.trim() || 'Doctor';
+  const custom = options !== undefined ? doctorStatusOption(options, state) : null;
   switch (state) {
+    case 'ward':
+      return custom && custom.label !== 'In Ward'
+        ? `${name} · ${custom.label}. Please wait, your token is safe.`
+        : `${name} is in the ward right now. Please wait, your token is safe.`;
+    case 'not-started':
+      return custom && custom.label !== 'Not Started'
+        ? `${name} · ${custom.label}. Please wait, your token is safe.`
+        : `${name} has not started seeing patients yet. Please wait, your token is safe.`;
     case 'break':
       return `${name} is on a break. Please wait, your token is safe.`;
     case 'paused':
@@ -603,10 +702,16 @@ export function trackTokenView(
   return { state: 'waiting', peopleAhead };
 }
 
-/** Doctor activity pill on patient page — always visible, plain words. */
-export function doctorActivityLabel(state: string | null | undefined): string {
+/** Doctor activity pill on patient page — always visible, plain words. Clinic options give the custom label. */
+export function doctorActivityLabel(state: string | null | undefined, options?: unknown): string {
+  if (options !== undefined) {
+    const option = doctorStatusOption(options, state);
+    if (option) return option.label;
+  }
   switch (state) {
+    case 'ward': return 'In Ward';
     case 'break': return 'On Break';
+    case 'not-started': return 'Not Started';
     case 'paused': return 'Queue Paused';
     case 'away': return 'Away';
     case 'out': return 'Out';
@@ -625,6 +730,7 @@ export function trackHeroState(input: {
   seenToday: number;
   doctorState?: string | null;
   doctorName?: string | null;
+  doctorStatusOptions?: unknown;
 }): TrackHero {
   const name = input.doctorName?.trim() || 'Doctor';
   if (input.servingToken) {
@@ -633,9 +739,11 @@ export function trackHeroState(input: {
   if (input.doctorState && input.doctorState !== 'in') {
     return {
       kind: 'doctor-away',
-      label: `${name} · ${doctorActivityLabel(input.doctorState)}`,
-      big: doctorActivityLabel(input.doctorState),
-      sub: doctorStateBanner(input.doctorState, name) ?? 'Please wait, your token is safe.',
+      label: `${name} · ${doctorActivityLabel(input.doctorState, input.doctorStatusOptions)}`,
+      big: doctorActivityLabel(input.doctorState, input.doctorStatusOptions),
+      sub:
+        doctorStateBanner(input.doctorState, name, input.doctorStatusOptions) ??
+        'Please wait, your token is safe.',
     };
   }
   if (input.waitingCount > 0 && input.seenToday === 0) {

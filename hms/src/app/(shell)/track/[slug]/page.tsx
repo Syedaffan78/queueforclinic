@@ -196,7 +196,8 @@ export default function PublicTrackPage() {
   const stateBanner = closedView ? null : trackStateBanner(t, data.activeDoctor?.doctorState, data.activeDoctor?.name);
   // Spotlight/ahead/est-wait only when the token exists in today's queue.
   // Est. Wait = people ahead x avg per patient; not-found shows no fake wait.
-  // Expired clinic reuses the existing Token not found screen exactly.
+  // Paused/expired clinic and invalid token reuse the terminal screen:
+  // queue paused/unavailable + call reception, never a missing-token message.
   const tokenView = data.clinicPaused || data.expired ? { state: 'not-found' as const, peopleAhead: 0 } : trackTokenView(myToken, data.tokens, data.servingToken, data.waitingCount);
   const peopleAhead = tokenView.peopleAhead;
   const waitSuppressed = trackWaitSuppressed(data.activeDoctor?.doctorState, closedView);
@@ -292,7 +293,7 @@ export default function PublicTrackPage() {
                 ? lang === 'en'
                   ? <>You have <span className="text-[var(--color-token-green)]">met the doctor</span></>
                   : t.metDoctor
-                : tokenView.state === 'cancelled' ? t.tokenCancelled : data.expired ? t.linkExpired : t.tokenNotFound}
+                : tokenView.state === 'cancelled' ? t.tokenCancelled : t.queuePausedNow}
             </h2>
             {tokenView.state === 'done' ? (
               <>
@@ -303,7 +304,7 @@ export default function PublicTrackPage() {
               </>
             ) : (
               <p className="mx-auto mt-4 max-w-[320px] text-[16px] leading-relaxed text-[var(--color-graphite)]">
-                {tokenView.state === 'cancelled' ? t.tokenCancelledSub : t.tokenNotFoundSub}
+                {tokenView.state === 'cancelled' ? t.tokenCancelledSub : t.callReceptionForHelp}
               </p>
             )}
             {data.bookedAt && tokenView.state !== 'not-found' && (

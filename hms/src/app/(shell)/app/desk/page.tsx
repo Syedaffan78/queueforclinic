@@ -31,7 +31,7 @@ import { Input } from '@/components/ui/input';
 import { PhoneInput, type LookedUpPatient, type PatientFoundMeta } from '@/components/ui/phone-input';
 import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DEFAULT_SHIFT_TIMINGS, formatBookedAt, hasReportsPlan, isValidPaymentRef, isValidPhone10, padToken, type ShiftTimingsMap } from '@/lib/domain';
+import { DEFAULT_SHIFT_TIMINGS, formatBookedAt, hasReportsPlan, isValidPaymentRef, isValidPhone10, normalizeDoctorStatusOptions, padToken, type DoctorStatusOption, type ShiftTimingsMap } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { useBookingQueue } from '@/lib/use-booking-queue';
 import { usePermissions } from '@/lib/use-permissions';
@@ -48,6 +48,7 @@ interface QueueResponse {
     dailyTokenCap: number;
     opdHours: string;
     shiftTimings?: ShiftTimingsMap;
+    doctorStatusOptions?: DoctorStatusOption[];
   };
   dateKey: string;
   shift: string;
@@ -92,17 +93,10 @@ interface LastIssuedInfo {
   autoSent: boolean;
 }
 
-const DOC_STATES = [
-  { value: 'in', label: 'In OPD' },
-  { value: 'break', label: 'Break' },
-  { value: 'paused', label: 'Paused' },
-  { value: 'out', label: 'Out' },
-] as const;
-
 export default function ReceptionDeskPage() {
   const qc = useQueryClient();
   const [doctorId, setDoctorId] = useState('');
-  const { can, isDoctor, data: meData } = usePermissions();
+  const { can, isDoctor, isClinicAdmin, data: meData } = usePermissions();
   const { shift, setShift } = useAutoShift(meData?.clinic?.shiftTimings, meData?.clinic?.timezone);
   const [queueFilter, setQueueFilter] = useState<'ACTIVE' | 'ON_HOLD' | 'DONE'>('ACTIVE');
   const [timingsOpen, setTimingsOpen] = useState(false);
@@ -173,7 +167,7 @@ export default function ReceptionDeskPage() {
   const showBilling = hasReportsPlan(meData?.clinic?.plan);
   const canCreateQueue = can('OPD_QUEUE', 'canCreate');
   const canUpdateQueue = can('OPD_QUEUE', 'canUpdate');
-  const canUpdateTimings = can('SETTINGS', 'canUpdate');
+  const canUpdateTimings = isClinicAdmin && can('SETTINGS', 'canUpdate'); // shift timings: Doctor login only
 
   const matchedDoctor = data?.currentUserId
     ? data.doctors.find((d) => d.userId === data.currentUserId)
@@ -181,6 +175,12 @@ export default function ReceptionDeskPage() {
   const canSwitchDoctor = (data?.doctors.length ?? 0) > 1 && (!matchedDoctor || !isDoctor);
   const activeDocId = (!canSwitchDoctor && matchedDoctor ? matchedDoctor.id : doctorId) || matchedDoctor?.id || data?.doctors[0]?.id || '';
   const activeDoc = data?.doctors.find((d) => d.id === activeDocId);
+  // Status buttons come from this clinic's Super Admin options (labels +
+  // on/off, e.g. Ward off). A now-disabled current status stays visible
+  // (active, not tappable) so reception can see it and switch away.
+  const docStates = normalizeDoctorStatusOptions(data?.clinic?.doctorStatusOptions).filter(
+    (o) => o.enabled || o.value === activeDoc?.doctorState
+  );
   const canManageActiveDoc = canUpdateQueue && (!isDoctor || !matchedDoctor || matchedDoctor.id === activeDocId);
   const docTokens = (data?.tokens ?? []).filter((t) => t.doctorId === activeDocId);
   const serving = docTokens.find((t) => t.status === 'SERVING');
@@ -257,9 +257,13 @@ export default function ReceptionDeskPage() {
       return;
     }
     if (!isValidPhone10(patientPhone)) {
-      // One phone error only: the phone field shows the inline message;
-      // the form error is only for an empty number.
-      if (!patientPhone) setFormError('Enter the patient mobile number.');
+      // Visible form error under the Send button, not just the inline
+      // phone-field hint (easy to miss after tapping Send).
+      setFormError(
+        patientPhone
+          ? 'Please enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).'
+          : 'Enter the patient mobile number.'
+      );
       return;
     }
     if (pickRequired) {
@@ -626,10 +630,11 @@ export default function ReceptionDeskPage() {
           {activeDoc && canManageActiveDoc && (
             <div className="flex max-w-full flex-wrap items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
               <span className="min-w-0 truncate px-2 text-[11px] font-medium text-[#707070]">{activeDoc.name}:</span>
-              {DOC_STATES.map((st) => (
+              {docStates.map((st) => (
                 <button
                   key={st.value}
-                  disabled={actionMutation.isPending}
+                  disabled={actionMutation.isPending || !st.enabled}
+                  title={st.enabled ? undefined : 'Disabled for this clinic'}
                   onClick={() =>
                     actionMutation.mutate({
                       action: 'DOCTOR_STATE',
