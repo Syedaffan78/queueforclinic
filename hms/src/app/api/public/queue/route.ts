@@ -41,8 +41,14 @@ export async function GET(req: NextRequest) {
         opdBookingOpen: true,
       },
     }));
-    if (!clinic || isClinicPaused(clinic)) {
-      return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
+    if (!clinic) return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
+    if (isClinicPaused(clinic)) {
+      return NextResponse.json({
+        clinicPaused: true,
+        clinic: { slug: clinic.slug, name: clinic.name, phone: clinic.phone, opdHours: clinic.opdHours, logoUrl: clinic.logoUrl ? `/api/public/clinic-logo?slug=${encodeURIComponent(clinic.slug)}` : '', brandColor: clinic.brandColor },
+        doctors: [], activeDoctor: null, dateKey: todayKey(clinic.timezone), shift,
+        servingToken: null, waitingCount: 0, seenToday: 0, avgWaitMin: 0, bookedAt: null, tokens: [],
+      });
     }
 
     // Public board is today-only: past/future dt never enumerates history.
@@ -84,7 +90,7 @@ export async function GET(req: NextRequest) {
         name: clinic.name,
         tagline: clinic.tagline,
         address: clinic.address,
-        logoUrl: clinic.logoUrl,
+        logoUrl: clinic.logoUrl ? `/api/public/clinic-logo?slug=${encodeURIComponent(clinic.slug)}` : '',
         brandColor: clinic.brandColor,
         phone: clinic.phone,
         opdHours: clinic.opdHours,

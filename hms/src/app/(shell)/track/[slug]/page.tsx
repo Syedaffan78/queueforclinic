@@ -26,6 +26,7 @@ import {
 import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface PublicQueueData {
+  clinicPaused?: boolean;
   clinic: { slug: string; name: string; phone: string; opdHours: string; logoUrl?: string; brandColor?: string };
   doctors: Array<{ id: string; name: string; specialty: string; doctorState: string }>;
   activeDoctor: { id: string; name: string; specialty: string; doctorState: string } | null;
@@ -139,6 +140,7 @@ export default function PublicTrackPage() {
     refetchInterval: (query) => {
       const d = query.state.data as PublicQueueData | undefined;
       const mine = d?.tokens.find((x) => x.t === myToken);
+      if (d?.clinicPaused) return false;
       if (mine && (mine.s === 'DONE' || mine.s === 'CANCELLED')) return false;
       return query.state.error && !d ? false : 4000;
     },
@@ -180,6 +182,19 @@ export default function PublicTrackPage() {
     );
   }
 
+  if (data.clinicPaused) {
+    return (
+      <div dir={isRtl ? 'rtl' : 'ltr'} className="relative flex min-h-screen items-center justify-center bg-[var(--color-paper-warmth)] px-6 text-center">
+        <div className="absolute right-4 top-4"><LanguageMenu lang={lang} onConfirm={confirmLang} /></div>
+        <Card surface="white" className="w-full max-w-md space-y-4 p-8">
+          {data.clinic.logoUrl ? <img src={data.clinic.logoUrl} alt={data.clinic.name} className="mx-auto h-16 w-16 rounded-2xl border border-black/[0.08] bg-white object-contain p-1" /> : <ClinicMascot mood="search" size="md" className="mx-auto" />}
+          <h1 className="text-[24px] font-semibold text-[var(--color-ink-black)]">{data.clinic.name}</h1>
+          <p className="text-[16px] font-medium text-[var(--color-graphite)]">Clinic queue is paused. Please call reception for help.</p>
+          {data.clinic.phone && <a href={`tel:${data.clinic.phone}`} className={buttonVariants({ size: 'lg', className: 'w-full min-h-[56px] bg-emerald-600 text-white hover:bg-emerald-700' })}><Phone className="mr-2 h-5 w-5" /> Call reception · {data.clinic.phone}</a>}
+        </Card>
+      </div>
+    );
+  }
   const stateBanner = trackStateBanner(t, data.activeDoctor?.doctorState, data.activeDoctor?.name);
   // Spotlight/ahead/est-wait only when the token exists in today's queue.
   // Est. Wait = people ahead x avg per patient; not-found shows no fake wait.
