@@ -8,14 +8,13 @@ describe('one Send WhatsApp booking', () => {
     expect(desk).toContain("(['CASH', 'UPI', 'CARD'] as const)");
     expect(desk).toContain('Send WhatsApp · ${paymentMethod}');
     expect(desk).not.toContain('Book +');
-    expect(desk.match(/Send WhatsApp/g)).toHaveLength(1);
+    expect(desk.match(/Send WhatsApp/g)).toHaveLength(3); // top button + list recovery + banner hint
   });
-  it('no duplicate welcome below: banner and list are reminder only', () => {
+  it('list: welcome recovery only if unsent, reminder after sent, hidden serving/done', () => {
     expect(desk).not.toContain('Send on WhatsApp');
     expect(desk).not.toContain('Thank you for booking');
-    expect(desk).not.toContain('WhatsApp not sent');
-    expect(desk).toContain("const waLabel = 'WhatsApp Reminder'");
-    expect(desk).toContain('Reception is calling you next at');
-    expect(desk).toContain('Other patients are on hold. Please come to OPD now');
+    expect(desk).toContain('waActionForToken(t.status, waSentIds.has(t.id))');
+    expect(desk).toContain("waAction === 'welcome' ? 'Send WhatsApp' : 'WhatsApp Reminder'");
+    expect(desk).toContain('reminderContextFor(t.status, waiting[0]?.id === t.id)');
   });
 });

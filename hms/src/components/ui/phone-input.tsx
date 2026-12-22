@@ -24,6 +24,10 @@ export interface PatientFoundMeta {
   newPerson?: boolean;
   /** Name was typed by hand for the new person: keep it, only clear health fields. */
   keepName?: boolean;
+  /** Phone changed / lookup failed: old name + health details must not carry to the new number. */
+  cleared?: boolean;
+  /** Multiple family members on this number and none picked yet: booking must wait for a pick. */
+  needsPick?: boolean;
 }
 
 interface PhoneInputProps {
@@ -64,7 +68,7 @@ export function PhoneInput({
       setMatches([]);
       setSelectedId(null);
       setNewPerson(false);
-      onPatientFound?.(null);
+      onPatientFound?.(null, { cleared: true });
       return;
     }
 
@@ -87,13 +91,15 @@ export function PhoneInput({
           // Family on one number (or nobody): never auto-fill the first
           // member's health details. Reception picks, or taps New person.
           setSelectedId(null);
-          onPatientFound?.(null);
+          onPatientFound?.(null, { cleared: true, needsPick: list.length > 1 });
         }
       })
       .catch(() => {
         if (!cancelled) {
           setMatches([]);
           setSelectedId(null);
+          setNewPerson(false);
+          onPatientFound?.(null, { cleared: true });
         }
       })
       .finally(() => {

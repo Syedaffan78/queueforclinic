@@ -120,7 +120,7 @@ export default function PatientsPage() {
     // Family not picked yet / new person: clear the other member's details.
     setAge('');
     setAllergies('');
-    if (meta?.newPerson && !meta.keepName) setName('');
+    if (meta?.cleared || (meta?.newPerson && !meta.keepName)) setName('');
   };
 
   return (

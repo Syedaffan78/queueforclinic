@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { padToken } from '@/lib/domain';
+import { reminderMessage, waMeUrl, welcomeMessage, type ReminderContext } from '@/lib/whatsapp-messages';
 
 /**
  * Transactional-only WhatsApp policy:
@@ -162,30 +163,29 @@ export function buildBookingWhatsAppPayload(p: BookingWhatsAppParams) {
   const invoiceUrl = p.includeInvoice && p.invoiceId
     ? `${base}/api/billing/${p.invoiceId}/pdf?sig=${signInvoicePublicAccess(p.invoiceId)}`
     : null;
-  const messageText = [
-    `Thank you for booking appointment in ${p.clinicName}`,
-    `Name: ${p.patientName}`,
-    `Token: #${padToken(p.tokenNumber)}`,
-    `Link: ${trackUrl}`,
-  ].join('\n');
+  const messageText = welcomeMessage({ clinicName: p.clinicName, patientName: p.patientName, tokenNumber: p.tokenNumber, trackLink: trackUrl });
   const digits = `${p.countryCode.replace(/\D/g, '') || '91'}${p.patientPhone.replace(/\D/g, '')}`;
-  const whatsappUrl = `https://wa.me/${digits}?text=${encodeURIComponent(messageText)}`;
+  const whatsappUrl = waMeUrl(p.countryCode, p.patientPhone, messageText);
   const reminder = buildReminderWhatsAppPayload({ ...p, trackUrl });
   return { trackUrl, invoiceUrl, messageText, whatsappUrl, reminderMessageText: reminder.messageText, reminderWhatsappUrl: reminder.whatsappUrl, recipientDigits: digits };
 }
 
-/** Reminder from patient list only: reception calling next, others on hold, never repeat booking text. */
-export function buildReminderWhatsAppPayload(p: BookingWhatsAppParams & { trackUrl?: string }) {
+/** Reminder from patient list only; wording matches queue context, never repeats booking text. */
+export function buildReminderWhatsAppPayload(
+  p: BookingWhatsAppParams & { trackUrl?: string; context?: ReminderContext; othersOnHold?: boolean }
+) {
   const base = buildAppBaseUrl(p.baseUrl);
   const trackUrl = p.trackUrl ?? `${base}/track/${p.clinicSlug}?token=${p.tokenNumber}&dt=${encodeURIComponent(p.dateKey)}&shift=${encodeURIComponent(p.shift)}${p.doctorId ? `&doctorId=${encodeURIComponent(p.doctorId)}` : ''}`;
-  const messageText = [
-    `Reception is calling you next at ${p.clinicName}. Other patients are on hold. Please come to OPD now, or your token may be put on hold.`,
-    `Name: ${p.patientName}`,
-    `Token: #${padToken(p.tokenNumber)}`,
-    `Link: ${trackUrl}`,
-  ].join('\n');
+  const messageText = reminderMessage({
+    clinicName: p.clinicName,
+    patientName: p.patientName,
+    tokenNumber: p.tokenNumber,
+    trackLink: trackUrl,
+    context: p.context ?? 'waiting',
+    othersOnHold: p.othersOnHold,
+  });
   const digits = `${p.countryCode.replace(/\D/g, '') || '91'}${p.patientPhone.replace(/\D/g, '')}`;
-  return { trackUrl, messageText, whatsappUrl: `https://wa.me/${digits}?text=${encodeURIComponent(messageText)}`, recipientDigits: digits };
+  return { trackUrl, messageText, whatsappUrl: waMeUrl(p.countryCode, p.patientPhone, messageText), recipientDigits: digits };
 }
 
 /** Canonical Meta Cloud API env: WHATSAPP_TOKEN + WHATSAPP_PHONE_ID only. */
