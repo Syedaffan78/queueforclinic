@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
         { source: '/pricing', destination: `${landing}/plans.html` },
         { source: '/contact', destination: `${landing}/contact.html` },
         { source: '/contact.html', destination: `${landing}/contact.html` },
+        { source: '/robots.txt', destination: `${landing}/robots.txt` },
+        { source: '/sitemap.xml', destination: `${landing}/sitemap.xml` },
         { source: '/assets/:path*', destination: `${landing}/assets/:path*` },
         { source: '/img/:path*', destination: `${landing}/img/:path*` },
       ],

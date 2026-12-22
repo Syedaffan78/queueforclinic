@@ -3,8 +3,17 @@ import { db } from '@/lib/db';
 import { isClinicPaused } from '@/lib/domain';
 import { apiError } from '@/lib/http';
 import { withDbRetry } from '@/lib/db-retry';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export async function GET(req: NextRequest) {
+  // In-memory limit (no DB write per request): 60/min/IP, per-instance.
+  const rl = checkRateLimit(`public-clinics:${getClientIp(req.headers)}`, 60, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait and try again.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
   try {
     const q = (req.nextUrl.searchParams.get('q') || '').trim();
     const clinics = await withDbRetry(() => db.clinic.findMany({

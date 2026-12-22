@@ -16,7 +16,8 @@
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
     "backup": "node scripts/backup-export.mjs",
-    "restore": "node scripts/backup-restore.mjs"
+    "restore": "node scripts/backup-restore.mjs",
+    "backup:drill": "node scripts/backup-drill.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.4.0",
