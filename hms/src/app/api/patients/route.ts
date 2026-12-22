@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { acquireTxLock, db } from '@/lib/db';
-import { hasReportsPlan, isValidPhone10, normalizePhone10 } from '@/lib/domain';
+import { hasReportsPlan, isValidPhone10, normalizePhone10, pickPatientByName } from '@/lib/domain';
 import { requireTenantSession, requireDoctor } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { nextClinicMrn } from '@/lib/queue';
@@ -63,9 +63,11 @@ export async function POST(req: NextRequest) {
 
     const patient = await db.$transaction(async (tx) => {
       await acquireTxLock(tx, `queue:${clinicId}`);
-      const existing = await tx.patient.findUnique({
-        where: { clinicId_phone: { clinicId, phone: cleanPhone } },
+      const samePhone = await tx.patient.findMany({
+        where: { clinicId, phone: cleanPhone },
+        orderBy: { createdAt: 'asc' },
       });
+      const existing = pickPatientByName(samePhone, d.name);
       if (existing) {
         return tx.patient.update({
           where: { id: existing.id },

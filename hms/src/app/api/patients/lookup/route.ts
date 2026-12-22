@@ -14,8 +14,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ found: false, valid: false });
     }
 
-    const patient = await db.patient.findUnique({
-      where: { clinicId_phone: { clinicId, phone } },
+    const patient = await db.patient.findFirst({
+      where: { clinicId, phone },
+      orderBy: { createdAt: 'asc' },
       select: {
         id: true,
         mrn: true,
