@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
@@ -67,7 +67,7 @@ interface QueueResponse {
     source: string;
     createdAt?: string;
     doctorId: string;
-    patient: { id: string; mrn: string; name: string; phone: string; age?: number | null; gender?: string };
+    patient: { id: string; mrn: string; name: string; phone: string; age?: number | null; gender?: string; isRevisit?: boolean };
     invoice?: {
       id: string;
       invoiceNo: string;
@@ -124,6 +124,7 @@ export default function ReceptionDeskPage() {
   const [discount, setDiscount] = useState('0');
 
   const [lastIssued, setLastIssued] = useState<LastIssuedInfo | null>(null);
+  const pendingWaRef = useRef<{ phone: string; win: Window | null } | null>(null);
   const [formError, setFormError] = useState<string>('');
   const [shiftDraft, setShiftDraft] = useState<ShiftTimingsMap>(DEFAULT_SHIFT_TIMINGS);
 
@@ -135,6 +136,7 @@ export default function ReceptionDeskPage() {
     refetchInterval: 4000,
   });
 
+  useEffect(()=>{ if(lastIssued && data && !data.tokens.some(t=>t.id===lastIssued.tokenId && (t.status==='WAITING'||t.status==='SERVING'||t.status==='SKIPPED'))) setLastIssued(null); },[data,lastIssued]);
   useEffect(() => {
     if (!timingsOpen && data?.clinic?.shiftTimings) {
       setShiftDraft(data.clinic.shiftTimings);
@@ -169,7 +171,14 @@ export default function ReceptionDeskPage() {
     onSuccess: (res, job) => {
       const waUrl = res.whatsapp?.whatsappUrl ?? '';
       const autoSent = Boolean(res.whatsapp?.autoSent);
+      setWaSent((prev)=>{const next={...prev}; delete next[res.token.id]; try{localStorage.setItem('qfc-wa-sent',JSON.stringify(next));}catch{} return next;});
       if (autoSent) markWaSent(res.token.id);
+      if (pendingWaRef.current?.phone === res.token.patient.phone) {
+        const win = pendingWaRef.current.win;
+        pendingWaRef.current = null;
+        if (!autoSent && waUrl) { markWaSent(res.token.id); if (win && !win.closed) win.location.href = waUrl; else window.open(waUrl, '_blank'); }
+        else if (win && !win.closed) win.close();
+      }
       setLastIssued({
         tokenId: res.token.id,
         tokenNumber: res.token.tokenNumber,
@@ -198,6 +207,10 @@ export default function ReceptionDeskPage() {
       toast.success(`Token #${padToken(res.token.tokenNumber)} issued for ${res.token.patient.name}`);
     },
     onError: (err, job) => {
+      if (pendingWaRef.current?.phone === job.payload.patientPhone) {
+        pendingWaRef.current.win?.close();
+        pendingWaRef.current = null;
+      }
       toast.error(`${job.payload.patientName}: ${err.message}`);
     },
     onDrain: () => {
@@ -209,7 +222,7 @@ export default function ReceptionDeskPage() {
     (j) => (j.status === 'queued' || j.status === 'processing') && j.payload.doctorId === activeDocId && j.payload.shift === shift
   );
 
-  const handleEnqueueBooking = (e: React.FormEvent) => {
+  const handleEnqueueBooking = (e: React.FormEvent, sendWhatsApp = false) => {
     e.preventDefault();
     setFormError('');
     if (!activeDocId) {
@@ -235,6 +248,10 @@ export default function ReceptionDeskPage() {
       return;
     }
 
+    if (sendWhatsApp) {
+      pendingWaRef.current?.win?.close();
+      pendingWaRef.current = { phone: patientPhone, win: window.open('about:blank', '_blank') };
+    }
     bookingQueue.enqueue({
       doctorId: activeDocId,
       patientName: patientName.trim(),
@@ -540,10 +557,10 @@ export default function ReceptionDeskPage() {
 
           <form className="space-y-3" onSubmit={handleEnqueueBooking}>
             <div className="grid gap-2.5 sm:grid-cols-12 items-start">
-              <div className="sm:col-span-3">
+              <div className="sm:col-span-4">
                 <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} />
               </div>
-              <div className="sm:col-span-3">
+              <div className="sm:col-span-4">
                 <Input
                   placeholder="Patient Name *"
                   value={patientName}
@@ -551,7 +568,7 @@ export default function ReceptionDeskPage() {
                   required
                 />
               </div>
-              <div className="sm:col-span-3 flex rounded-[10px] border border-black/[0.1] bg-[#f6f5f4] p-1">
+              <div className="sm:col-span-4 flex rounded-[10px] border border-black/[0.1] bg-[#f6f5f4] p-1">
                 {(['CASH', 'UPI', 'CARD'] as const).map((pm) => (
                   <button
                     key={pm}
@@ -570,11 +587,19 @@ export default function ReceptionDeskPage() {
                   </button>
                 ))}
               </div>
-              <div className="sm:col-span-3">
-                <Button type="submit" className="w-full bg-white text-[#0075de] hover:bg-white/90">
-                  {`Book + ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
-                </Button>
-              </div>
+            </div>
+            <div className="flex gap-2.5">
+              <Button type="submit" className="min-w-0 flex-1 px-2 text-[14px] bg-white text-[#0075de] hover:bg-white/90">
+                {`Book + ${paymentMethod} ₹${activeDoc?.consultationFee ?? 500}`}
+              </Button>
+              <Button
+                type="button"
+                onClick={(e) => handleEnqueueBooking(e, true)}
+                className="min-w-0 flex-1 px-2 text-[14px] bg-[#16a34a] text-white hover:bg-[#15803d]"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Send WhatsApp
+              </Button>
             </div>
 
             {showMoreFields && (
@@ -719,7 +744,7 @@ export default function ReceptionDeskPage() {
                     <Play className="h-4 w-4" />
                     {serving ? 'Done, call next' : 'Call next'}
                   </Button>
-                  {serving && (
+                  {serving && waiting.length===0 && onHold.length===0 && (
                     <Button
                       variant="subtle"
                       aria-label="Complete current patient"
@@ -836,6 +861,9 @@ export default function ReceptionDeskPage() {
                           <div className="text-[11px] text-[#707070]">
                             {t.patient.phone} · {t.source === 'QR' ? 'Online' : 'Desk'}
                           </div>
+                          {t.patient.isRevisit && (
+                            <span className="mt-0.5 inline-flex items-center rounded-full bg-[#e6f3fe] px-2 py-0.5 text-[11px] font-semibold text-[#0075de]">Revisit</span>
+                          )}
                           {t.createdAt && <div className="break-words text-[11px] leading-snug text-[#707070]">{formatBookedAt(t.createdAt, data?.clinic?.timezone)}</div>}
                           <div className="mt-1 sm:hidden"><Badge variant={t.status === 'SERVING' ? 'blue' : t.status === 'DONE' ? 'success' : t.status === 'SKIPPED' ? 'marigold' : 'neutral'}>{t.status === 'SKIPPED' ? 'ON HOLD' : t.status}</Badge></div>
                         </TableCell>
@@ -935,7 +963,7 @@ export default function ReceptionDeskPage() {
                               </Button>
                             </>
                           )}
-                          <a
+                          {t.status !== 'SERVING' && (<a
                             href={waHref}
                             target="_blank"
                             rel="noreferrer"
@@ -944,7 +972,7 @@ export default function ReceptionDeskPage() {
                             className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-normal break-words rounded-full bg-[#16a34a] px-3 py-2 text-center text-[13px] font-semibold leading-tight text-white"
                           >
                             <MessageCircle className="h-4 w-4 shrink-0" /> {waLabel}
-                          </a>
+                          </a>)}
                         </div></TableCell>
                       </TableRow>
                     );

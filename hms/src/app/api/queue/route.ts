@@ -119,6 +119,14 @@ export async function GET(req: NextRequest) {
     const targetDoc = doctorId ? doctors.find((d) => d.id === doctorId) : doctors[0];
     const avgMins = computeAvgMins(tokens, targetDoc?.defaultMins ?? 10);
 
+    const firstVisits = tokens.length
+      ? await db.queueToken.groupBy({
+          by: ['patientId'],
+          where: { clinicId, patientId: { in: [...new Set(tokens.map((t) => t.patientId))] } },
+          _min: { createdAt: true },
+        })
+      : [];
+    const firstVisitAt = new Map(firstVisits.map((f) => [f.patientId, f._min.createdAt?.getTime() ?? 0]));
     const reports = hasReportsPlan(clinic.plan);
     return NextResponse.json({
       clinic: { ...clinic, dailyTokenCap: planEntitlements(clinic.plan).dailyTokenCap },
@@ -126,7 +134,11 @@ export async function GET(req: NextRequest) {
       shift,
       avgMins,
       doctors,
-      tokens: reports ? tokens : tokens.map((t) => ({ ...t, invoice: null })),
+      tokens: tokens.map((t) => ({
+        ...t,
+        patient: { ...t.patient, isRevisit: t.createdAt.getTime() > (firstVisitAt.get(t.patientId) ?? 0) },
+        invoice: reports ? t.invoice : null,
+      })),
       currentUserId: user.id,
       currentUserRole: user.role,
     });
