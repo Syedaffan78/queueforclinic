@@ -163,6 +163,19 @@ describe('contact: global cap + CRLF-safe subject', () => {
     expect(sent.subject).toContain('Evil Clinic Bcc: victim@example.com');
   });
 
+  it('invalid submission => 400 and burns no rate-limit allowance', async () => {
+    const res = await contactPOST(
+      new NextRequest('http://localhost/api/contact', {
+        method: 'POST',
+        body: JSON.stringify({ name: 'x', clinic: '', phone: '123', message: 'junk' }),
+        headers: { 'content-type': 'application/json' },
+      })
+    );
+    expect(res.status).toBe(400);
+    expect(rateLimit).not.toHaveBeenCalled();
+    expect(resendSend).not.toHaveBeenCalled();
+  });
+
   it('global cap hit => 429 and no email sent', async () => {
     rateLimit
       .mockResolvedValueOnce({ ok: true, remaining: 4, retryAfterSec: 0 })

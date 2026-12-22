@@ -402,6 +402,30 @@ export function todayKey(timeZone = 'Asia/Kolkata'): string {
   return dateKeyFor(new Date(), timeZone);
 }
 
+/** UTC [start, end) bounds of a clinic-local calendar day (dateKey in timeZone). */
+export function dayBoundsUtc(dateKey: string, timeZone = 'Asia/Kolkata'): { start: Date; end: Date } {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const guess = Date.UTC(y, m - 1, d);
+  // Offset of timeZone at the guessed instant: local wall time minus UTC.
+  const offsetMs = (utcMs: number): number => {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone,
+        hourCycle: 'h23',
+        year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+      }).formatToParts(new Date(utcMs));
+      const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+      return Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second')) - utcMs;
+    } catch {
+      return 0;
+    }
+  };
+  let start = guess - offsetMs(guess);
+  start = guess - offsetMs(start); // settle across a DST edge
+  return { start: new Date(start), end: new Date(start + 24 * 60 * 60_000) };
+}
+
 /** Booked-at label: 12-04-2026 Wednesday 12:30pm (DD-MM-YYYY Weekday h:mmam/pm, clinic tz). */
 export function formatBookedAt(value: Date | string | null | undefined, timeZone = 'Asia/Kolkata'): string {
   if (!value) return '';

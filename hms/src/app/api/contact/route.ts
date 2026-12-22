@@ -29,6 +29,18 @@ function escapeHtml(s: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  // Validate first: junk submissions must not burn the per-IP or global
+  // daily allowance and block real enquiries.
+  const body = await req.json().catch(() => null);
+  const parsed = contactSchema.safeParse(body);
+  if (!parsed.success) {
+    const first = parsed.error.issues[0]?.message;
+    return NextResponse.json(
+      { error: first || 'Please check the form and try again.' },
+      { status: 400 }
+    );
+  }
+
   const ip = getClientIp(req.headers);
   const rl = await checkSharedRateLimit(`contact:${ip}`, 5, 60 * 60_000);
   if (!rl.ok) {
@@ -45,16 +57,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: 'Too many requests today. Please email hello@tasweekind.com.' },
       { status: 429, headers: { 'Retry-After': String(globalRl.retryAfterSec) } }
-    );
-  }
-
-  const body = await req.json().catch(() => null);
-  const parsed = contactSchema.safeParse(body);
-  if (!parsed.success) {
-    const first = parsed.error.issues[0]?.message;
-    return NextResponse.json(
-      { error: first || 'Please check the form and try again.' },
-      { status: 400 }
     );
   }
   const { name, clinic, message } = parsed.data;

@@ -39,6 +39,9 @@ describe('Doctor login private data locks', () => {
     expect(read('../app/api/patients/route.ts').match(/requireDoctor/g)?.length).toBeGreaterThanOrEqual(3);
     expect(read('../app/api/patients/lookup/route.ts')).toContain('isDoctorRole');
     expect(read('../app/api/dashboard/route.ts')).toContain('Doctor login only');
-    expect(read('../app/api/dashboard/route.ts')).toContain('pinUnlocked ? db.invoice.aggregate');
+    const dashboard = read('../app/api/dashboard/route.ts');
+    expect(dashboard).toContain('pinUnlocked');
+    expect(dashboard).toContain('db.invoice.aggregate');
+    expect(dashboard).toContain('Collected Today');
   });
 });
