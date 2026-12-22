@@ -96,7 +96,7 @@ interface LastIssuedInfo {
 export default function ReceptionDeskPage() {
   const qc = useQueryClient();
   const [doctorId, setDoctorId] = useState('');
-  const { can, isDoctor, isClinicAdmin, data: meData } = usePermissions();
+  const { can, isDoctor, isDoctorRole, data: meData } = usePermissions();
   const { shift, setShift } = useAutoShift(meData?.clinic?.shiftTimings, meData?.clinic?.timezone);
   const [queueFilter, setQueueFilter] = useState<'ACTIVE' | 'ON_HOLD' | 'DONE'>('ACTIVE');
   const [timingsOpen, setTimingsOpen] = useState(false);
@@ -167,7 +167,9 @@ export default function ReceptionDeskPage() {
   const showBilling = hasReportsPlan(meData?.clinic?.plan);
   const canCreateQueue = can('OPD_QUEUE', 'canCreate');
   const canUpdateQueue = can('OPD_QUEUE', 'canUpdate');
-  const canUpdateTimings = isClinicAdmin && can('SETTINGS', 'canUpdate'); // shift timings: Doctor login only
+  // Shift timings: gate on the doctor role the settings API accepts
+  // (DOCTOR or CLINIC_ADMIN via requireDoctor), not the clinic-admin label.
+  const canUpdateTimings = isDoctorRole && can('SETTINGS', 'canUpdate');
 
   const matchedDoctor = data?.currentUserId
     ? data.doctors.find((d) => d.userId === data.currentUserId)
@@ -681,7 +683,7 @@ export default function ReceptionDeskPage() {
           <form className="space-y-3" onSubmit={(e) => handleEnqueueBooking(e, true)}>
             <div className="grid gap-2.5 sm:grid-cols-12 items-start">
               <div className="sm:col-span-4">
-                <PhoneInput value={patientPhone} onChange={setPatientPhone} onPatientFound={handlePatientFound} resetSelectionKey={pickerResetKey} />
+                <PhoneInput value={patientPhone} onChange={(v) => { setPatientPhone(v); if (formError.includes('mobile number')) setFormError(''); }} onPatientFound={handlePatientFound} resetSelectionKey={pickerResetKey} showValidationMessage={false} />
               </div>
               <div className="sm:col-span-4">
                 <Input

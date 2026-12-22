@@ -32,7 +32,7 @@ describe('verdict fixes', () => {
     const shift = api.slice(api.indexOf("d.kind === 'SHIFT_TIMINGS'"), api.indexOf("d.kind === 'CLINIC'"));
     expect(shift).toContain('requireDoctor(user)');
     const desk = read('src/app/(shell)/app/desk/page.tsx');
-    expect(desk).toContain("const canUpdateTimings = isClinicAdmin && can('SETTINGS', 'canUpdate')");
+    expect(desk).toContain("const canUpdateTimings = isDoctorRole && can('SETTINGS', 'canUpdate')");
   });
 
   it('4 invalid phone Send shows visible form error', () => {
@@ -63,5 +63,22 @@ describe('verdict fixes', () => {
     const c = read('src/app/api/contact/route.ts');
     expect(c).toContain("process.env.RESEND_FROM_EMAIL || 'QueueForClinic <hello@tasweekind.com>'");
     expect(c).not.toContain('onboarding@resend.dev\';');
+  });
+
+  it('8 invoice proof is runnable via npm and PDF route returns Uint8Array(pdf.buffer)', () => {
+    const pkg = JSON.parse(read('package.json'));
+    expect(pkg.scripts['proof:invoice']).toBe('tsx scripts/render-invoice-pdf-proof.ts');
+    const route = read('src/app/api/billing/[invoiceId]/pdf/route.ts');
+    expect(route).toContain('new NextResponse(new Uint8Array(pdf.buffer)');
+  });
+
+  it('9 welcome, OTP and renewal senders default to hello@tasweekind.com', () => {
+    const email = read('src/lib/email.ts');
+    // Welcome (sendWelcomeEmail) + OTP/password code (sendPasswordCodeEmail).
+    expect(email.split("'QueueForClinic <hello@tasweekind.com>'").length - 1).toBe(2);
+    expect(email).not.toContain('onboarding@resend.dev');
+    const renewal = read('src/lib/renewal-email.ts');
+    expect(renewal).toContain("env.RESEND_FROM_EMAIL || 'QueueForClinic <hello@tasweekind.com>'");
+    expect(renewal).not.toContain('onboarding@resend.dev');
   });
 });

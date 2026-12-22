@@ -56,6 +56,13 @@ export async function requireSuperAdmin(): Promise<SessionUser> {
   return user;
 }
 
+/** Billing/Settings (and Analytics, which has no module flag and is
+ * doctor-gated in its route) are Doctor login only: stale reception
+ * permission rows must never grant them. */
+export function isReceptionDoctorOnlyModule(role: string, moduleKey?: string): boolean {
+  return role === 'RECEPTIONIST' && (moduleKey === 'OPD_BILLING' || moduleKey === 'SETTINGS');
+}
+
 export async function requireTenantSession(
   moduleKey?: ModuleKey,
   action: PermissionAction = 'canRead'
@@ -141,6 +148,9 @@ export async function requireTenantSession(
       throw new AuthError(`Module ${moduleKey} is not enabled for this clinic`, 403);
     }
 
+    if (isReceptionDoctorOnlyModule(dbUser.role, moduleKey)) {
+      throw new AuthError('Doctor login required', 403);
+    }
     if (dbUser.role !== 'CLINIC_ADMIN' && dbUser.role !== 'DOCTOR') {
       const userPerm = dbUser.userPermissions?.[0];
       if (userPerm) {
@@ -183,17 +193,18 @@ export async function getEffectivePermissions(clinicId: string, role: UserRole, 
   const userPermMap = new Map(userPerms.map((p) => [p.moduleKey, p]));
 
   return modules
-    // No role hard-filter here: the matrix decides. Billing on Basic stays
-    // hidden, and doctor-only pages/APIs keep their own hard blocks.
+    // Billing on Basic stays hidden; reception Billing/Settings flags are
+    // forced off below even if stale rows say true (Doctor login only).
     .filter((m) => m.enabled && (hasReportsPlan(clinic?.plan) || m.moduleKey !== 'OPD_BILLING'))
     .map((m) => {
       const p = userPermMap.get(m.moduleKey) ?? rolePermMap.get(m.moduleKey);
+      const doctorOnly = isReceptionDoctorOnlyModule(role, m.moduleKey);
       return {
         moduleKey: m.moduleKey,
-        canRead: role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canRead),
-        canCreate: role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canCreate),
-        canUpdate: role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canUpdate),
-        canDelete: role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canDelete),
+        canRead: !doctorOnly && (role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canRead)),
+        canCreate: !doctorOnly && (role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canCreate)),
+        canUpdate: !doctorOnly && (role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canUpdate)),
+        canDelete: !doctorOnly && (role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canDelete)),
       };
     });
 }

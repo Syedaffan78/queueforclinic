@@ -243,12 +243,13 @@ export function opdOpenState(
 
 /**
  * Show the closed + next-opening view only outside shift hours AND when
- * nothing is serving and nobody is waiting. An active queue (doctor
- * finishing up / started early) always wins over the clock.
+ * nothing is serving, nobody is waiting and nobody is on hold (SKIPPED).
+ * An active queue (doctor finishing up / started early, or patients still
+ * on hold) always wins over the clock.
  */
-export function isTrackClosedView(state: OpdOpenState | null | undefined, servingToken: number | null, waitingCount: number): boolean {
+export function isTrackClosedView(state: OpdOpenState | null | undefined, servingToken: number | null, waitingCount: number, holdCount = 0): boolean {
   if (!state?.closed) return false;
-  return !servingToken && waitingCount === 0;
+  return !servingToken && waitingCount === 0 && holdCount === 0;
 }
 
 /** No "Your Turn"/"You Are Next" and no 0 wait while the doctor is not seeing patients or the clinic is closed. */

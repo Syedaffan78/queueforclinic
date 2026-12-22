@@ -53,6 +53,7 @@ export function usePermissions() {
   const isSuperAdmin = role === 'SUPER_ADMIN';
   const isClinicAdmin = role === 'CLINIC_ADMIN' || role === 'DOCTOR'; // Doctor = Admin
   const isDoctor = role === 'DOCTOR';
+  const isDoctorRole = role === 'DOCTOR' || role === 'CLINIC_ADMIN'; // matches server requireDoctor
   const isReceptionist = role === 'RECEPTIONIST';
 
   const can = (moduleKey: string, action: PermissionAction): boolean => {
@@ -83,6 +84,7 @@ if (href === '/app/billing') return isClinicAdmin && hasReportsPlan(query.data?.
     isSuperAdmin,
     isClinicAdmin,
     isDoctor,
+    isDoctorRole,
     isReceptionist,
     can,
     canAccessPage,

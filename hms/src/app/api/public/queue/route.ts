@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
         doctorStatusOptions: true,
       },
     }));
-    if (!clinic) return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
+    if (!clinic) return NextResponse.json({ error: 'Clinic queue unavailable', unavailableReason: 'unknown' }, { status: 404 });
     const doctorStatusOptions = normalizeDoctorStatusOptions(clinic.doctorStatusOptions);
     const publicClinic = { slug: clinic.slug, name: clinic.name, phone: clinic.phone, opdHours: clinic.opdHours, logoUrl: clinic.logoUrl ? `/api/public/clinic-logo?slug=${encodeURIComponent(clinic.slug)}` : '', brandColor: clinic.brandColor, doctorStatusOptions };
     const opdState = opdOpenState(clinic.shiftTimings as Partial<ShiftTimingsMap> | null, new Date(), clinic.timezone);
@@ -51,18 +51,18 @@ export async function GET(req: NextRequest) {
     const rawDt = req.nextUrl.searchParams.get('dt') || '';
     if (isExpiredTrackDate(rawDt, todayKey(clinic.timezone))) {
       return NextResponse.json({
-        error: 'This link has expired.', expired: true,
+        error: 'This link has expired.', expired: true, unavailableReason: 'expired',
         clinic: publicClinic,
         doctors: [], activeDoctor: null, doctorStatusOptions, dateKey: rawDt, shift, opdState,
-        servingToken: null, waitingCount: 0, seenToday: 0, avgWaitMin: 0, bookedAt: null, tokens: [],
+        servingToken: null, waitingCount: 0, holdCount: 0, seenToday: 0, avgWaitMin: 0, bookedAt: null, tokens: [],
       }, { status: 410 });
     }
     if (isClinicPaused(clinic)) {
       return NextResponse.json({
-        clinicPaused: true,
+        clinicPaused: true, unavailableReason: 'paused',
         clinic: publicClinic,
         doctors: [], activeDoctor: null, doctorStatusOptions, dateKey: todayKey(clinic.timezone), shift, opdState,
-        servingToken: null, waitingCount: 0, seenToday: 0, avgWaitMin: 0, bookedAt: null, tokens: [],
+        servingToken: null, waitingCount: 0, holdCount: 0, seenToday: 0, avgWaitMin: 0, bookedAt: null, tokens: [],
       });
     }
 
@@ -95,6 +95,7 @@ export async function GET(req: NextRequest) {
 
     const serving = tokens.find((t) => t.status === 'SERVING');
     const waitingCount = tokens.filter((t) => t.status === 'WAITING').length;
+    const holdCount = tokens.filter((t) => t.status === 'SKIPPED').length;
     const seenToday = tokens.filter((t) => t.status === 'DONE').length;
     const avgWaitMin = computeAvgMins(tokens, activeDoctor?.defaultMins ?? 10);
 
@@ -128,6 +129,7 @@ export async function GET(req: NextRequest) {
       opdState,
       servingToken: serving?.tokenNumber ?? null,
       waitingCount,
+      holdCount,
       seenToday,
       avgWaitMin,
       bookedAt: (() => { const mine = tokens.find((t) => t.tokenNumber === Number(req.nextUrl.searchParams.get('token') || 0)); return mine ? formatBookedAt(mine.createdAt, clinic.timezone) : null; })(),

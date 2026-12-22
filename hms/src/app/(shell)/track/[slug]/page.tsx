@@ -28,6 +28,7 @@ import { useQueueStream } from '@/lib/use-queue-stream';
 interface PublicQueueData {
   clinicPaused?: boolean;
   expired?: boolean;
+  unavailableReason?: 'paused' | 'expired' | 'unknown';
   opdState?: { closed: boolean; nextOpening: { dayOffset: 0 | 1; shift: 'Morning' | 'Evening'; time: string } | null };
   clinic: { slug: string; name: string; phone: string; opdHours: string; logoUrl?: string; brandColor?: string };
   doctors: Array<{ id: string; name: string; specialty: string; doctorState: string }>;
@@ -35,6 +36,7 @@ interface PublicQueueData {
   dateKey: string;
   servingToken: number | null;
   waitingCount: number;
+  holdCount?: number;
   seenToday: number;
   avgWaitMin: number;
   tokens: Array<{ t: number; s: string }>;
@@ -187,7 +189,7 @@ export default function PublicTrackPage() {
     );
   }
 
-  const closedView = isTrackClosedView(data.opdState, data.servingToken, data.waitingCount);
+  const closedView = isTrackClosedView(data.opdState, data.servingToken, data.waitingCount, data.holdCount ?? 0);
   const nextOpeningLabel = data.opdState?.nextOpening
     ? data.opdState.nextOpening.dayOffset === 0
       ? t.opensToday(data.opdState.nextOpening.time)
@@ -196,9 +198,16 @@ export default function PublicTrackPage() {
   const stateBanner = closedView ? null : trackStateBanner(t, data.activeDoctor?.doctorState, data.activeDoctor?.name);
   // Spotlight/ahead/est-wait only when the token exists in today's queue.
   // Est. Wait = people ahead x avg per patient; not-found shows no fake wait.
-  // Paused/expired clinic and invalid token reuse the terminal screen:
-  // queue paused/unavailable + call reception, never a missing-token message.
+  // Paused/expired clinic and invalid token reuse the same terminal screen
+  // design, but the wording is reason-specific: paused, expired link, or
+  // unknown token — never a missing-token message, never "paused" for all.
   const tokenView = data.clinicPaused || data.expired ? { state: 'not-found' as const, peopleAhead: 0 } : trackTokenView(myToken, data.tokens, data.servingToken, data.waitingCount);
+  const unavailableReason = data.unavailableReason
+    ?? (data.clinicPaused ? 'paused' : data.expired ? 'expired' : tokenView.state === 'not-found' ? 'unknown' : null);
+  const unavailableHeading = unavailableReason === 'paused' ? t.queuePausedNow
+    : unavailableReason === 'expired' ? t.linkExpired
+    : t.queueNotAvailable;
+  const unavailableSub = unavailableReason === 'unknown' ? t.queueNotAvailableSub : t.callReceptionForHelp;
   const peopleAhead = tokenView.peopleAhead;
   const waitSuppressed = trackWaitSuppressed(data.activeDoctor?.doctorState, closedView);
   const estWaitLabel =
@@ -293,7 +302,7 @@ export default function PublicTrackPage() {
                 ? lang === 'en'
                   ? <>You have <span className="text-[var(--color-token-green)]">met the doctor</span></>
                   : t.metDoctor
-                : tokenView.state === 'cancelled' ? t.tokenCancelled : t.queuePausedNow}
+                : tokenView.state === 'cancelled' ? t.tokenCancelled : unavailableHeading}
             </h2>
             {tokenView.state === 'done' ? (
               <>
@@ -304,7 +313,7 @@ export default function PublicTrackPage() {
               </>
             ) : (
               <p className="mx-auto mt-4 max-w-[320px] text-[16px] leading-relaxed text-[var(--color-graphite)]">
-                {tokenView.state === 'cancelled' ? t.tokenCancelledSub : t.callReceptionForHelp}
+                {tokenView.state === 'cancelled' ? t.tokenCancelledSub : unavailableSub}
               </p>
             )}
             {data.bookedAt && tokenView.state !== 'not-found' && (

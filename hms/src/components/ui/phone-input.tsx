@@ -43,6 +43,8 @@ interface PhoneInputProps {
   allowNewPerson?: boolean;
   /** Bump to drop the current pick (e.g. name edited to a different person). */
   resetSelectionKey?: number;
+  /** Desk shows one form-level phone error on submit; hide the inline copy there. */
+  showValidationMessage?: boolean;
 }
 
 export function PhoneInput({
@@ -54,6 +56,7 @@ export function PhoneInput({
   placeholder = 'Mobile (starts 6-9)',
   allowNewPerson = true,
   resetSelectionKey = 0,
+  showValidationMessage = true,
 }: PhoneInputProps) {
   const [lookingUp, setLookingUp] = useState(false);
   const [matches, setMatches] = useState<LookedUpPatient[]>([]);
@@ -179,13 +182,13 @@ export function PhoneInput({
         </span>
       </div>
 
-      {digits.length > 0 && !isTenDigits && (
+      {showValidationMessage && digits.length > 0 && !isTenDigits && (
         <p className="text-[12px] text-[var(--color-graphite)]">
           Enter all 10 digits ({10 - digits.length} remaining)
         </p>
       )}
 
-      {isInvalidTen && (
+      {showValidationMessage && isInvalidTen && (
         <p className="text-[12px] font-medium text-[var(--color-vermillion)]">
           Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).
         </p>
