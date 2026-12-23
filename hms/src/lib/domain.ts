@@ -402,6 +402,11 @@ export function todayKey(timeZone = 'Asia/Kolkata'): string {
   return dateKeyFor(new Date(), timeZone);
 }
 
+/** Doctor status is per-day: yesterday's In Ward/Break never carries over. */
+export function effectiveDoctorState(state: string | null | undefined, stateDateKey: string | null | undefined, today: string): string {
+  return stateDateKey === today && state ? state : 'not-started';
+}
+
 /** UTC [start, end) bounds of a clinic-local calendar day (dateKey in timeZone). */
 export function dayBoundsUtc(dateKey: string, timeZone = 'Asia/Kolkata'): { start: Date; end: Date } {
   const [y, m, d] = dateKey.split('-').map(Number);

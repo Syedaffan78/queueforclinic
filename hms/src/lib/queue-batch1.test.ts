@@ -69,10 +69,10 @@ describe('batch1 queue server fixes', () => {
   it('CALL_NEXT/HOLD guard expectedServingId and never finish serving with no next', () => {
     const src = route();
     expect(src).toContain('expectedServingId: z.string().nullable().optional()');
-    const callNext = section(src, "'CALL_NEXT' && d.doctorId", "'HOLD_AND_CALL_NEXT'");
+    const callNext = section(src, "'DONE_AND_CALL_NEXT') && d.doctorId", "'HOLD_AND_CALL_NEXT'");
     const hold = section(src, "'HOLD_AND_CALL_NEXT' && d.doctorId", "'CALL_SPECIFIC'");
     for (const [block, finish] of [
-      [callNext, "status: 'DONE'"],
+      [callNext, "status: 'DONE', doneAt"],
       [hold, "status: 'SKIPPED'"],
     ] as const) {
       expect(block).toContain('d.expectedServingId !== undefined');
@@ -95,7 +95,7 @@ describe('batch1 queue server fixes', () => {
     expect(block).toContain('status: 409');
     const claimAt = block.indexOf('const claimed');
     expect(claimAt).toBeGreaterThan(-1);
-    expect(claimAt).toBeLessThan(block.indexOf("status: 'DONE'"));
+    expect(claimAt).toBeLessThan(block.indexOf("status: 'SKIPPED'"));
     expect(claimAt).toBeLessThan(block.indexOf('tokenNumber: { lt: fresh.tokenNumber }'));
     expect(block).toContain('id: { not: target.id }');
   });

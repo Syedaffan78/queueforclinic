@@ -24,7 +24,7 @@ export interface SessionUser {
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   trustHost: true,
-  session: { strategy: 'jwt', maxAge: 12 * 3600 },
+  session: { strategy: 'jwt', maxAge: 30 * 24 * 3600, updateAge: 3600 },
   pages: { signIn: '/login' },
   providers: [
     Credentials({
