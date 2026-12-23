@@ -27,10 +27,10 @@ vi.mock('@/lib/db', () => ({
 vi.mock('@/lib/guard', () => ({
   requireTenantSession: vi.fn(async () => ({
     clinicId: 'clinic-1',
-    user: { id: 'user-1', name: 'Dr Ashfaq', role: 'CLINIC_ADMIN' },
+    user: { id: 'user-1', name: 'Dr Ashfaq', role: 'DOCTOR' },
   })),
   getEffectivePermissions: vi.fn(async () => []),
-  isDoctorRole: (role: string) => role === 'DOCTOR' || role === 'CLINIC_ADMIN',
+  isDoctorRole: (role: string) => role === 'DOCTOR',
 }));
 
 vi.mock('@/lib/http', async () => {

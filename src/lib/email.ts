@@ -5,7 +5,7 @@ import { PLAN_ENTITLEMENTS } from '@/lib/domain';
 export interface WelcomeEmailParams {
   to: string;
   recipientName: string;
-  role: 'DOCTOR' | 'RECEPTIONIST' | 'CLINIC_ADMIN';
+  role: 'DOCTOR' | 'RECEPTIONIST';
   hospitalName: string;
   hospitalSlug: string;
   temporaryPassword?: string;
@@ -24,12 +24,11 @@ function escapeHtml(s: string): string {
 }
 
 export function buildWelcomeEmailHtml(p: WelcomeEmailParams): string {
-  const roleLabel =
-    p.role === 'DOCTOR' ? 'Doctor' : p.role === 'CLINIC_ADMIN' ? 'Hospital Admin' : 'Receptionist';
+  const roleLabel = p.role === 'DOCTOR' ? 'Doctor' : 'Receptionist';
   const ent = p.plan ? PLAN_ENTITLEMENTS[p.plan] : null;
   const renewStr = p.renewsAt ? p.renewsAt.toISOString().slice(0, 10) : '';
 
-  const isDoctor = p.role === 'DOCTOR' || p.role === 'CLINIC_ADMIN';
+  const isDoctor = p.role === 'DOCTOR';
   const roleSummary = isDoctor
     ? 'You can manage your clinic workspace, queue, patients, and settings.'
     : 'You can manage the daily queue desk and view your plan.';

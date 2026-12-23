@@ -54,7 +54,7 @@ interface StaffRow {
   id: string;
   name: string;
   email: string;
-  role: 'CLINIC_ADMIN' | 'DOCTOR' | 'RECEPTIONIST';
+  role: 'DOCTOR' | 'RECEPTIONIST';
   isActive: boolean;
   userPermissions: Array<{
     moduleKey: string;

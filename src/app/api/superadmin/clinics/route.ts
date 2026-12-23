@@ -464,7 +464,7 @@ export async function PATCH(req: NextRequest) {
         where: { id: targetUser.id },
         data: { email: emailCheck.email },
       });
-      if (targetUser.role === 'DOCTOR' || targetUser.role === 'RECEPTIONIST' || targetUser.role === 'CLINIC_ADMIN') {
+      if (targetUser.role === 'DOCTOR' || targetUser.role === 'RECEPTIONIST') {
         await sendWelcomeEmail({
           to: emailCheck.email,
           recipientName: targetUser.name,

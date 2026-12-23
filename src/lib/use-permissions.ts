@@ -52,9 +52,9 @@ export function usePermissions() {
 
   const role = query.data?.user?.role ?? '';
   const isSuperAdmin = role === 'SUPER_ADMIN';
-  const isClinicAdmin = role === 'CLINIC_ADMIN' || role === 'DOCTOR'; // Doctor = Admin
+  const isClinicAdmin = role === 'DOCTOR'; // Doctor = Clinic owner/admin
   const isDoctor = role === 'DOCTOR';
-  const isDoctorRole = role === 'DOCTOR' || role === 'CLINIC_ADMIN'; // matches server requireDoctor
+  const isDoctorRole = role === 'DOCTOR'; // matches server requireDoctor
   const isReceptionist = role === 'RECEPTIONIST';
 
   const can = (moduleKey: string, action: PermissionAction): boolean => {

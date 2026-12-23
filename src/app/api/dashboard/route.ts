@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
           ? db.invoice.aggregate({ where: { clinicId, status: 'PAID' }, _sum: { total: true } })
           : Promise.resolve({ _sum: { total: null } }),
         db.doctor.count({ where: { clinicId, isActive: true } }),
-        user.role === 'CLINIC_ADMIN'
+        user.role === 'DOCTOR'
           ? db.auditLog.findMany({
               where: { clinicId },
               orderBy: { createdAt: 'desc' },
@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
       string,
       Array<{ label: string; value: string | number; href: string; sublabel?: string }>
     > = {
-      CLINIC_ADMIN: [
+      DOCTOR: [
         { label: 'Today Tokens', value: waitingCount + servingCount + doneCount, href: '/app/desk' },
         { label: 'Active Doctors', value: activeDoctors, href: '/app/settings' },
         pinUnlocked
@@ -74,11 +74,6 @@ export async function GET(req: NextRequest) {
         { label: 'Serving Now', value: servingCount, href: '/app/desk' },
         { label: 'Completed Today', value: doneCount, href: '/app/desk' },
         pinUnlocked ? { label: 'Unpaid Bills', value: unpaidCount, href: '/app/billing' } : { label: 'Revenue', value: 'Doctor login only', href: '/app/billing' },
-      ],
-      DOCTOR: [
-        { label: 'Patients Waiting', value: waitingCount, href: '/app/doctor' },
-        { label: 'Now Serving', value: servingCount, href: '/app/doctor' },
-        { label: 'Consultations Done', value: doneCount, href: '/app/doctor' },
       ],
     };
 

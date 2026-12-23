@@ -268,11 +268,11 @@ export function buildDefaultRolePermissions(clinicId: string) {
     canDelete: boolean;
   }> = [];
 
-  const roles: UserRole[] = ['CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST'];
+  const roles: UserRole[] = ['DOCTOR', 'RECEPTIONIST'];
 
   for (const role of roles) {
     for (const mod of MODULE_CATALOG) {
-      if (role === 'CLINIC_ADMIN' || role === 'DOCTOR') {
+      if (role === 'DOCTOR') {
         rows.push({
           clinicId,
           role,

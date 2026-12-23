@@ -41,7 +41,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | `Clinic` | Tenant root (plan, status, shifts, branding, caps) | `slug @unique` |
 | `ClinicModule` | Per-clinic feature flags (`ModuleKey`) | `@@unique([clinicId, moduleKey])` |
-| `User` | Authenticated account (`SUPER_ADMIN`, `CLINIC_ADMIN`, `DOCTOR`, `RECEPTIONIST`) | `email @unique`, `@@index([clinicId])` |
+| `User` | Authenticated account (`SUPER_ADMIN`, `DOCTOR`, `RECEPTIONIST`) | `email @unique`, `@@index([clinicId])` |
 | `RolePermission` | Role-level CRUD matrix per clinic & module | `@@unique([clinicId, role, moduleKey])` |
 | `UserPermission` | Optional per-user CRUD overrides | `@@unique([userId, moduleKey])` |
 | `Doctor` | Doctor profile, fee, shifts, daily status | `userId @unique`, `@@index([clinicId])` |

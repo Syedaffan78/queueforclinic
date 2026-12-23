@@ -29,7 +29,6 @@ enum ModuleKey {
 
 enum UserRole {
   SUPER_ADMIN
-  CLINIC_ADMIN
   DOCTOR
   RECEPTIONIST
 }

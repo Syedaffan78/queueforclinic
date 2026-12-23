@@ -146,12 +146,9 @@ describe('verdict fix2 desk', () => {
     );
     expect(desk).not.toContain('isClinicAdmin');
     const perms = read('src/lib/use-permissions.ts');
-    expect(perms).toContain(
-      "const isDoctorRole = role === 'DOCTOR' || role === 'CLINIC_ADMIN'"
-    );
-    // Same roles the settings API accepts via requireDoctor.
+    expect(perms).toContain("const isDoctorRole = role === 'DOCTOR'");
+    // Same role the settings API accepts via requireDoctor.
     expect(isDoctorRole('DOCTOR')).toBe(true);
-    expect(isDoctorRole('CLINIC_ADMIN')).toBe(true);
     expect(isDoctorRole('RECEPTIONIST')).toBe(false);
     const api = read('src/app/api/settings/route.ts');
     const shift = api.slice(

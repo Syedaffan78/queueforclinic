@@ -170,7 +170,7 @@ export default function ReceptionDeskPage() {
   const canCreateQueue = can('OPD_QUEUE', 'canCreate');
   const canUpdateQueue = can('OPD_QUEUE', 'canUpdate');
   // Shift timings: gate on the doctor role the settings API accepts
-  // (DOCTOR or CLINIC_ADMIN via requireDoctor), not the clinic-admin label.
+  // (DOCTOR via requireDoctor).
   const canUpdateTimings = isDoctorRole && can('SETTINGS', 'canUpdate');
 
   const matchedDoctor = data?.currentUserId

@@ -22,7 +22,7 @@ async function run(req: NextRequest) {
   const clinics = await db.clinic.findMany({
     where: { status: 'ACTIVE' },
     select: { id: true, name: true, plan: true, status: true, renewsAt: true, graceDays: true,
-      users: { where: { isActive: true, role: { in: ['DOCTOR', 'CLINIC_ADMIN'] } }, select: { email: true, name: true }, take: 1 } },
+      users: { where: { isActive: true, role: 'DOCTOR' }, select: { email: true, name: true }, take: 1 } },
   });
   let sent = 0, skipped = 0;
   for (const clinic of clinics) {

@@ -151,7 +151,7 @@ export async function requireTenantSession(
     if (isReceptionDoctorOnlyModule(dbUser.role, moduleKey)) {
       throw new AuthError('Doctor login required', 403);
     }
-    if (dbUser.role !== 'CLINIC_ADMIN' && dbUser.role !== 'DOCTOR') {
+    if (dbUser.role !== 'DOCTOR') {
       const userPerm = dbUser.userPermissions?.[0];
       if (userPerm) {
         if (!userPerm[action]) {
@@ -201,15 +201,15 @@ export async function getEffectivePermissions(clinicId: string, role: UserRole, 
       const doctorOnly = isReceptionDoctorOnlyModule(role, m.moduleKey);
       return {
         moduleKey: m.moduleKey,
-        canRead: !doctorOnly && (role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canRead)),
-        canCreate: !doctorOnly && (role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canCreate)),
-        canUpdate: !doctorOnly && (role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canUpdate)),
-        canDelete: !doctorOnly && (role === 'CLINIC_ADMIN' || role === 'DOCTOR' ? true : Boolean(p?.canDelete)),
+        canRead: !doctorOnly && (role === 'DOCTOR' ? true : Boolean(p?.canRead)),
+        canCreate: !doctorOnly && (role === 'DOCTOR' ? true : Boolean(p?.canCreate)),
+        canUpdate: !doctorOnly && (role === 'DOCTOR' ? true : Boolean(p?.canUpdate)),
+        canDelete: !doctorOnly && (role === 'DOCTOR' ? true : Boolean(p?.canDelete)),
       };
     });
 }
 
-export function isDoctorRole(role:string){return role==='DOCTOR'||role==='CLINIC_ADMIN';}
+export function isDoctorRole(role:string){return role==='DOCTOR';}
 export function requireDoctor(user:SessionUser){if(!isDoctorRole(user.role))throw new AuthError('Doctor login required',403);}
 export async function requireReportsPlan(clinicId: string) {
   const clinic = await db.clinic.findUnique({ where: { id: clinicId }, select: { plan: true } });
