@@ -1,12 +1,12 @@
 'use client';
 
 import Link from 'next/link';
-import { QLogo } from '@/components/ui/q-logo';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Home, RefreshCw, ShieldAlert } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ClinicMascot, type MascotMood } from '@/components/ui/clinic-mascot';
+import { QLogo } from '@/components/ui/q-logo';
 
 export interface ErrorStateViewProps {
   code: string;
@@ -117,13 +117,13 @@ export function ErrorStateView({
   }
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-[var(--color-paper-warmth)] px-4 py-8 text-[var(--color-charcoal)]">
+    <div className="flex min-h-dvh flex-col justify-between bg-[var(--color-paper-warmth)] px-4 py-8 text-[var(--color-charcoal)]">
       <header className="mx-auto flex w-full max-w-[1080px] items-center justify-between">
         <Link
           href="/"
           className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
         >
-          <QLogo className="h-9 w-9" />
+          <QLogo className="h-7 w-7" />
           QueueForClinic
         </Link>
         <Link

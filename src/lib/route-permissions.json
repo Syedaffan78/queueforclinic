@@ -1,0 +1,64 @@
+{
+  "routes": [
+    {
+      "path": "/superadmin",
+      "roles": ["SUPER_ADMIN"],
+      "moduleKey": null,
+      "requiresReportsPlan": false
+    },
+    {
+      "path": "/app/dashboard",
+      "roles": ["CLINIC_ADMIN", "DOCTOR", "RECEPTIONIST"],
+      "moduleKey": null,
+      "requiresReportsPlan": false
+    },
+    {
+      "path": "/app/plan",
+      "roles": ["CLINIC_ADMIN", "DOCTOR", "RECEPTIONIST"],
+      "moduleKey": null,
+      "requiresReportsPlan": false
+    },
+    {
+      "path": "/app/change-password",
+      "roles": ["CLINIC_ADMIN", "DOCTOR", "RECEPTIONIST"],
+      "moduleKey": null,
+      "requiresReportsPlan": false
+    },
+    {
+      "path": "/app/desk",
+      "roles": ["CLINIC_ADMIN", "DOCTOR", "RECEPTIONIST"],
+      "moduleKey": "OPD_QUEUE",
+      "requiresReportsPlan": false
+    },
+    {
+      "path": "/app/doctor",
+      "roles": ["CLINIC_ADMIN", "DOCTOR"],
+      "moduleKey": "OPD_QUEUE",
+      "requiresReportsPlan": false
+    },
+    {
+      "path": "/app/patients",
+      "roles": ["CLINIC_ADMIN", "DOCTOR"],
+      "moduleKey": "PATIENT_MASTER",
+      "requiresReportsPlan": false
+    },
+    {
+      "path": "/app/billing",
+      "roles": ["CLINIC_ADMIN", "DOCTOR"],
+      "moduleKey": "OPD_BILLING",
+      "requiresReportsPlan": true
+    },
+    {
+      "path": "/app/analytics",
+      "roles": ["CLINIC_ADMIN", "DOCTOR"],
+      "moduleKey": "OPD_QUEUE",
+      "requiresReportsPlan": true
+    },
+    {
+      "path": "/app/settings",
+      "roles": ["CLINIC_ADMIN", "DOCTOR"],
+      "moduleKey": "SETTINGS",
+      "requiresReportsPlan": false
+    }
+  ]
+}

@@ -14,4 +14,10 @@ coverage/
 next-env.d.ts
 .whatsapp-auth/
 .DS_Store
+*.pem
+backup-*.json
+*.enc.json
+*.sql
+*.sql.gz
+*.sql.gz.enc
 2026-12-18-fast-queue-and-hold-calling.md

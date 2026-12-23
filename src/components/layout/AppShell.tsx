@@ -137,13 +137,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-screen bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]">
+    <div className="flex min-h-dvh bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]">
       <CommandPalette />
 
       {/* Desktop Left Sidebar */}
       <aside
         className={cn(
-          'sticky top-0 hidden h-screen shrink-0 flex-col border-r border-black/[0.08] bg-[var(--color-pure-white)] transition-[width] duration-200 md:flex',
+          'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-black/[0.08] bg-[var(--color-pure-white)] transition-[width] duration-200 md:flex',
           collapsed ? 'w-[72px]' : 'w-60', isSuperAdmin && 'md:hidden'
         )}
       >
@@ -156,7 +156,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <QLogo className="h-8 w-8" />
             {!collapsed && (
               <span className="flex min-w-0 items-center gap-1.5">
-  <QLogo className="h-8 w-8" /><span className="min-w-0"><span className="block truncate">{isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic'}</span>{isSuperAdmin && <span className="block text-[11px] font-medium text-[var(--color-stone)]">Super Admin</span>}</span>
+                <span className="min-w-0"><span className="block truncate">{isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic'}</span>{isSuperAdmin && <span className="block text-[11px] font-medium text-[var(--color-stone)]">Super Admin</span>}</span>
                 {data?.clinic?.plan && <Badge variant="marigold" className="shrink-0 text-[10px]">{planLabel(data.clinic.plan)}</Badge>}
               </span>
             )}
@@ -336,7 +336,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href={isSuperAdmin ? '/superadmin' : '/app/dashboard'}
               className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
             >
-              <span className="min-w-0 truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>
+              {isSuperAdmin && <QLogo className="h-8 w-8" />}
+              <span className="min-w-0">
+                <span className="block truncate">{isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic'}</span>
+                {isSuperAdmin && <span className="block text-[11px] font-medium text-[var(--color-stone)]">Super Admin</span>}
+              </span>
               {data?.clinic?.plan && <Badge variant="marigold" className="shrink-0 text-[10px]">{planLabel(data.clinic.plan)}</Badge>}
             </Link>
           </div>

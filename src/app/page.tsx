@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import { QLogo } from '@/components/ui/q-logo';
 import { ArrowRight } from 'lucide-react';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { buttonVariants } from '@/components/ui/button';
+import { QLogo } from '@/components/ui/q-logo';
 
 export default function HomePage() {
   return (
-    <div className="flex min-h-screen flex-col bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]">
+    <div className="flex min-h-dvh flex-col bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]">
       {/* Minimal Apple-style Top Bar */}
       <header className="sticky top-0 z-40 h-16 border-b border-black/[0.06] bg-[var(--color-pure-white)]/85 backdrop-blur-md">
         <div className="mx-auto flex h-full max-w-[1160px] items-center justify-between gap-3 px-4 sm:px-8">
@@ -14,7 +14,7 @@ export default function HomePage() {
             href="/"
             className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
           >
-            <QLogo className="h-9 w-9" />
+            <QLogo className="h-7 w-7" />
             QueueForClinic
           </Link>
           <div className="flex items-center gap-4 text-[13px] font-medium">
