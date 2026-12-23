@@ -6,9 +6,10 @@ import { withDbRetry } from '@/lib/db-retry';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export async function GET(req: NextRequest) {
-  // In-memory limit (no DB write per 4s patient poll): 240/min/IP.
+  // In-memory limit (no DB write per 2s patient poll): 600/min/IP
+  // (~20 patient pages on one clinic wifi at 30 checks/min each).
   // Per-instance on serverless; still stops single-instance hammering.
-  const rl = checkRateLimit(`public-queue:${getClientIp(req.headers)}`, 240, 60_000);
+  const rl = checkRateLimit(`public-queue:${getClientIp(req.headers)}`, 600, 60_000);
   if (!rl.ok) {
     return NextResponse.json(
       { error: 'Too many requests. Please wait and try again.' },
