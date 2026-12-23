@@ -92,9 +92,9 @@ describe('public API hardening', () => {
     expect(select).not.toHaveProperty('whatsappCloudApiEnabled');
   });
 
-  it('public queue GET allows 240/min/IP then 429 with Retry-After', async () => {
+  it('public queue GET allows 600/min/IP then 429 with Retry-After', async () => {
     const ip = freshIp();
-    for (let i = 0; i < 240; i++) {
+    for (let i = 0; i < 600; i++) {
       expect((await queueGET(queueReq(ip))).status).toBe(200);
     }
     const blocked = await queueGET(queueReq(ip));

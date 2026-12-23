@@ -23,6 +23,13 @@ describe('optimistic doctor status tap', () => {
     );
     expect(hook).toContain('if (vars.seq === seqRef.current) setPending(null);');
     expect(hook).toContain("action: 'DOCTOR_STATE'");
+    // Failed save restores the pre-tap value in cache directly, without
+    // depending on the recovery refetch succeeding.
+    expect(hook).toContain('return { previous };');
+    const err = hook.slice(hook.indexOf('onError'), hook.indexOf('onSuccess'));
+    expect(err).toContain('context?.previous !== undefined');
+    expect(err).toContain('doctorState: context.previous!');
+    expect(err.indexOf('setQueryData')).toBeLessThan(err.indexOf('invalidateQueries'));
   });
 
   it('desk + doctor chips use optimistic tap, not server-wait mutation', () => {

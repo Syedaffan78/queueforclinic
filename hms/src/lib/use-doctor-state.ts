@@ -55,6 +55,11 @@ export function useDoctorState(shift: string, surface: 'desk' | 'doctor') {
       return next;
     },
     onMutate: async (vars) => {
+      // Snapshot the pre-tap value so a failed save can restore it even
+      // if the recovery refetch also fails.
+      const previous = qc
+        .getQueryData<{ doctors: Array<{ id: string; doctorState: string }> }>(['queue', shift])
+        ?.doctors.find((d) => d.id === vars.doctorId)?.doctorState;
       // Same-frame flip: local override first, cache second.
       setPending(vars);
       await qc.cancelQueries({ queryKey: ['queue', shift] });
@@ -70,9 +75,28 @@ export function useDoctorState(shift: string, surface: 'desk' | 'doctor') {
               }
             : old
       );
+      return { previous };
     },
-    onError: (err: Error, vars) => {
-      if (vars.seq === seqRef.current) setPending(null);
+    onError: (err: Error, vars, context) => {
+      if (vars.seq === seqRef.current) {
+        setPending(null);
+        // Restore the old value in cache directly — do not depend on the
+        // refetch succeeding, or a dead network leaves the chip wrong.
+        if (context?.previous !== undefined) {
+          qc.setQueryData<{ doctors: Array<{ id: string; doctorState: string }> }>(
+            ['queue', shift],
+            (old) =>
+              old
+                ? {
+                    ...old,
+                    doctors: old.doctors.map((d) =>
+                      d.id === vars.doctorId ? { ...d, doctorState: context.previous! } : d
+                    ),
+                  }
+                : old
+          );
+        }
+      }
       toast.error(err.message);
       void qc.invalidateQueries({ queryKey: ['queue'] });
     },
