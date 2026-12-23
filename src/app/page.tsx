@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import { QLogo } from '@/components/ui/q-logo';
 import { ArrowRight } from 'lucide-react';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { buttonVariants } from '@/components/ui/button';
@@ -14,7 +13,9 @@ export default function HomePage() {
             href="/"
             className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
           >
-            <QLogo className="h-9 w-9" />
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--color-notion-blue)] text-[12px] font-bold text-white">
+              QF
+            </span>
             QueueForClinic
           </Link>
           <div className="flex items-center gap-4 text-[13px] font-medium">

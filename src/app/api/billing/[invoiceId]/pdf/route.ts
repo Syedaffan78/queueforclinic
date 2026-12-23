@@ -1,0 +1,54 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { requireReportsPlan, requireTenantSession, requireDoctor } from '@/lib/guard';
+import { db } from '@/lib/db';
+import { apiError } from '@/lib/http';
+import { generateInvoicePdfById } from '@/lib/invoice-service';
+import { verifyInvoicePublicAccess } from '@/lib/whatsapp';
+
+export async function GET(
+  req: NextRequest,
+  context: { params: Promise<{ invoiceId: string }> }
+) {
+  try {
+    const { invoiceId } = await context.params;
+    const sig = req.nextUrl.searchParams.get('sig') || '';
+    const isPublicSigned = verifyInvoicePublicAccess(invoiceId, sig);
+
+    let clinicId: string | undefined;
+    if (!isPublicSigned) {
+      const session = await requireTenantSession('OPD_BILLING', 'canRead');
+      clinicId = session.clinicId; requireDoctor(session.user);
+    }
+
+    const invClinic = clinicId
+      ? { clinicId }
+      : await db.invoice.findUnique({ where: { id: invoiceId }, select: { clinicId: true } });
+    if (invClinic) await requireReportsPlan(invClinic.clinicId);
+    const pdf = await generateInvoicePdfById(invoiceId, clinicId);
+    if (!pdf) {
+      return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
+    }
+
+    const safeFilename = pdf.invoiceNo.replace(/[^A-Za-z0-9._-]/g, '_') || 'invoice';
+    return new NextResponse(new Uint8Array(pdf.buffer), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `inline; filename="${safeFilename}.pdf"`,
+        'Cache-Control': 'private, no-store',
+      },
+    });
+  } catch (err) {
+    if ((req.headers.get('accept') || '').includes('text/html')) {
+      const status = err && typeof err === 'object' && 'status' in err ? Number((err as { status: unknown }).status) || 500 : 500;
+      const msg = status === 403
+        ? 'Doctor login required to open this invoice.'
+        : 'Invoice could not be opened. Please go back and try again, or ask reception for help.';
+      return new NextResponse(
+        `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;padding:32px 20px;text-align:center;color:#111"><h1 style="font-size:22px">Invoice unavailable</h1><p style="color:#555">${msg}</p><p><a href="javascript:history.back()" style="color:#0066e8;font-weight:600">Go back</a></p></body>`,
+        { status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store' } }
+      );
+    }
+    return apiError(err);
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "SUPER_ADMIN": ["/superadmin"],
+  "CLINIC_ADMIN": [
+    "/app/dashboard",
+    "/app/desk",
+    "/app/doctor",
+    "/app/patients",
+    "/app/billing",
+    "/app/analytics",
+    "/app/plan",
+    "/app/settings",
+    "/app/change-password"
+  ],
+  "DOCTOR": [
+    "/app/dashboard",
+    "/app/desk",
+    "/app/doctor",
+    "/app/patients",
+    "/app/billing",
+    "/app/analytics",
+    "/app/plan",
+    "/app/settings",
+    "/app/change-password"
+  ],
+  "RECEPTIONIST": [
+    "/app/dashboard",
+    "/app/desk",
+    "/app/plan",
+    "/app/change-password"
+  ]
+}

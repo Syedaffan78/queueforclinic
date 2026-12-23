@@ -1,16 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { computeAvgMins, formatBookedAt, freshTrackDate, isClinicPaused, isCloudApiEnabled, isPaymentEnabled, isValidPhone10, todayKey } from '@/lib/domain';
+import { computeAvgMins, formatBookedAt, freshTrackDate, isClinicPaused, todayKey } from '@/lib/domain';
 import { apiError } from '@/lib/http';
+import { withDbRetry } from '@/lib/db-retry';
+import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 
 export async function GET(req: NextRequest) {
+  // In-memory limit (no DB write per 4s patient poll): 240/min/IP.
+  // Per-instance on serverless; still stops single-instance hammering.
+  const rl = checkRateLimit(`public-queue:${getClientIp(req.headers)}`, 240, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait and try again.' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+    );
+  }
   try {
     const slug = req.nextUrl.searchParams.get('slug') || '';
     const doctorIdParam = req.nextUrl.searchParams.get('doctorId') || '';
     const shiftParam = req.nextUrl.searchParams.get('shift') || 'Morning';
     const shift = shiftParam === 'Evening' ? 'Evening' : 'Morning';
 
-    const clinic = await db.clinic.findUnique({
+    const clinic = await withDbRetry(() => db.clinic.findUnique({
       where: { slug },
       select: {
         id: true,
@@ -21,7 +32,6 @@ export async function GET(req: NextRequest) {
         logoUrl: true,
         brandColor: true,
         phone: true,
-        upiId: true,
         opdHours: true,
         shiftTimings: true,
         timezone: true,
@@ -29,11 +39,8 @@ export async function GET(req: NextRequest) {
         renewsAt: true,
         graceDays: true,
         opdBookingOpen: true,
-        plan: true,
-        paymentGatewayEnabled: true,
-        whatsappCloudApiEnabled: true,
       },
-    });
+    }));
     if (!clinic || isClinicPaused(clinic)) {
       return NextResponse.json({ error: 'Clinic queue unavailable' }, { status: 404 });
     }
@@ -80,13 +87,9 @@ export async function GET(req: NextRequest) {
         logoUrl: clinic.logoUrl,
         brandColor: clinic.brandColor,
         phone: clinic.phone,
-        upiId: clinic.upiId,
         opdHours: clinic.opdHours,
         shiftTimings: clinic.shiftTimings,
         opdBookingOpen: clinic.opdBookingOpen,
-        plan: clinic.plan,
-        paymentEnabled: isPaymentEnabled(clinic),
-        messagingMode: isCloudApiEnabled(clinic) ? 'CLOUD_API' : 'WA_ME',
       },
       doctors,
       activeDoctor,
@@ -96,7 +99,6 @@ export async function GET(req: NextRequest) {
       waitingCount,
       seenToday,
       avgWaitMin,
-      paymentTestMode: process.env.PAYMENT_TEST_MODE === 'true',
       bookedAt: (() => { const mine = tokens.find((t) => t.tokenNumber === Number(req.nextUrl.searchParams.get('token') || 0)); return mine ? formatBookedAt(mine.createdAt, clinic.timezone) : null; })(),
       tokens: tokens.map((t) => ({ t: t.tokenNumber, s: t.status })),
     });

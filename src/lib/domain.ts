@@ -212,14 +212,14 @@ export function buildDefaultRolePermissions(clinicId: string) {
           canDelete: true,
         });
       } else if (role === 'RECEPTIONIST') {
-        const frontDesk = ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING', 'WHATSAPP_QR'].includes(mod.key);
+        const frontDesk = ['OPD_QUEUE'].includes(mod.key);
         rows.push({
           clinicId,
           role,
           moduleKey: mod.key,
-          canRead: frontDesk || mod.key === 'SETTINGS',
+          canRead: frontDesk,
           canCreate: frontDesk,
-          canUpdate: frontDesk || mod.key === 'SETTINGS',
+          canUpdate: frontDesk,
           canDelete: false,
         });
       }
@@ -574,4 +574,15 @@ export function trackHeroState(input: {
     };
   }
   return { kind: 'empty', label: `${name} · Queue Open`, big: 'No active wait', sub: 'Call reception to book a token' };
+}
+
+/** Family members share one phone: identity is phone + name, never phone alone. */
+export function normalizePatientName(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function pickPatientByName<T extends { name: string }>(patients: T[], patientName: string): T | null {
+  const wanted = normalizePatientName(patientName);
+  if (!wanted) return patients[0] ?? null;
+  return patients.find((p) => normalizePatientName(p.name) === wanted) ?? null;
 }

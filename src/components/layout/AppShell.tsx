@@ -156,7 +156,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <QLogo className="h-8 w-8" />
             {!collapsed && (
               <span className="flex min-w-0 items-center gap-1.5">
-  <QLogo className="h-8 w-8" /><span className="min-w-0"><span className="block truncate">{isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic'}</span>{isSuperAdmin && <span className="block text-[11px] font-medium text-[var(--color-stone)]">Super Admin</span>}</span>
+                <span className="min-w-0"><span className="block truncate">{isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic'}</span>{isSuperAdmin && <span className="block text-[11px] font-medium text-[var(--color-stone)]">Super Admin</span>}</span>
                 {data?.clinic?.plan && <Badge variant="marigold" className="shrink-0 text-[10px]">{planLabel(data.clinic.plan)}</Badge>}
               </span>
             )}
@@ -212,24 +212,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {!collapsed && <span>Super Admin</span>}
             </Link>
           ) : (
-            visibleLinks.map((l) => {
+            visibleLinks.map((l, idx) => {
               const active = pathname.startsWith(l.href);
+              const isAccountStart =
+                idx > 0 &&
+                ['/app/plan', '/app/settings', '/app/change-password'].includes(l.href) &&
+                !['/app/plan', '/app/settings', '/app/change-password'].includes(visibleLinks[idx - 1].href);
               return (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  title={l.label}
-                  className={cn(
-                    'group flex min-h-[42px] items-center gap-3 rounded-[9px] px-3 text-[14px] font-medium transition-colors',
-                    active
-                      ? 'bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)] font-semibold'
-                      : 'text-black/65 hover:bg-[var(--color-paper-warmth)] hover:text-black',
-                    collapsed && 'justify-center px-0'
-                  )}
-                >
-                  <AnimatedIcon icon={l.icon} className="h-4 w-4 shrink-0" />
-                  {!collapsed && <span className="truncate">{l.label}</span>}
-                </Link>
+                <div key={l.href}>
+                  {isAccountStart && <div className="my-2 border-t border-black/[0.06]" />}
+                  <Link
+                    href={l.href}
+                    title={l.label}
+                    className={cn(
+                      'group flex min-h-[42px] items-center gap-3 rounded-[9px] px-3 text-[14px] font-medium transition-colors',
+                      active
+                        ? 'bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)] font-semibold'
+                        : 'text-black/65 hover:bg-[var(--color-paper-warmth)] hover:text-black',
+                      collapsed && 'justify-center px-0'
+                    )}
+                  >
+                    <AnimatedIcon icon={l.icon} className="h-4 w-4 shrink-0" />
+                    {!collapsed && <span className="truncate">{l.label}</span>}
+                  </Link>
+                </div>
               );
             })
           )}
@@ -336,7 +342,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               href={isSuperAdmin ? '/superadmin' : '/app/dashboard'}
               className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
             >
-              <span className="min-w-0 truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>
+              {isSuperAdmin && <QLogo className="h-8 w-8" />}
+              <span className="min-w-0">
+                <span className="block truncate">{isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic'}</span>
+                {isSuperAdmin && <span className="block text-[11px] font-medium text-[var(--color-stone)]">Super Admin</span>}
+              </span>
               {data?.clinic?.plan && <Badge variant="marigold" className="shrink-0 text-[10px]">{planLabel(data.clinic.plan)}</Badge>}
             </Link>
           </div>

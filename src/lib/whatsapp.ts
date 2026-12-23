@@ -174,12 +174,12 @@ export function buildBookingWhatsAppPayload(p: BookingWhatsAppParams) {
   return { trackUrl, invoiceUrl, messageText, whatsappUrl, reminderMessageText: reminder.messageText, reminderWhatsappUrl: reminder.whatsappUrl, recipientDigits: digits };
 }
 
-/** Second WhatsApp message after booking already sent: you-are-next warning, never repeat booking text. */
+/** Reminder from patient list only: reception calling next, others on hold, never repeat booking text. */
 export function buildReminderWhatsAppPayload(p: BookingWhatsAppParams & { trackUrl?: string }) {
   const base = buildAppBaseUrl(p.baseUrl);
   const trackUrl = p.trackUrl ?? `${base}/track/${p.clinicSlug}?token=${p.tokenNumber}&dt=${encodeURIComponent(p.dateKey)}&shift=${encodeURIComponent(p.shift)}${p.doctorId ? `&doctorId=${encodeURIComponent(p.doctorId)}` : ''}`;
   const messageText = [
-    `You are next at ${p.clinicName}. Please come to OPD now, or your token may be put on hold.`,
+    `Reception is calling you next at ${p.clinicName}. Other patients are on hold. Please come to OPD now, or your token may be put on hold.`,
     `Name: ${p.patientName}`,
     `Token: #${padToken(p.tokenNumber)}`,
     `Link: ${trackUrl}`,

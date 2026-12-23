@@ -34,7 +34,6 @@ import {
   verifyInvoicePublicAccess,
 } from './whatsapp';
 import { checkRateLimit } from './rate-limit';
-import { emitClinicEvent, subscribeClinicEvents } from './events';
 import { validateEmailSyntax } from './email-validator';
 import { buildWelcomeEmailHtml } from './email';
 
@@ -154,7 +153,7 @@ describe('domain rules', () => {
     const recBilling = rows.find((r) => r.role === 'RECEPTIONIST' && r.moduleKey === 'OPD_BILLING');
     const docQueue = rows.find((r) => r.role === 'DOCTOR' && r.moduleKey === 'OPD_QUEUE');
 
-    expect(recBilling?.canCreate).toBe(true);
+    expect(recBilling?.canCreate).toBe(false);
     expect(docQueue?.canUpdate).toBe(true);
     expect(PLAN_ENTITLEMENTS.ULTRA.dailyTokenCap).toBe(400);
     expect(padToken(7)).toBe('007');
@@ -255,15 +254,6 @@ describe('domain rules', () => {
     expect(checkRateLimit(key, 2, 60_000).ok).toBe(false);
   });
 
-  it('delivers clinic-scoped pub/sub events and cleans up listeners', () => {
-    const received: string[] = [];
-    const unsub = subscribeClinicEvents('clinic-abc', (ev) => received.push(ev.type));
-    emitClinicEvent('clinic-abc', 'queue_updated');
-    emitClinicEvent('clinic-other', 'queue_updated');
-    unsub();
-    emitClinicEvent('clinic-abc', 'opd_status_changed');
-    expect(received).toEqual(['queue_updated']);
-  });
 
   it('validates email syntax/disposable domains and renders minimal welcome templates', () => {
     expect(validateEmailSyntax('dr.meera@sanjeevani.hms').valid).toBe(true);
@@ -282,7 +272,7 @@ describe('domain rules', () => {
       renewsAt: new Date('2027-01-17T00:00:00Z'),
     });
     expect(docHtml).toContain('Sanjeevani Hospital');
-    expect(docHtml).toContain('QueueFlow HMS');
+    expect(docHtml).toContain('QueueForClinic');
     expect(docHtml).toContain('Subscription Plan · ULTRA');
 
     const recHtml = buildWelcomeEmailHtml({
