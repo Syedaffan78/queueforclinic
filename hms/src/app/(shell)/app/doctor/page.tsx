@@ -71,7 +71,7 @@ export default function DoctorOpdConsolePage() {
       const res = await fetch('/api/queue', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, console: 'doctor' }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
@@ -118,9 +118,9 @@ export default function DoctorOpdConsolePage() {
             tokens: old.tokens.map((t) => (t.id === payload.tokenId ? { ...t, status: 'WAITING' } : t)),
           };
         }
-        if (payload.action === 'CALL_NEXT' || payload.action === 'HOLD_AND_CALL_NEXT') {
+        if (payload.action === 'CALL_NEXT' || payload.action === 'DONE_AND_CALL_NEXT' || payload.action === 'HOLD_AND_CALL_NEXT') {
           const docId = payload.doctorId;
-          const prevNextStatus = payload.action === 'HOLD_AND_CALL_NEXT' ? 'SKIPPED' : 'DONE';
+          const prevNextStatus = payload.action === 'DONE_AND_CALL_NEXT' ? 'DONE' : 'SKIPPED';
           let promoted = false;
           return {
             ...old,
@@ -144,7 +144,7 @@ export default function DoctorOpdConsolePage() {
             tokens: old.tokens.map((t) => {
               if (t.doctorId !== target.doctorId) return t;
               if (t.id === target.id) return { ...t, status: 'SERVING' };
-              if (t.status === 'SERVING') return { ...t, status: 'DONE' };
+              if (t.status === 'SERVING') return { ...t, status: 'SKIPPED' };
               if (holdPreceding && t.status === 'WAITING' && t.tokenNumber < target.tokenNumber) {
                 return { ...t, status: 'SKIPPED' };
               }
@@ -298,13 +298,23 @@ export default function DoctorOpdConsolePage() {
                   Mark Done
                 </Button>
               )}
+              {serving && doctor && waiting.length > 0 && (
+                <Button
+                  variant="subtle"
+                  disabled={actionMutation.isPending}
+                  onClick={() => actionMutation.mutate({ action: 'DONE_AND_CALL_NEXT', doctorId: doctor.id, shift, expectedServingId: serving?.id ?? null })}
+                >
+                  <CheckCircle2 className="h-4 w-4" />
+                  Done, call next
+                </Button>
+              )}
               {doctor && (
                 <Button
                   disabled={waiting.length === 0 || actionMutation.isPending}
                   onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: doctor.id, shift, expectedServingId: serving?.id ?? null })}
                 >
                   <Play className="h-4 w-4" />
-                  {serving ? `Done, call next · ${waiting.length} waiting` : `Call next · ${waiting.length} waiting`}
+                  {serving ? `Call next (hold inside) · ${waiting.length} waiting` : `Call next · ${waiting.length} waiting`}
                 </Button>
               )}
             </div>

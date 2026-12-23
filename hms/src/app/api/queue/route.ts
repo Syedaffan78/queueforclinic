@@ -37,6 +37,7 @@ const createTokenSchema = z.object({
 const patchQueueSchema = z.object({
   action: z.enum([
     'CALL_NEXT',
+    'DONE_AND_CALL_NEXT',
     'HOLD_AND_CALL_NEXT',
     'CALL_SPECIFIC',
     'MARK_DONE',
@@ -57,6 +58,7 @@ const patchQueueSchema = z.object({
   opdBookingOpen: z.boolean().optional(),
   holdPreceding: z.boolean().optional(),
   expectedServingId: z.string().nullable().optional(),
+  console: z.enum(['desk', 'doctor']).optional(),
 });
 
 export async function GET(req: NextRequest) {
@@ -251,6 +253,11 @@ export async function PATCH(req: NextRequest) {
     }
 
     const d = parsed.data;
+    // Doctor console actions are Doctor login only; desk actions stay
+    // available to reception (same queue, different surface).
+    if (d.console === 'doctor' && user.role === 'RECEPTIONIST') {
+      return NextResponse.json({ error: 'Doctor login required' }, { status: 403 });
+    }
     const clinic = await db.clinic.findUniqueOrThrow({
       where: { id: clinicId },
       select: { timezone: true, doctorStatusOptions: true },
@@ -300,7 +307,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ updated });
     }
 
-    if (d.action === 'CALL_NEXT' && d.doctorId) {
+    if ((d.action === 'CALL_NEXT' || d.action === 'DONE_AND_CALL_NEXT') && d.doctorId) {
       const denied = await assertDoctorOwns(d.doctorId, 'Doctors can only call patients from their own queue.');
       if (denied) return denied;
       const shift = d.shift ?? 'Morning';
@@ -319,9 +326,14 @@ export async function PATCH(req: NextRequest) {
           orderBy: { tokenNumber: 'asc' },
         });
         if (!next) return { conflict: false as const, serving: current };
+        // Plain Call next never completes the patient inside: hold them.
+        // Only explicit Done, call next (or Mark Done) marks DONE.
         await tx.queueToken.updateMany({
           where: { clinicId, doctorId: d.doctorId, dateKey, shift, status: 'SERVING' },
-          data: { status: 'DONE', doneAt: new Date() },
+          data:
+            d.action === 'DONE_AND_CALL_NEXT'
+              ? { status: 'DONE', doneAt: new Date() }
+              : { status: 'SKIPPED' },
         });
         const serving = await tx.queueToken.update({
           where: { id: next.id },

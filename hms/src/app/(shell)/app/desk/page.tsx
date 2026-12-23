@@ -335,7 +335,7 @@ export default function ReceptionDeskPage() {
       const res = await fetch('/api/queue', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, console: 'desk' }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);
@@ -405,9 +405,9 @@ export default function ReceptionDeskPage() {
             tokens: old.tokens.map((t) => (t.id === payload.tokenId ? { ...t, status: 'WAITING' } : t)),
           };
         }
-        if (payload.action === 'CALL_NEXT' || payload.action === 'HOLD_AND_CALL_NEXT') {
+        if (payload.action === 'CALL_NEXT' || payload.action === 'DONE_AND_CALL_NEXT' || payload.action === 'HOLD_AND_CALL_NEXT') {
           const docId = payload.doctorId;
-          const prevNextStatus = payload.action === 'HOLD_AND_CALL_NEXT' ? 'SKIPPED' : 'DONE';
+          const prevNextStatus = payload.action === 'DONE_AND_CALL_NEXT' ? 'DONE' : 'SKIPPED';
           let promoted = false;
           return {
             ...old,
@@ -431,7 +431,7 @@ export default function ReceptionDeskPage() {
             tokens: old.tokens.map((t) => {
               if (t.doctorId !== target.doctorId) return t;
               if (t.id === target.id) return { ...t, status: 'SERVING' };
-              if (t.status === 'SERVING') return { ...t, status: 'DONE' };
+              if (t.status === 'SERVING') return { ...t, status: 'SKIPPED' };
               if (holdPreceding && t.status === 'WAITING' && t.tokenNumber < target.tokenNumber) {
                 return { ...t, status: 'SKIPPED' };
               }
@@ -862,7 +862,7 @@ export default function ReceptionDeskPage() {
                     onClick={() => actionMutation.mutate({ action: 'CALL_NEXT', doctorId: activeDocId, shift, expectedServingId: serving?.id ?? null })}
                   >
                     <Play className="h-4 w-4" />
-                    {serving ? 'Done, call next' : 'Call next'}
+                    {serving ? 'Call next (hold inside)' : 'Call next'}
                   </Button>
                   {serving && (
                     <Button
@@ -877,6 +877,20 @@ export default function ReceptionDeskPage() {
                     </Button>
                   )}
                 </div>
+                {serving && waiting.length > 0 && (
+                  <Button
+                    variant="subtle"
+                    size="sm"
+                    className="w-full"
+                    disabled={actionMutation.isPending}
+                    onClick={() =>
+                      actionMutation.mutate({ action: 'DONE_AND_CALL_NEXT', doctorId: activeDocId, shift, expectedServingId: serving?.id ?? null })
+                    }
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Done, call next
+                  </Button>
+                )}
                 {serving && (
                   <Button
                     variant="subtle"
