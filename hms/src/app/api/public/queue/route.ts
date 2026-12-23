@@ -82,7 +82,7 @@ export async function GET(req: NextRequest) {
           })
         : Promise.resolve(null),
     ]);
-    const doctorsToday = doctors.map((d) => ({ ...d, doctorState: effectiveDoctorState(d.doctorState, d.doctorStateDateKey, dateKey) }));
+    const doctorsToday = doctors.map(({ doctorStateDateKey, ...d }) => ({ ...d, doctorState: effectiveDoctorState(d.doctorState, doctorStateDateKey, dateKey) }));
     const activeDoctor = doctorsToday.find((d) => d.id === doctorIdParam) ?? doctorsToday[0] ?? null;
     const tokens = prefetchedTokens && activeDoctor?.id === doctorIdParam
       ? prefetchedTokens

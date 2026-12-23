@@ -61,6 +61,9 @@ describe('track i18n', () => {
     expect(trackActivityLabel(TRACK_STRINGS.ur, 'in')).toBe(TRACK_STRINGS.ur.inOpd);
     expect(trackStateBanner(TRACK_STRINGS.kn, 'break', 'Dr Demo')).toContain('Dr Demo');
     expect(trackStateBanner(TRACK_STRINGS.en, 'in', 'Dr Demo')).toBeNull();
+    expect(trackActivityLabel(TRACK_STRINGS.en, 'not-started')).toBe(TRACK_STRINGS.en.notStarted);
+    expect(trackActivityLabel(TRACK_STRINGS.en, 'not-started')).not.toBe('In OPD');
+    expect(trackStateBanner(TRACK_STRINGS.en, 'not-started', 'Dr Demo')).toBe(TRACK_STRINGS.en.notStartedSub);
   });
 
   it('ahead count and lang guard', () => {
