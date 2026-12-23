@@ -149,7 +149,7 @@ export default function PublicTrackPage() {
       const mine = d?.tokens.find((x) => x.t === myToken);
       if (d?.clinicPaused || d?.expired) return false;
       if (mine && (mine.s === 'DONE' || mine.s === 'CANCELLED')) return false;
-      return query.state.error && !d ? false : 4000;
+      return query.state.error && !d ? false : 2000;
     },
   });
 

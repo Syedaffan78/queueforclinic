@@ -17,6 +17,7 @@ import { fetchJson } from '@/lib/fetch-json';
 import { usePermissions } from '@/lib/use-permissions';
 import { useQueueStream } from '@/lib/use-queue-stream';
 import { useAutoShift } from '@/lib/use-auto-shift';
+import { useDoctorState } from '@/lib/use-doctor-state';
 
 interface DoctorQueueResponse {
   clinic?: { doctorStatusOptions?: DoctorStatusOption[] };
@@ -43,6 +44,7 @@ export default function DoctorOpdConsolePage() {
   const [selectedDoctorId, setSelectedDoctorId] = useState<string>('');
 
   useQueueStream({ queryKey: ['queue'] });
+  const doctorStateTap = useDoctorState(shift, 'doctor');
 
   const { data, isLoading, isError, error, refetch } = useQuery<DoctorQueueResponse>({
     queryKey: ['queue', shift],
@@ -60,7 +62,7 @@ export default function DoctorOpdConsolePage() {
   const canSwitchDoctor = (data?.doctors.length ?? 0) > 1 && (!matchedDoctor || data?.currentUserRole !== 'DOCTOR');
   // Status buttons from this clinic's Super Admin options (see desk page).
   const docStates = normalizeDoctorStatusOptions(data?.clinic?.doctorStatusOptions).filter(
-    (o) => o.enabled || o.value === doctor?.doctorState
+    (o) => o.enabled || o.value === (doctor ? doctorStateTap.stateFor(doctor) : undefined)
   );
   const tokens = (data?.tokens ?? []).filter((t) => !doctor || t.doctorId === doctor.id);
   const serving = tokens.find((t) => t.status === 'SERVING');
@@ -205,17 +207,12 @@ export default function DoctorOpdConsolePage() {
                 {docStates.map((st) => (
                   <button
                     key={st.value}
-                    disabled={actionMutation.isPending || !st.enabled}
+                    disabled={!st.enabled}
+                    aria-pressed={doctorStateTap.stateFor(doctor) === st.value}
                     title={st.enabled ? undefined : 'Disabled for this clinic'}
-                    onClick={() =>
-                      actionMutation.mutate({
-                        action: 'DOCTOR_STATE',
-                        doctorId: doctor.id,
-                        doctorState: st.value,
-                      })
-                    }
-                    className={`rounded-[6px] px-2.5 py-1 text-[12px] font-medium transition ${
-                      doctor.doctorState === st.value
+                    onClick={() => doctorStateTap.setDoctorState(doctor.id, st.value)}
+                    className={`rounded-[6px] px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                      doctorStateTap.stateFor(doctor) === st.value
                         ? 'bg-[#111111] text-white'
                         : 'text-[#615d59] hover:bg-[#f6f5f4]'
                     }`}

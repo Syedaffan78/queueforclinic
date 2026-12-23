@@ -37,6 +37,7 @@ import { useBookingQueue } from '@/lib/use-booking-queue';
 import { usePermissions } from '@/lib/use-permissions';
 import { useQueueStream } from '@/lib/use-queue-stream';
 import { useAutoShift } from '@/lib/use-auto-shift';
+import { useDoctorState } from '@/lib/use-doctor-state';
 import { reminderContextFor, reminderMessage, waActionForToken, waMeUrl, welcomeMessage } from '@/lib/whatsapp-messages';
 
 interface QueueResponse {
@@ -134,6 +135,7 @@ export default function ReceptionDeskPage() {
   const [shiftDraft, setShiftDraft] = useState<ShiftTimingsMap>(DEFAULT_SHIFT_TIMINGS);
 
   useQueueStream({ queryKey: ['queue'] });
+  const doctorStateTap = useDoctorState(shift, 'desk');
 
   const { data, isLoading, isError, error, refetch } = useQuery<QueueResponse>({
     queryKey: ['queue', shift],
@@ -181,7 +183,7 @@ export default function ReceptionDeskPage() {
   // on/off, e.g. Ward off). A now-disabled current status stays visible
   // (active, not tappable) so reception can see it and switch away.
   const docStates = normalizeDoctorStatusOptions(data?.clinic?.doctorStatusOptions).filter(
-    (o) => o.enabled || o.value === activeDoc?.doctorState
+    (o) => o.enabled || o.value === (activeDoc ? doctorStateTap.stateFor(activeDoc) : undefined)
   );
   const canManageActiveDoc = canUpdateQueue && (!isDoctor || !matchedDoctor || matchedDoctor.id === activeDocId);
   const docTokens = (data?.tokens ?? []).filter((t) => t.doctorId === activeDocId);
@@ -635,17 +637,12 @@ export default function ReceptionDeskPage() {
               {docStates.map((st) => (
                 <button
                   key={st.value}
-                  disabled={actionMutation.isPending || !st.enabled}
+                  disabled={!st.enabled}
+                  aria-pressed={doctorStateTap.stateFor(activeDoc) === st.value}
                   title={st.enabled ? undefined : 'Disabled for this clinic'}
-                  onClick={() =>
-                    actionMutation.mutate({
-                      action: 'DOCTOR_STATE',
-                      doctorId: activeDoc.id,
-                      doctorState: st.value,
-                    })
-                  }
-                  className={`rounded-[6px] px-2.5 py-1 text-[12px] font-medium transition ${
-                    activeDoc.doctorState === st.value
+                  onClick={() => doctorStateTap.setDoctorState(activeDoc.id, st.value)}
+                  className={`rounded-[6px] px-2.5 py-1 text-[12px] font-medium transition-colors ${
+                    doctorStateTap.stateFor(activeDoc) === st.value
                       ? 'bg-[#111111] text-white'
                       : 'text-[#615d59] hover:bg-[#f6f5f4]'
                   }`}
