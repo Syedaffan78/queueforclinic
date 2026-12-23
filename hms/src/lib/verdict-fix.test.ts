@@ -82,4 +82,14 @@ describe('verdict fixes', () => {
     expect(renewal).toContain("env.RESEND_FROM_EMAIL || 'QueueForClinic <hello@tasweekind.com>'");
     expect(renewal).not.toContain('onboarding@resend.dev');
   });
+
+  it('10 env example sender is hello@ only, no no-reply sender anywhere in sender config', () => {
+    const envExample = read('.env.example');
+    expect(envExample).toContain('RESEND_FROM_EMAIL=QueueForClinic <hello@tasweekind.com>');
+    const bannedSender = `no${'reply'}@`;
+    expect(envExample).not.toContain(bannedSender);
+    for (const f of ['src/lib/email.ts', 'src/lib/renewal-email.ts', 'src/app/api/contact/route.ts']) {
+      expect(read(f)).not.toContain(bannedSender);
+    }
+  });
 });
