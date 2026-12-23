@@ -177,7 +177,7 @@ describe('wiring: schema, migration, APIs, buttons', () => {
       expect(page).not.toContain('DOC_STATES');
       expect(page).toContain('normalizeDoctorStatusOptions(data?.clinic?.doctorStatusOptions)');
       expect(page).toContain('docStates.map((st)');
-      expect(page).toContain('disabled={actionMutation.isPending || !st.enabled}');
+      expect(page).toContain('disabled={!st.enabled}'); // optimistic tap: not blocked while PATCH in flight
     }
   });
 });

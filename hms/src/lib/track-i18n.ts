@@ -25,6 +25,8 @@ export interface TrackStrings {
   queuePaused: string;
   away: string;
   out: string;
+  inWard: string;
+  wardBanner: (name: string) => string;
   breakBanner: (name: string) => string;
   pausedBanner: (name: string) => string;
   awayBanner: (name: string) => string;
@@ -80,6 +82,8 @@ const en: TrackStrings = {
   queuePaused: 'Queue Paused',
   away: 'Away',
   out: 'Out',
+  inWard: 'In Ward',
+  wardBanner: (n) => `${n} is in the ward. Please wait, your token is safe.`,
   breakBanner: (n) => `${n} is on a break. Please wait, your token is safe.`,
   pausedBanner: (n) => `${n} has paused the queue for now. Please wait, your token is safe.`,
   awayBanner: (n) => `${n} is away right now. Please wait, your token is safe.`,
@@ -135,6 +139,8 @@ const hi: TrackStrings = {
   queuePaused: 'कतार रुकी है',
   away: 'बाहर हैं',
   out: 'उपलब्ध नहीं',
+  inWard: 'वार्ड में हैं',
+  wardBanner: (n) => `${n} वार्ड में हैं। कृपया प्रतीक्षा करें, आपका टोकन सुरक्षित है।`,
   breakBanner: (n) => `${n} ब्रेक पर हैं। कृपया प्रतीक्षा करें, आपका टोकन सुरक्षित है।`,
   pausedBanner: (n) => `${n} ने अभी कतार रोक दी है। कृपया प्रतीक्षा करें, आपका टोकन सुरक्षित है।`,
   awayBanner: (n) => `${n} अभी बाहर हैं। कृपया प्रतीक्षा करें, आपका टोकन सुरक्षित है।`,
@@ -190,6 +196,8 @@ const kn: TrackStrings = {
   queuePaused: 'ಸರತಿ ನಿಂತಿದೆ',
   away: 'ಹೊರಗಿದ್ದಾರೆ',
   out: 'ಲಭ್ಯವಿಲ್ಲ',
+  inWard: 'ವಾರ್ಡ್‌ನಲ್ಲಿದ್ದಾರೆ',
+  wardBanner: (n) => `${n} ವಾರ್ಡ್‌ನಲ್ಲಿದ್ದಾರೆ. ದಯವಿಟ್ಟು ಕಾಯಿರಿ, ನಿಮ್ಮ ಟೋಕನ್ ಸುರಕ್ಷಿತವಾಗಿದೆ.`,
   breakBanner: (n) => `${n} ವಿರಾಮದಲ್ಲಿದ್ದಾರೆ. ದಯವಿಟ್ಟು ಕಾಯಿರಿ, ನಿಮ್ಮ ಟೋಕನ್ ಸುರಕ್ಷಿತವಾಗಿದೆ.`,
   pausedBanner: (n) => `${n} ಸದ್ಯಕ್ಕೆ ಸರತಿಯನ್ನು ನಿಲ್ಲಿಸಿದ್ದಾರೆ. ದಯವಿಟ್ಟು ಕಾಯಿರಿ, ನಿಮ್ಮ ಟೋಕನ್ ಸುರಕ್ಷಿತವಾಗಿದೆ.`,
   awayBanner: (n) => `${n} ಈಗ ಹೊರಗಿದ್ದಾರೆ. ದಯವಿಟ್ಟು ಕಾಯಿರಿ, ನಿಮ್ಮ ಟೋಕನ್ ಸುರಕ್ಷಿತವಾಗಿದೆ.`,
@@ -245,6 +253,8 @@ const ur: TrackStrings = {
   queuePaused: 'قطار رکی ہوئی ہے',
   away: 'باہر ہیں',
   out: 'دستیاب نہیں',
+  inWard: 'وارڈ میں ہیں',
+  wardBanner: (n) => `${n} وارڈ میں ہیں۔ براہ کرم انتظار کریں، آپ کا ٹوکن محفوظ ہے۔`,
   breakBanner: (n) => `${n} وقفے پر ہیں۔ براہ کرم انتظار کریں، آپ کا ٹوکن محفوظ ہے۔`,
   pausedBanner: (n) => `${n} نے فی الحال قطار روک دی ہے۔ براہ کرم انتظار کریں، آپ کا ٹوکن محفوظ ہے۔`,
   awayBanner: (n) => `${n} اس وقت باہر ہیں۔ براہ کرم انتظار کریں، آپ کا ٹوکن محفوظ ہے۔`,
@@ -300,6 +310,8 @@ const te: TrackStrings = {
   queuePaused: 'క్యూ ఆగింది',
   away: 'బయట ఉన్నారు',
   out: 'అందుబాటులో లేరు',
+  inWard: 'వార్డులో ఉన్నారు',
+  wardBanner: (n) => `${n} వార్డులో ఉన్నారు. దయచేసి వేచి ఉండండి, మీ టోకెన్ సురక్షితం.`,
   breakBanner: (n) => `${n} విరామంలో ఉన్నారు. దయచేసి వేచి ఉండండి, మీ టోకెన్ సురక్షితం.`,
   pausedBanner: (n) => `${n} ప్రస్తుతం క్యూను ఆపారు. దయచేసి వేచి ఉండండి, మీ టోకెన్ సురక్షితం.`,
   awayBanner: (n) => `${n} ఇప్పుడు బయట ఉన్నారు. దయచేసి వేచి ఉండండి, మీ టోకెన్ సురక్షితం.`,
@@ -355,6 +367,8 @@ const mr: TrackStrings = {
   queuePaused: 'रांग थांबली आहे',
   away: 'बाहेर आहेत',
   out: 'उपलब्ध नाहीत',
+  inWard: 'वॉर्डमध्ये आहेत',
+  wardBanner: (n) => `${n} वॉर्डमध्ये आहेत. कृपया थांबा, तुमचा टोकन सुरक्षित आहे.`,
   breakBanner: (n) => `${n} ब्रेकवर आहेत. कृपया थांबा, तुमचा टोकन सुरक्षित आहे.`,
   pausedBanner: (n) => `${n} यांनी सध्या रांग थांबवली आहे. कृपया थांबा, तुमचा टोकन सुरक्षित आहे.`,
   awayBanner: (n) => `${n} सध्या बाहेर आहेत. कृपया थांबा, तुमचा टोकन सुरक्षित आहे.`,
@@ -409,6 +423,8 @@ export function trackActivityLabel(t: TrackStrings, state: string | null | undef
     case 'paused': return t.queuePaused;
     case 'away': return t.away;
     case 'out': return t.out;
+    case 'not-started': return t.notStarted;
+    case 'ward': return t.inWard;
     default: return t.inOpd;
   }
 }
@@ -424,6 +440,8 @@ export function trackStateBanner(
     case 'paused': return t.pausedBanner(name);
     case 'away': return t.awayBanner(name);
     case 'out': return t.outBanner(name);
+    case 'not-started': return t.notStartedSub;
+    case 'ward': return t.wardBanner(name);
     default: return null;
   }
 }
