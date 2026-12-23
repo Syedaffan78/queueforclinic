@@ -6,7 +6,7 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
   // Landing pages are rewritten from the static landing deployment; its
   // same-origin bundle has no nonce, so the app CSP would block it.
-  const landingPaths = ['/', '/features', '/features.html', '/how', '/how.html', '/plans', '/plans.html', '/pricing', '/contact', '/contact.html', '/robots.txt', '/sitemap.xml'];
+  const landingPaths = ['/', '/features', '/features.html', '/how', '/how.html', '/plans', '/plans.html', '/pricing', '/contact', '/contact.html', '/who', '/who.html', '/faq', '/faq.html', '/robots.txt', '/sitemap.xml'];
   if (landingPaths.includes(pathname) || pathname.startsWith('/assets/') || pathname.startsWith('/img/')) return NextResponse.next();
   // Sign-in is static HTML with no inline script or style, so it gets a nonce-free
   // policy; the app's nonce policy would block its external script and stylesheet.
