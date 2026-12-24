@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'next/navigation';
+import { notFound, useParams, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, Calendar, Check, Clock, Heart, Menu, Phone, X } from 'lucide-react';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
@@ -173,6 +173,10 @@ export default function PublicTrackPage() {
         </div>
       </div>
     );
+  }
+
+  if ((error as { status?: number } | null)?.status === 404) {
+    notFound();
   }
 
   if (error || !data) {
