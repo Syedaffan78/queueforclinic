@@ -8,7 +8,7 @@ import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
 import { sessionVersionFor } from '@/lib/session-version';
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().min(1),
   password: z.string().min(8),
 });
 
@@ -29,21 +29,29 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
     Credentials({
       credentials: {
-        email: { label: 'Email', type: 'email' },
+        email: { label: 'Email or Username', type: 'text' },
         password: { label: 'Password', type: 'password' },
       },
       async authorize(raw, req) {
         const parsed = loginSchema.safeParse(raw);
         if (!parsed.success) return null;
 
-        const email = parsed.data.email.toLowerCase().trim();
+        const identifier = parsed.data.email.toLowerCase().trim();
         const ip = req?.headers ? getClientIp(req.headers) : 'local';
         const [rl, user] = await Promise.all([
-          checkSharedRateLimit(`login:${email}:${ip}`, 8, 15 * 60_000),
-          db.user.findUnique({
-            where: { email },
-            include: { clinic: { select: { id: true, slug: true } } },
-          }),
+          checkSharedRateLimit(`login:${identifier}:${ip}`, 8, 15 * 60_000),
+          identifier.includes('@')
+            ? db.user.findUnique({
+                where: { email: identifier },
+                include: { clinic: { select: { id: true, slug: true } } },
+              })
+            : db.user
+                .findMany({
+                  where: { email: { startsWith: `${identifier}@`, mode: 'insensitive' }, isActive: true },
+                  include: { clinic: { select: { id: true, slug: true } } },
+                  take: 2,
+                })
+                .then((rows) => (rows.length === 1 ? rows[0] : null)),
         ]);
         if (!rl.ok) return null;
 
