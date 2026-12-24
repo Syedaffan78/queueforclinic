@@ -124,7 +124,14 @@ export default function PublicTrackPage() {
     try { window.localStorage.setItem(TRACK_LANG_STORAGE_KEY, l); } catch { /* ignore */ }
   };
 
-  useQueueStream({ slug, queryKey: ['public-queue'] });
+  useQueueStream({ slug, queryKey: ['public-queue'], intervalMs: 1000 });
+  const [tabVisible, setTabVisible] = useState(true);
+  useEffect(() => {
+    const sync = () => setTabVisible(!document.hidden);
+    sync();
+    document.addEventListener('visibilitychange', sync);
+    return () => document.removeEventListener('visibilitychange', sync);
+  }, []);
 
   const { data, isLoading, error, refetch, isFetching } = useQuery<PublicQueueData>({
     queryKey: ['public-queue', slug, dt, shift, doctorId],
@@ -144,12 +151,14 @@ export default function PublicTrackPage() {
     retryDelay: (attempt) => Math.min(500 * 2 ** attempt, 2000),
     staleTime: 0,
     refetchOnMount: 'always',
+    refetchIntervalInBackground: false,
     refetchInterval: (query) => {
+      if (!tabVisible) return false;
       const d = query.state.data as PublicQueueData | undefined;
       const mine = d?.tokens.find((x) => x.t === myToken);
       if (d?.clinicPaused || d?.expired) return false;
       if (mine && (mine.s === 'DONE' || mine.s === 'CANCELLED')) return false;
-      return query.state.error && !d ? false : 2000;
+      return query.state.error && !d ? false : 1000;
     },
   });
 
