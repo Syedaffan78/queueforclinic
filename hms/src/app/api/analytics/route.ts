@@ -55,14 +55,14 @@ export async function GET(req: NextRequest) {
               status: 'PAID',
               OR: [
                 { paidAt: { gte: startDate } },
-                { paidAt: null, updatedAt: { gte: startDate } },
+                { paidAt: null, createdAt: { gte: startDate } },
               ],
             },
             select: {
               total: true,
               paymentMethod: true,
               paidAt: true,
-              updatedAt: true,
+              createdAt: true,
             },
           })
         : Promise.resolve([]),
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
 
     const dateKeySet = new Set(dateKeys);
     const scopedInvoices = invoices.filter((inv) => {
-      const effectivePaidAt = inv.paidAt ?? inv.updatedAt;
+      const effectivePaidAt = inv.paidAt ?? inv.createdAt;
       return dateKeySet.has(dateKeyFor(effectivePaidAt, clinic.timezone));
     });
 
@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
       }
     }
     for (const inv of scopedInvoices) {
-      const effectivePaidAt = inv.paidAt ?? inv.updatedAt;
+      const effectivePaidAt = inv.paidAt ?? inv.createdAt;
       const key = dateKeyFor(effectivePaidAt, clinic.timezone);
       const entry = dailyMap.get(key);
       if (entry) entry.revenue += inv.total;
