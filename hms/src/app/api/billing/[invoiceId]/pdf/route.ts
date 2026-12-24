@@ -18,8 +18,8 @@ export async function GET(
 
     let clinicId: string | undefined;
     if (!isPublicSigned) {
-      const session = await requireTenantSession('OPD_BILLING', 'canRead');
-      clinicId = session.clinicId; requireDoctor(session.user);
+      const session = await requireTenantSession();
+      clinicId = session.clinicId;
     }
 
     const invClinic = clinicId
@@ -39,6 +39,11 @@ export async function GET(
         }
         return NextResponse.json({ error: BILLING_PLAN_DISABLED_MSG }, { status: 403 });
       }
+    }
+
+    if (!isPublicSigned) {
+      const session = await requireTenantSession('OPD_BILLING', 'canRead');
+      clinicId = session.clinicId; requireDoctor(session.user);
     }
     const pdf = await generateInvoicePdfById(invoiceId, clinicId);
     if (!pdf) {

@@ -35,7 +35,11 @@
     el.submitLabel.textContent = on ? 'Signing in…' : 'Continue';
   }
 
-  function validEmail(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim()); }
+  function validIdentifier(value) {
+    var v = String(value || '').trim();
+    if (!v || /\s/.test(v)) return false;
+    return v.indexOf('@') === -1 || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  }
 
   // Clinic-specific sign-in: /login/<slug> shows the clinic's name and logo.
   if (slug) {
@@ -82,7 +86,7 @@
     showError('');
 
     var email = el.email.value.trim().toLowerCase();
-    if (!validEmail(email)) { showError('Enter a valid hospital staff email address.'); return; }
+    if (!validIdentifier(email)) { showError('Enter a valid email or username.'); return; }
     if (el.password.value.length < 8) { showError('Password must be at least 8 characters.'); return; }
 
     setBusy(true);
