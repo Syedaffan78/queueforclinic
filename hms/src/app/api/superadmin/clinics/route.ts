@@ -97,6 +97,7 @@ const patchClinicSchema = z.object({
     .optional(),
   status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
   plan: z.nativeEnum(PlanTier).refine((v) => v !== 'ULTRA', 'Ultra plan is coming soon and cannot be selected yet').optional(),
+  enabledModules: z.array(z.nativeEnum(ModuleKey)).optional(),
   extendDays: z.number().int().min(1).max(365).optional(),
   paymentGatewayEnabled: z.boolean().optional(),
   whatsappCloudApiEnabled: z.boolean().optional(),
@@ -518,8 +519,26 @@ export async function PATCH(req: NextRequest) {
     }
 
     const updated =
-      Object.keys(updateData).length > 0
-        ? await db.clinic.update({ where: { id: d.clinicId }, data: updateData })
+      Object.keys(updateData).length > 0 || d.plan
+        ? await db.$transaction(async (tx) => {
+            const nextClinic =
+              Object.keys(updateData).length > 0
+                ? await tx.clinic.update({ where: { id: d.clinicId }, data: updateData })
+                : clinic;
+            if (d.plan) {
+              const ent = PLAN_ENTITLEMENTS[d.plan];
+              const enabledSet = new Set(d.enabledModules?.length ? d.enabledModules : ent.defaultModules);
+              for (const m of MODULE_CATALOG) {
+                const enabled = enabledSet.has(m.key);
+                await tx.clinicModule.upsert({
+                  where: { clinicId_moduleKey: { clinicId: d.clinicId!, moduleKey: m.key } },
+                  create: { clinicId: d.clinicId!, moduleKey: m.key, enabled },
+                  update: { enabled },
+                });
+              }
+            }
+            return nextClinic;
+          })
         : clinic;
 
     await db.auditLog.create({
