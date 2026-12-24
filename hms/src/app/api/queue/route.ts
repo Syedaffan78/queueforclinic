@@ -366,11 +366,11 @@ export async function PATCH(req: NextRequest) {
           where: { clinicId, doctorId: d.doctorId, dateKey, shift, status: 'WAITING' },
           orderBy: { tokenNumber: 'asc' },
         });
-        if (!next) return { conflict: false as const, heldCount: 0, serving: current };
         const held = await tx.queueToken.updateMany({
           where: { clinicId, doctorId: d.doctorId, dateKey, shift, status: 'SERVING' },
           data: { status: 'SKIPPED' },
         });
+        if (!next) return { conflict: false as const, heldCount: held.count, serving: null };
         const serving = await tx.queueToken.update({
           where: { id: next.id },
           data: { status: 'SERVING', calledAt: new Date() },

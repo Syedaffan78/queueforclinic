@@ -353,12 +353,12 @@ export default function ReceptionDeskPage() {
       } else if (payload.action === 'UNDO_PAID') {
         toast.success('Payment undone — now unpaid');
       } else if (payload.action === 'HOLD_AND_CALL_NEXT') {
-        if (res?.serving) {
+        if (res?.serving && res.serving.status === 'SERVING') {
           toast.success(`Previous placed On Hold · Now serving #${padToken(res.serving.tokenNumber)}`);
         } else {
           toast.info('Current patient placed On Hold · No waiting patients left');
         }
-      } else if (payload.action === 'CALL_SPECIFIC' && res?.serving) {
+      } else if (payload.action === 'CALL_SPECIFIC' && res?.serving && res.serving.status === 'SERVING') {
         const held = Number(res.heldCount ?? 0);
         toast.success(
           held > 0
