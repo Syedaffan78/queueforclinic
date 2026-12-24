@@ -28,6 +28,10 @@ export function buildWelcomeEmailHtml(p: WelcomeEmailParams): string {
     p.role === 'DOCTOR' ? 'Doctor' : p.role === 'CLINIC_ADMIN' ? 'Hospital Admin' : 'Receptionist';
   const ent = p.plan ? PLAN_ENTITLEMENTS[p.plan] : null;
   const renewStr = p.renewsAt ? p.renewsAt.toISOString().slice(0, 10) : '';
+  const hasBilling = !p.plan || Boolean(ent?.defaultModules.includes('OPD_BILLING'));
+  const doctorModules = hasBilling
+    ? 'Queue Desk, Patients, Billing, Analytics and Settings'
+    : 'Queue Desk, Patients and Settings';
 
   return `
 <!DOCTYPE html>
@@ -39,7 +43,7 @@ export function buildWelcomeEmailHtml(p: WelcomeEmailParams): string {
       ${p.isEmailUpdate ? 'Your workspace email was updated' : `Welcome to ${escapeHtml(p.hospitalName)}`}
     </h1>
     <p style="margin:0 0 20px;font-size:14px;line-height:1.55;color:#615d59;">
-      Hi ${escapeHtml(p.recipientName)}, your <strong>${roleLabel} login</strong> for <strong>${escapeHtml(p.hospitalName)}</strong> is ready. ${p.role==='DOCTOR'?'You can see Queue Desk, Patients, Billing, Analytics and Settings.':'You can see Queue Desk and Your Plan only. Billing, Analytics, Settings and patient history are Doctor login only.'}
+      Hi ${escapeHtml(p.recipientName)}, your <strong>${roleLabel} login</strong> for <strong>${escapeHtml(p.hospitalName)}</strong> is ready. ${p.role==='DOCTOR'?`You can see ${doctorModules}.`:'You can see Queue Desk and Your Plan only. Billing, Analytics, Settings and patient history are Doctor login only.'}
     </p>
 
     <div style="background:#f6f5f4;border-radius:10px;padding:14px 16px;margin-bottom:20px;font-size:13px;">

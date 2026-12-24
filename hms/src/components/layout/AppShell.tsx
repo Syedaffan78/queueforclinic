@@ -295,7 +295,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
               <div className="mt-1 flex items-center gap-1.5">
                 <Badge variant="neutral" className="text-[10px]">
-                  {'Reception Desk'}
+                  {data.user.role === 'DOCTOR' || data.user.role === 'CLINIC_ADMIN'
+                    ? 'Doctor Admin'
+                    : data.user.role === 'SUPER_ADMIN'
+                      ? 'Super Admin'
+                      : 'Reception Desk'}
                 </Badge>
                 {data.clinic && (
                   <Badge variant="marigold" className="text-[10px]">
