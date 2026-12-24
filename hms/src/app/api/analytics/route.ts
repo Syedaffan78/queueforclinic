@@ -50,11 +50,19 @@ export async function GET(req: NextRequest) {
       }),
       canReadBilling
         ? db.invoice.findMany({
-            where: { clinicId, status: 'PAID', paidAt: { gte: startDate } },
+            where: {
+              clinicId,
+              status: 'PAID',
+              OR: [
+                { paidAt: { gte: startDate } },
+                { paidAt: null, updatedAt: { gte: startDate } },
+              ],
+            },
             select: {
               total: true,
               paymentMethod: true,
               paidAt: true,
+              updatedAt: true,
             },
           })
         : Promise.resolve([]),
@@ -65,9 +73,10 @@ export async function GET(req: NextRequest) {
     ]);
 
     const dateKeySet = new Set(dateKeys);
-    const scopedInvoices = invoices.filter(
-      (inv) => inv.paidAt && dateKeySet.has(dateKeyFor(inv.paidAt, clinic.timezone))
-    );
+    const scopedInvoices = invoices.filter((inv) => {
+      const effectivePaidAt = inv.paidAt ?? inv.updatedAt;
+      return dateKeySet.has(dateKeyFor(effectivePaidAt, clinic.timezone));
+    });
 
     const totalTokens = tokens.length;
     const completedTokens = tokens.filter((t) => t.status === 'DONE').length;
@@ -87,8 +96,8 @@ export async function GET(req: NextRequest) {
       }
     }
     for (const inv of scopedInvoices) {
-      if (!inv.paidAt) continue;
-      const key = dateKeyFor(inv.paidAt, clinic.timezone);
+      const effectivePaidAt = inv.paidAt ?? inv.updatedAt;
+      const key = dateKeyFor(effectivePaidAt, clinic.timezone);
       const entry = dailyMap.get(key);
       if (entry) entry.revenue += inv.total;
     }
