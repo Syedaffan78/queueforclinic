@@ -165,12 +165,21 @@ export default function DoctorOpdConsolePage() {
       <div className="space-y-6 py-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[14px] text-[#707070]">
-              {data?.dateKey ?? 'Today'} · {shift} Shift · Doctor OPD Queue
-            </p>
-            <h1 className="text-[32px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
-              {doctor ? doctor.name : 'Doctor OPD'}
-            </h1>
+            {isLoading && !data ? (
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-48 rounded" />
+                <Skeleton className="h-9 w-40 rounded" />
+              </div>
+            ) : (
+              <>
+                <p className="text-[14px] text-[#707070]">
+                  {data?.dateKey ?? 'Today'} · {shift} Shift · Doctor OPD Queue
+                </p>
+                <h1 className="text-[32px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
+                  {doctor ? doctor.name : 'Doctor OPD'}
+                </h1>
+              </>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

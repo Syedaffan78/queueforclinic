@@ -4,6 +4,7 @@ import { Check, Sparkles } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 import { PLAN_ENTITLEMENTS, planLabel } from '@/lib/domain';
 import { usePermissions } from '@/lib/use-permissions';
 
@@ -23,16 +24,34 @@ const PLANS = [
 ] as const;
 
 export default function YourPlanPage() {
-  const { data } = usePermissions();
+  const { data, isLoading } = usePermissions();
   const clinic = data?.clinic;
-  const current = clinic?.plan === 'PRO' || clinic?.plan === 'ULTRA' ? clinic.plan : 'BASIC';
+  if (isLoading || !clinic) {
+    return (
+      <AppShell>
+        <div className="mx-auto w-full max-w-3xl space-y-5">
+          <div className="space-y-2">
+            <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Your Plan</h1>
+            <Skeleton className="h-4 w-48 rounded" />
+          </div>
+          <Skeleton className="h-28 w-full rounded-[14px]" />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Skeleton className="h-60 rounded-[14px]" />
+            <Skeleton className="h-60 rounded-[14px]" />
+            <Skeleton className="h-60 rounded-[14px]" />
+          </div>
+        </div>
+      </AppShell>
+    );
+  }
+  const current = clinic.plan === 'PRO' || clinic.plan === 'ULTRA' ? clinic.plan : 'BASIC';
   const ent = PLAN_ENTITLEMENTS[current];
-  const renews = clinic?.renewsAt
+  const renews = clinic.renewsAt
     ? new Date(clinic.renewsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-    : '—';
+    : 'Not scheduled';
   const upgradeHref = `mailto:hello@tasweekind.com?subject=${encodeURIComponent(
-    `QueueForClinic upgrade to Pro — ${clinic?.name ?? 'clinic'}`
-  )}&body=${encodeURIComponent(`Hello, please upgrade our clinic (${clinic?.name ?? ''}) to the Pro plan.`)}`;
+    `QueueForClinic upgrade to Pro — ${clinic.name}`
+  )}&body=${encodeURIComponent(`Hello, please upgrade our clinic (${clinic.name}) to the Pro plan.`)}`;
 
   return (
     <AppShell>
@@ -40,7 +59,7 @@ export default function YourPlanPage() {
         <div>
           <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Your Plan</h1>
           <p className="mt-1 text-[14px] text-[#615d59]">
-            {clinic?.name ?? 'Your clinic'} ({planLabel(current)})
+            {clinic.name} ({planLabel(current)})
           </p>
         </div>
 

@@ -98,7 +98,11 @@ export default function SettingsPage() {
       <div className="space-y-8 py-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[14px] text-[#707070]">{data?.clinic.plan} Plan · {data?.clinic.slug}</p>
+            {data?.clinic ? (
+              <p className="text-[14px] text-[#707070]">{data.clinic.plan} Plan · {data.clinic.slug}</p>
+            ) : (
+              <Skeleton className="mb-2 h-4 w-40 rounded" />
+            )}
             <h1 className="text-[36px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">Clinic Settings</h1>
           </div>
         </div>
@@ -113,7 +117,7 @@ export default function SettingsPage() {
             </Button>
           </Card>
         )}
-        {isLoading && !data && (
+        {isLoading && !data ? (
           <Card surface="white" className="space-y-4">
             <div className="flex gap-2">
               <Skeleton className="h-9 w-28 rounded-lg" />
@@ -122,7 +126,8 @@ export default function SettingsPage() {
             </div>
             <TableRowsSkeleton rows={5} cols={4} />
           </Card>
-        )}
+        ) : data ? (
+        <>
         {!isClinicAdmin && (
           <Card surface="white" className="border-amber-200 bg-amber-50/60 py-3 text-[13px] text-amber-900">
             Read-only view — only a Clinic Admin can modify permissions, doctors, staff, or clinic profile.
@@ -131,8 +136,8 @@ export default function SettingsPage() {
         <Tabs defaultValue="permissions">
           <TabsList>
             <TabsTrigger value="permissions">Role Permissions</TabsTrigger>
-            <TabsTrigger value="doctors">Doctors ({data?.doctors.length ?? 0}/{data?.clinic.maxDoctors ?? 1})</TabsTrigger>
-            <TabsTrigger value="staff">Staff ({data?.staff.length ?? 0})</TabsTrigger>
+            <TabsTrigger value="doctors">Doctors ({data.doctors.length}/{data.clinic.maxDoctors})</TabsTrigger>
+            <TabsTrigger value="staff">Staff ({data.staff.length})</TabsTrigger>
             <TabsTrigger value="clinic">Profile</TabsTrigger>
           </TabsList>
 
@@ -420,6 +425,8 @@ export default function SettingsPage() {
             </div>
           </DialogContent>
         </Dialog>
+        </>
+        ) : null}
       </div>
     </AppShell>
   );
