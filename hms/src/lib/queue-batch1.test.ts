@@ -78,12 +78,14 @@ describe('batch1 queue server fixes', () => {
       expect(block).toContain('d.expectedServingId !== undefined');
       expect(block).toContain('(current?.id ?? null) !== d.expectedServingId');
       expect(block).toContain('status: 409');
-      // Guard and no-next return both precede finishing the current serving.
+      // Guard precedes finishing the current serving.
       expect(block.indexOf('expectedServingId !== undefined')).toBeLessThan(block.indexOf(finish));
-      expect(block.indexOf('if (!next)')).toBeLessThan(block.indexOf(finish));
-      expect(block).toContain('serving: current');
     }
-    expect(hold).toContain('heldCount: 0, serving: current');
+    expect(callNext.indexOf('if (!next)')).toBeLessThan(callNext.indexOf("status: 'DONE', doneAt"));
+    expect(callNext).toContain('serving: current');
+    // Hold always skips current token and returns serving: null when no next patient.
+    expect(hold.indexOf("status: 'SKIPPED'")).toBeLessThan(hold.indexOf('if (!next)'));
+    expect(hold).toContain('heldCount: held.count, serving: null');
   });
 
   it('CALL_SPECIFIC re-checks + conditionally claims in tx before touching others', () => {

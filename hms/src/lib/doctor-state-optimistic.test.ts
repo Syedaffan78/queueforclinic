@@ -45,9 +45,9 @@ describe('optimistic doctor status tap', () => {
     expect(read('src/app/(shell)/app/doctor/page.tsx')).toContain("useDoctorState(shift, 'doctor')");
   });
 
-  it('patient page polls every 2s, terminal states still stop polling', () => {
+  it('patient page polls every 1s, terminal states still stop polling', () => {
     const track = read('src/app/(shell)/track/[slug]/page.tsx');
-    expect(track).toContain('return query.state.error && !d ? false : 2000;');
+    expect(track).toContain('return query.state.error && !d ? false : 1000;');
     expect(track).toContain("if (mine && (mine.s === 'DONE' || mine.s === 'CANCELLED')) return false;");
     expect(track).toContain('if (d?.clinicPaused || d?.expired) return false;');
   });

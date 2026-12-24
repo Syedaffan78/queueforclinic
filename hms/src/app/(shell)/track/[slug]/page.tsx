@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { notFound, useParams, useSearchParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, Calendar, Check, Clock, Heart, Menu, Phone, X } from 'lucide-react';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
@@ -23,7 +23,6 @@ import {
   trackStateBanner,
   type TrackLang,
 } from '@/lib/track-i18n';
-import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface PublicQueueData {
   clinicPaused?: boolean;
@@ -124,7 +123,6 @@ export default function PublicTrackPage() {
     try { window.localStorage.setItem(TRACK_LANG_STORAGE_KEY, l); } catch { /* ignore */ }
   };
 
-  useQueueStream({ slug, queryKey: ['public-queue'], intervalMs: 1000 });
   const [tabVisible, setTabVisible] = useState(true);
   useEffect(() => {
     const sync = () => setTabVisible(!document.hidden);
@@ -176,7 +174,11 @@ export default function PublicTrackPage() {
   }
 
   if ((error as { status?: number } | null)?.status === 404) {
-    notFound();
+    return (
+      <div dir={isRtl ? 'rtl' : 'ltr'} className="flex min-h-screen items-center justify-center bg-[var(--color-paper-warmth)] px-6 text-center">
+        <p className="text-[18px] font-semibold text-[var(--color-ink-black)]">This queue does not exist</p>
+      </div>
+    );
   }
 
   if (error || !data) {
