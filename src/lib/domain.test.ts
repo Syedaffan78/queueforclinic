@@ -153,7 +153,10 @@ describe('domain rules', () => {
     const recBilling = rows.find((r) => r.role === 'RECEPTIONIST' && r.moduleKey === 'OPD_BILLING');
     const docQueue = rows.find((r) => r.role === 'DOCTOR' && r.moduleKey === 'OPD_QUEUE');
 
-    expect(recBilling?.canCreate).toBe(false);
+    expect(recBilling?.canRead).toBe(true);
+    expect(recBilling?.canCreate).toBe(true);
+    expect(recBilling?.canUpdate).toBe(true);
+    expect(recBilling?.canDelete).toBe(false);
     expect(docQueue?.canUpdate).toBe(true);
     expect(PLAN_ENTITLEMENTS.ULTRA.dailyTokenCap).toBe(400);
     expect(padToken(7)).toBe('007');

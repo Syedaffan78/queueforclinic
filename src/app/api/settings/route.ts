@@ -7,7 +7,7 @@ import { acquireTxLock, db } from '@/lib/db';
 import { formatOpdHoursFromShifts, hasReportsPlan, isSafeLogoUrl, isValidPhone10, isValidUpiId, MAX_LOGO_DATA_URI_LEN, planEntitlements } from '@/lib/domain';
 import { sendWelcomeEmail } from '@/lib/email';
 import { verifyEmailDeliverable } from '@/lib/email-server';
-import { requireTenantSession, requireDoctor } from '@/lib/guard';
+import { isReceptionDoctorOnlyModule, requireTenantSession, requireDoctor } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 
 const patchSettingsSchema = z.discriminatedUnion('kind', [
@@ -245,18 +245,17 @@ export async function PATCH(req: NextRequest) {
     }
 
     if (d.kind === 'PERMISSION') {
-      // Billing/Analytics and Settings (incl. shift timings) are Doctor
-      // login only; reception rows for them can never be switched on, so
-      // the matrix cannot create a permission that only leads to a 403.
-      const doctorOnlyForReception =
-        d.role === 'RECEPTIONIST' && (d.moduleKey === 'OPD_BILLING' || d.moduleKey === 'SETTINGS');
+      // Settings (and Analytics, which has no module flag and is doctor-gated
+      // in its route) are Doctor login only; Receptionist can use Patients and
+      // scoped counter Billing (read/create/update only, delete stays Doctor-only).
+      const doctorOnlyForReception = isReceptionDoctorOnlyModule(d.role, d.moduleKey);
       const values = doctorOnlyForReception
         ? { canRead: false, canCreate: false, canUpdate: false, canDelete: false }
         : {
             canRead: d.canRead,
             canCreate: d.canCreate,
             canUpdate: d.canUpdate,
-            canDelete: d.canDelete,
+            canDelete: d.role === 'RECEPTIONIST' ? false : d.canDelete,
           };
       // The guard prefers seeded per-user rows over the role row, so sync
       // every user of this role too — otherwise matrix toggles never apply.

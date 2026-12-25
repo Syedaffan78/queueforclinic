@@ -17,13 +17,14 @@ describe('verdict fixes', () => {
     expect(isTrackClosedView({ closed: false, nextOpening: null }, null, 0)).toBe(false);
   });
 
-  it('2 reception matrix: no Billing/Settings toggles, doctor-login note, server forces off', () => {
+  it('2 reception matrix: Settings hidden, delete locked off, Billing toggleable via single-source guard', () => {
     const page = read('src/app/(shell)/app/settings/page.tsx');
-    expect(page).toContain("selectedRole === 'RECEPTIONIST' && (m.key === 'OPD_BILLING' || m.key === 'SETTINGS')");
-    expect(page).toContain('Billing, Analytics, Settings and shift timings are Doctor login only');
+    expect(page).toContain("selectedRole === 'RECEPTIONIST' && m.key === 'SETTINGS'");
+    expect(page).toContain("selectedRole === 'RECEPTIONIST' && field === 'canDelete'");
+    expect(page).toContain('Analytics, Settings, shift timings, and delete actions are Doctor login only');
     const api = read('src/app/api/settings/route.ts');
-    expect(api).toContain('doctorOnlyForReception');
-    expect(api).toContain("d.moduleKey === 'OPD_BILLING' || d.moduleKey === 'SETTINGS'");
+    expect(api).toContain('isReceptionDoctorOnlyModule(d.role, d.moduleKey)');
+    expect(api).toContain("canDelete: d.role === 'RECEPTIONIST' ? false : d.canDelete");
     expect(api).toContain('{ canRead: false, canCreate: false, canUpdate: false, canDelete: false }');
   });
 

@@ -4,9 +4,10 @@ import { buildDefaultRolePermissions } from './domain';
 import { buildWelcomeEmailHtml } from './email';
 const read=(p:string)=>readFileSync(new URL(p,import.meta.url),'utf8');
 describe('separate Doctor/Reception logins',()=>{
- it('reception role only OPD queue',()=>{
+ it('reception role has OPD queue, patients, and scoped billing (no delete or settings)',()=>{
   const rows=buildDefaultRolePermissions('c1').filter(r=>r.role==='RECEPTIONIST'&&r.canRead);
-  expect(rows.map(r=>r.moduleKey)).toEqual(['OPD_QUEUE']);
+  expect(rows.map(r=>r.moduleKey)).toEqual(['OPD_QUEUE','PATIENT_MASTER','OPD_BILLING']);
+  expect(rows.every(r=>r.canDelete===false)).toBe(true);
  });
  it('sensitive APIs doctor-only, billing scoped, no PIN gate',()=>{
   for(const p of ['../app/api/analytics/route.ts','../app/api/settings/route.ts','../app/api/patients/route.ts']) expect(read(p)).toContain('requireDoctor');

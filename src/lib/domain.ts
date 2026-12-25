@@ -283,7 +283,7 @@ export function buildDefaultRolePermissions(clinicId: string) {
           canDelete: true,
         });
       } else if (role === 'RECEPTIONIST') {
-        const frontDesk = ['OPD_QUEUE'].includes(mod.key);
+        const frontDesk = ['OPD_QUEUE', 'PATIENT_MASTER', 'OPD_BILLING'].includes(mod.key);
         rows.push({
           clinicId,
           role,
