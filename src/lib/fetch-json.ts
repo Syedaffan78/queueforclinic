@@ -18,7 +18,7 @@ export function loginUrlFor401(pathname: string, search = ''): string {
 export function redirectToLoginOn401(status: number): boolean {
   if (status !== 401 || typeof window === 'undefined') return false;
   if (window.location.pathname.startsWith('/login')) return false;
-  window.location.assign(loginUrlFor401(window.location.pathname, window.location.search));
+  window.location.replace(loginUrlFor401(window.location.pathname, window.location.search));
   return true;
 }
 

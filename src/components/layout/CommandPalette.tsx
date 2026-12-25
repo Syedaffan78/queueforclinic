@@ -9,10 +9,10 @@ import {
   BarChart3,
   Building2,
   CreditCard,
+  Layers,
   LayoutGrid,
   Search,
   Settings,
-  Sparkles,
   Stethoscope,
   Users,
 } from 'lucide-react';
@@ -32,7 +32,7 @@ const ITEMS: Array<PaletteItem & { icon: typeof Activity }> = [
   { label: 'Patients', href: '/app/patients', moduleKey: 'PATIENT_MASTER', icon: Users },
   { label: 'Billing & Invoices', href: '/app/billing', moduleKey: 'OPD_BILLING', icon: CreditCard },
   { label: 'Analytics', href: '/app/analytics', moduleKey: 'OPD_QUEUE', icon: BarChart3 },
-  { label: 'Your Plan', href: '/app/plan', icon: Sparkles },
+  { label: 'Your Plan', href: '/app/plan', icon: Layers },
   { label: 'Settings', href: '/app/settings', moduleKey: 'SETTINGS', icon: Settings },
 ];
 

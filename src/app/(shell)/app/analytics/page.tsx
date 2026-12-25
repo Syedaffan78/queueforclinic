@@ -37,7 +37,7 @@ export default function AnalyticsPage() {
   const [days, setDays] = useState<7 | 14 | 30>(7);
   useQueueStream({ queryKey: ['clinic-analytics'] });
 
-  const { data, isLoading } = useQuery<AnalyticsResponse>({
+  const { data, isLoading, isError, error, refetch } = useQuery<AnalyticsResponse>({
     queryKey: ['clinic-analytics', days],
     queryFn: async () => {
       const res = await fetch(`/api/analytics?days=${days}`);
@@ -93,7 +93,7 @@ export default function AnalyticsPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {isLoading ? (
             Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-[12px]" />)
-          ) : (
+          ) : isError ? null : (
             <>
               <Card surface="sky">
                 <div className="flex items-center justify-between text-[13px] font-medium text-[var(--color-graphite)]">
@@ -138,7 +138,20 @@ export default function AnalyticsPage() {
           )}
         </div>
 
-        {!isLoading && (data?.summary.totalTokens ?? 0) === 0 ? (
+        {isError ? (
+          <Card surface="white" className="flex flex-wrap items-center justify-between gap-3 border-red-200 bg-red-50/60">
+            <p className="text-[14px] text-red-700">
+              {error instanceof Error ? error.message : 'Unable to load analytics.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="rounded-[6px] border border-red-200 bg-white px-3 py-1.5 text-[13px] font-medium text-red-700 hover:bg-red-50 cursor-pointer"
+            >
+              Retry
+            </button>
+          </Card>
+        ) : !isLoading && (data?.summary.totalTokens ?? 0) === 0 ? (
           <Card surface="white">
             <EmptyState
               icon={BarChart3}

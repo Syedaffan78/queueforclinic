@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Plus } from 'lucide-react';
+import { Check, Loader2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
@@ -150,7 +150,7 @@ export default function SettingsPage() {
                       key={r}
                       type="button"
                       onClick={() => setSelectedRole(r)}
-                      className={`rounded-[999px] px-3.5 py-1.5 text-[12px] font-medium cursor-pointer ${
+                      className={`rounded-[6px] px-3.5 py-1.5 text-[12px] font-medium cursor-pointer ${
                         selectedRole === r ? 'bg-[#0c0a08] text-white' : 'bg-[#f4f2f0] text-[#474747]'
                       }`}
                     >
@@ -216,8 +216,11 @@ export default function SettingsPage() {
           {/* Tab 2: Doctors */}
           <TabsContent value="doctors">
             <Card surface="white" className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-[20px] font-semibold">Doctors</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e7eb] pb-4">
+                <div>
+                  <h2 className="text-[18px] font-normal text-[#0c0a08]">Doctors</h2>
+                  <p className="text-[13px] text-[#6d6c6b]">Manage consultation fees used on new walk-in tokens and invoices.</p>
+                </div>
                 {false && (
                   <Button size="sm" onClick={() => setDocDialog(true)}>
                     <AnimatedIcon icon={Plus} className="h-4 w-4" />
@@ -228,33 +231,58 @@ export default function SettingsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
+                    <TableHead>Doctor</TableHead>
                     <TableHead>Specialty</TableHead>
                     <TableHead className="text-right">Avg Consult</TableHead>
-                    <TableHead>Consultation Fee (₹)</TableHead>
+                    <TableHead className="text-right">Consultation Fee</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {(data?.doctors ?? []).map((d) => (
                     <TableRow key={d.id}>
-                      <TableCell className="font-medium">{d.name}</TableCell>
-                      <TableCell className="text-[#6d6c6b]">{d.specialty}</TableCell>
-                      <TableCell className="text-right tabular-nums">{d.defaultMins} min</TableCell>
                       <TableCell>
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <Input
-                            type="number" inputMode="numeric" min={0} step={1}
-                            aria-label={`Consultation fee for ${d.name}`}
-                            className="w-28 min-w-0 tabular-nums"
-                            value={feeDraft[d.id] ?? String(d.consultationFee ?? 500)}
-                            onChange={(e) => setFeeDraft((p) => ({ ...p, [d.id]: e.target.value }))}
-                          />
-                          <Button size="sm" disabled={patch.isPending} onClick={() => {
-                            const fee = Number(feeDraft[d.id] ?? d.consultationFee);
-                            if (!Number.isInteger(fee) || fee < 0) { toast.error('Fee must be a whole number, 0 or more'); return; }
-                            patch.mutate({ kind: 'UPDATE_DOCTOR_FEE', doctorId: d.id, consultationFee: fee },
-                              { onSuccess: () => { toast.success(`Fee saved: ₹${fee}`); qc.invalidateQueries({ queryKey: ['queue'] }); } });
-                          }}>Save Fee</Button>
+                        <div className="text-[14px] font-normal text-[#0c0a08]">{d.name}</div>
+                      </TableCell>
+                      <TableCell className="text-[#6d6c6b]">{d.specialty}</TableCell>
+                      <TableCell className="text-right font-mono text-[13px] text-[#3f3d3b] tabular-nums">{d.defaultMins} min</TableCell>
+                      <TableCell>
+                        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+                          <div className="relative flex items-center">
+                            <span className="pointer-events-none absolute left-3 text-[13px] text-[#6d6c6b]">₹</span>
+                            <Input
+                              type="number"
+                              inputMode="numeric"
+                              min={0}
+                              step={1}
+                              aria-label={`Consultation fee for ${d.name}`}
+                              className="h-9 w-28 min-w-0 rounded-[8px] pl-7 font-mono tabular-nums"
+                              value={feeDraft[d.id] ?? String(d.consultationFee ?? 500)}
+                              onChange={(e) => setFeeDraft((p) => ({ ...p, [d.id]: e.target.value }))}
+                            />
+                          </div>
+                          <Button
+                            size="sm"
+                            disabled={patch.isPending || !isClinicAdmin}
+                            onClick={() => {
+                              const fee = Number(feeDraft[d.id] ?? d.consultationFee);
+                              if (!Number.isInteger(fee) || fee < 0) {
+                                toast.error('Fee must be a whole number, 0 or more');
+                                return;
+                              }
+                              patch.mutate(
+                                { kind: 'UPDATE_DOCTOR_FEE', doctorId: d.id, consultationFee: fee },
+                                {
+                                  onSuccess: () => {
+                                    toast.success(`Fee saved: ₹${fee}`);
+                                    qc.invalidateQueries({ queryKey: ['queue'] });
+                                  },
+                                }
+                              );
+                            }}
+                          >
+                            {patch.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                            Save Fee
+                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -266,9 +294,12 @@ export default function SettingsPage() {
 
           {/* Tab 3: Staff */}
           <TabsContent value="staff">
-            <Card surface="white" className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-[20px] font-semibold">Reception Login</h2><p className="text-sm text-[#6d6c6b]">Change receptionist Gmail when staff leaves. Old login stops immediately, new Gmail gets password mail.</p>
+            <Card surface="white" className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e7eb] pb-4">
+                <div>
+                  <h2 className="text-[18px] font-normal text-[#0c0a08]">Staff Directory</h2>
+                  <p className="text-[13px] text-[#6d6c6b]">Active clinic logins for doctors and front-desk reception.</p>
+                </div>
                 {false && (
                   <Button size="sm" onClick={() => setStaffDialog(true)}>
                     <AnimatedIcon icon={Plus} className="h-4 w-4" />
@@ -281,36 +312,89 @@ export default function SettingsPage() {
                   <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Email</TableHead>
-                    <TableHead>Role</TableHead>
+                    <TableHead className="text-right">Role</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {(data?.staff ?? []).map((s) => (
                     <TableRow key={s.id}>
-                      <TableCell className="font-medium">{s.name}</TableCell>
-                      <TableCell className="text-[#6d6c6b]">{s.email}</TableCell>
-                      <TableCell><Badge variant="neutral">{s.role}</Badge></TableCell>
+                      <TableCell className="text-[14px] font-normal text-[#0c0a08]">{s.name}</TableCell>
+                      <TableCell className="font-mono text-[13px] text-[#6d6c6b]">{s.email}</TableCell>
+                      <TableCell className="text-right">
+                        <Badge variant={s.role === 'DOCTOR' ? 'dark' : 'neutral'}>{s.role}</Badge>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
-              <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(e)=>{e.preventDefault(); patch.mutate({kind:'CHANGE_RECEPTION_EMAIL',...receptionForm},{onSuccess:()=>{toast.success('Reception login changed. Password mail sent.'); setReceptionForm({name:'',email:''});}});}}>
-                <Input placeholder="New receptionist name" value={receptionForm.name} onChange={(e)=>setReceptionForm({...receptionForm,name:e.target.value})} required />
-                <Input placeholder="New reception Gmail" type="email" value={receptionForm.email} onChange={(e)=>setReceptionForm({...receptionForm,email:e.target.value})} required />
-                <Button type="submit" disabled={patch.isPending}>{patch.isPending?'Changing…':'Change Reception Login'}</Button>
-              </form>
+
+              <div className="rounded-[12px] border border-[#e5e7eb] bg-[#f4f2f0] p-4 sm:p-5">
+                <div className="mb-4">
+                  <h3 className="text-[15px] font-normal text-[#0c0a08]">Change Reception Login</h3>
+                  <p className="mt-0.5 text-[13px] text-[#6d6c6b]">
+                    Replace the receptionist Gmail when staff changes. The previous login stops immediately and the new Gmail receives a password email.
+                  </p>
+                </div>
+                <form
+                  className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto] lg:items-end"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    patch.mutate(
+                      { kind: 'CHANGE_RECEPTION_EMAIL', ...receptionForm },
+                      {
+                        onSuccess: () => {
+                          toast.success('Reception login changed. Password mail sent.');
+                          setReceptionForm({ name: '', email: '' });
+                        },
+                      }
+                    );
+                  }}
+                >
+                  <div>
+                    <label htmlFor="reception-name" className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+                      New Receptionist Name
+                    </label>
+                    <Input
+                      id="reception-name"
+                      className="bg-white"
+                      placeholder="Full name"
+                      value={receptionForm.name}
+                      onChange={(e) => setReceptionForm({ ...receptionForm, name: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="reception-email" className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+                      New Reception Gmail
+                    </label>
+                    <Input
+                      id="reception-email"
+                      className="bg-white"
+                      placeholder="reception@gmail.com"
+                      type="email"
+                      value={receptionForm.email}
+                      onChange={(e) => setReceptionForm({ ...receptionForm, email: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <Button type="submit" className="sm:col-span-2 lg:col-span-1" disabled={patch.isPending || !isClinicAdmin}>
+                    {patch.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {patch.isPending ? 'Updating…' : 'Change Login'}
+                  </Button>
+                </form>
+              </div>
             </Card>
           </TabsContent>
 
           {/* Tab 4: Clinic Profile */}
           <TabsContent value="clinic">
-            <Card surface="white" className="max-w-lg space-y-4">
-              <div>
-                <h2 className="text-[20px] font-semibold">Clinic Profile</h2>
-                <p className="text-[13px] text-[#6d6c6b]">Updates appear on patient trackers and PDF invoices.</p>
+            <Card surface="white" className="max-w-3xl space-y-5">
+              <div className="border-b border-[#e5e7eb] pb-4">
+                <h2 className="text-[18px] font-normal text-[#0c0a08]">Clinic Profile</h2>
+                <p className="mt-0.5 text-[13px] text-[#6d6c6b]">Updates appear on patient trackers and PDF invoices.</p>
               </div>
               <form
-                className="space-y-3"
+                className="space-y-5"
                 onChange={() => setProfileSaved(false)}
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -338,52 +422,65 @@ export default function SettingsPage() {
                   );
                 }}
               >
-                <div>
-                  <label htmlFor="clinic-name" className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">Hospital / Clinic Name</label>
-                  <Input id="clinic-name" value={clinicForm.name} onChange={(e) => setClinicForm({ ...clinicForm, name: e.target.value })} required />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="clinic-name" className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+                      Hospital / Clinic Name
+                    </label>
+                    <Input id="clinic-name" value={clinicForm.name} onChange={(e) => setClinicForm({ ...clinicForm, name: e.target.value })} required />
+                  </div>
+                  <div>
+                    <label htmlFor="clinic-phone" className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+                      WhatsApp Number (10 digits)
+                    </label>
+                    <Input
+                      id="clinic-phone"
+                      type="tel"
+                      inputMode="numeric"
+                      pattern="[6-9][0-9]{9}"
+                      maxLength={10}
+                      value={clinicForm.phone}
+                      aria-invalid={(clinicForm.phone.length === 10 && !isValidPhone10(clinicForm.phone)) || undefined}
+                      onChange={(e) => setClinicForm({ ...clinicForm, phone: capPhoneInput(e.target.value) })}
+                      placeholder="9845077880"
+                      className="font-mono tabular-nums"
+                    />
+                    {clinicForm.phone.length > 0 && clinicForm.phone.length < 10 && (
+                      <p className="mt-1 text-[12px] text-[#6d6c6b]">
+                        Enter all 10 digits ({10 - clinicForm.phone.length} remaining)
+                      </p>
+                    )}
+                    {clinicForm.phone.length === 10 && !isValidPhone10(clinicForm.phone) && (
+                      <p role="alert" className="mt-1 text-[12px] text-[#c93426]">
+                        Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label htmlFor="clinic-upi" className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+                      UPI ID (Optional)
+                    </label>
+                    <Input id="clinic-upi" value={clinicForm.upiId} onChange={(e) => setClinicForm({ ...clinicForm, upiId: e.target.value.trim() })} placeholder="clinic@okaxis" />
+                  </div>
+                  <div>
+                    <label htmlFor="clinic-hours" className="mb-1.5 block font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+                      OPD Hours
+                    </label>
+                    <Input id="clinic-hours" value={clinicForm.opdHours} onChange={(e) => setClinicForm({ ...clinicForm, opdHours: e.target.value })} placeholder="9:00 AM – 8:00 PM" />
+                  </div>
                 </div>
-                <div>
-                  <label htmlFor="clinic-phone" className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">WhatsApp Number (10 digits, starts 6-9)</label>
-                  <Input
-                    id="clinic-phone"
-                    type="tel"
-                    inputMode="numeric"
-                    pattern="[6-9][0-9]{9}"
-                    maxLength={10}
-                    value={clinicForm.phone}
-                    aria-invalid={clinicForm.phone.length === 10 && !isValidPhone10(clinicForm.phone) || undefined}
-                    onChange={(e) => setClinicForm({ ...clinicForm, phone: capPhoneInput(e.target.value) })}
-                    placeholder="9845077880"
-                    className="font-mono tabular-nums"
-                  />
-                  {clinicForm.phone.length > 0 && clinicForm.phone.length < 10 && (
-                    <p className="mt-1 text-[12px] text-[#6d6c6b]">
-                      Enter all 10 digits ({10 - clinicForm.phone.length} remaining)
-                    </p>
-                  )}
-                  {clinicForm.phone.length === 10 && !isValidPhone10(clinicForm.phone) && (
-                    <p role="alert" className="mt-1 text-[12px] font-medium text-[#c93426]">
-                      Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <label htmlFor="clinic-upi" className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">UPI ID (optional)</label>
-                  <Input id="clinic-upi" value={clinicForm.upiId} onChange={(e) => setClinicForm({ ...clinicForm, upiId: e.target.value.trim() })} placeholder="clinic@okaxis" />
-                </div>
-                <div>
-                  <label htmlFor="clinic-hours" className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">OPD Hours</label>
-                  <Input id="clinic-hours" value={clinicForm.opdHours} onChange={(e) => setClinicForm({ ...clinicForm, opdHours: e.target.value })} />
-                </div>
-                <div className="flex items-center gap-3 pt-1">
+                <div className="flex items-center justify-between gap-3 border-t border-[#e5e7eb] pt-4">
+                  <div className="min-h-[20px]">
+                    {profileSaved && (
+                      <span className="inline-flex items-center gap-1.5 text-[13px] text-[#0c0a08]">
+                        <Check className="h-4 w-4 text-[#0c0a08]" strokeWidth={1.8} /> Profile saved
+                      </span>
+                    )}
+                  </div>
                   <Button type="submit" disabled={patch.isPending || !isClinicAdmin}>
+                    {patch.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
                     {patch.isPending ? 'Saving…' : 'Save Profile'}
                   </Button>
-                  {profileSaved && (
-                    <span className="inline-flex items-center gap-1 text-[13px] font-medium text-emerald-700">
-                      <Check className="h-4 w-4" /> Saved
-                    </span>
-                  )}
                 </div>
               </form>
             </Card>

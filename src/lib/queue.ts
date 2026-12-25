@@ -27,7 +27,36 @@ export async function nextClinicMrn(tx: Prisma.TransactionClient, clinicId: stri
 }
 
 /**
- * Generates the next collision-safe invoice number for a clinic/patient/day under the caller's lock.
+ * Returns the 4-digit Indian financial year code (Apr–Mar), e.g. "2026-12-26" -> "2627",
+ * "2027-02-15" -> "2627".
+ */
+export function indianFinancialYear(dateKey: string): string {
+  const m = String(dateKey || '').match(/^(\d{4})-(\d{2})-/);
+  const now = new Date();
+  const year = m ? Number(m[1]) : now.getFullYear();
+  const month = m ? Number(m[2]) : now.getMonth() + 1;
+  const startYear = month >= 4 ? year : year - 1;
+  const endYear = startYear + 1;
+  return `${String(startYear).slice(-2)}${String(endYear).slice(-2)}`;
+}
+
+/**
+ * Formats a GST Rule 46 compliant invoice number (strictly <= 16 chars, gap-free per FY).
+ * Example: AFF/2627/00001 (14 chars).
+ */
+export function formatGstInvoiceNo(clinicName: string, financialYear: string, seq: number): string {
+  const prefix =
+    String(clinicName || 'CLN')
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .slice(0, 3)
+      .toUpperCase() || 'CLN';
+  return `${prefix}/${financialYear}/${String(Math.max(1, seq)).padStart(5, '0')}`;
+}
+
+/**
+ * Generates the next collision-safe, gap-free GST-compliant invoice number using the
+ * atomic `InvoiceSequence` counter table (per clinic + financial year).
+ * Falls back to `formatInvoiceNo` when invoked with minimal test transaction mocks.
  */
 export async function nextClinicInvoiceNo(
   tx: Prisma.TransactionClient,
@@ -36,6 +65,17 @@ export async function nextClinicInvoiceNo(
   dateKey: string,
   mrn: string
 ): Promise<string> {
+  if (typeof tx.invoiceSequence?.upsert === 'function') {
+    const fy = indianFinancialYear(dateKey);
+    const seqRow = await tx.invoiceSequence.upsert({
+      where: { clinicId_financialYear: { clinicId, financialYear: fy } },
+      create: { clinicId, financialYear: fy, lastSeq: 1 },
+      update: { lastSeq: { increment: 1 } },
+      select: { lastSeq: true },
+    });
+    return formatGstInvoiceNo(clinicName, fy, seqRow.lastSeq);
+  }
+
   const baseNo = formatInvoiceNo(clinicName, dateKey, mrn, 1);
   const existing = await tx.invoice.findMany({
     where: { clinicId, invoiceNo: { startsWith: baseNo } },

@@ -522,6 +522,34 @@ export async function PATCH(req: NextRequest) {
         ? await db.clinic.update({ where: { id: d.clinicId }, data: updateData })
         : clinic;
 
+    // Keep ClinicModule rows strictly in sync whenever Super Admin changes a plan
+    if (d.plan) {
+      const ent = PLAN_ENTITLEMENTS[d.plan];
+      const defaultSet = new Set(ent.defaultModules);
+      const allModuleKeys: ModuleKey[] = [
+        'OPD_QUEUE',
+        'PATIENT_MASTER',
+        'OPD_BILLING',
+        'WHATSAPP_QR',
+        'SETTINGS',
+      ];
+      await Promise.all(
+        allModuleKeys.map((moduleKey) =>
+          db.clinicModule.upsert({
+            where: { clinicId_moduleKey: { clinicId: clinic.id, moduleKey } },
+            create: {
+              clinicId: clinic.id,
+              moduleKey,
+              enabled: defaultSet.has(moduleKey),
+            },
+            update: {
+              enabled: defaultSet.has(moduleKey),
+            },
+          })
+        )
+      );
+    }
+
     await db.auditLog.create({
       data: {
         clinicId: d.clinicId,

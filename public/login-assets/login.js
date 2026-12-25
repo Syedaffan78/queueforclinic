@@ -18,6 +18,7 @@
     forgotBtn: $('forgot'), backBtn: $('back-to-signin'), forgotEmail: $('forgot-email'),
     sendCode: $('send-code'), resetFields: $('reset-fields'), resetCode: $('reset-code'),
     resetPassword: $('reset-password'), doReset: $('do-reset'),
+    resetToggle: $('reset-pw-toggle'), resetEyeOn: $('reset-eye-on'), resetEyeOff: $('reset-eye-off'),
     forgotStatus: $('forgot-status'), forgotError: $('forgot-error'),
     overlay: $('overlay'), overlayName: $('overlay-name'), overlayLogo: $('overlay-logo')
   };
@@ -76,6 +77,16 @@
     el.toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
   });
 
+  if (el.resetToggle) {
+    el.resetToggle.addEventListener('click', function () {
+      var show = el.resetPassword.type === 'password';
+      el.resetPassword.type = show ? 'text' : 'password';
+      el.resetEyeOn.hidden = show;
+      el.resetEyeOff.hidden = !show;
+      el.resetToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
+  }
+
   el.form.addEventListener('submit', function (event) {
     event.preventDefault();
     if (busy) return;
@@ -120,7 +131,7 @@
               ? callbackUrl
               : isSuper ? '/superadmin' : '/app/dashboard';
             el.overlay.hidden = false;
-            window.setTimeout(function () { window.location.assign(target); }, reduced ? 0 : 420);
+            window.setTimeout(function () { window.location.replace(target); }, reduced ? 0 : 420);
           });
       })
       .catch(function () {
@@ -130,7 +141,21 @@
   });
 
   // Forgot password: same two steps as the in-app form, same API.
+  var savedTitle = el.title.textContent;
+  var savedSubtitle = el.subtitle.textContent;
   function showForgot(on) {
+    showError('');
+    if (on) {
+      savedTitle = el.title.textContent;
+      savedSubtitle = el.subtitle.textContent;
+      el.title.textContent = 'Reset your password';
+      el.subtitle.textContent = 'We will send a 6-digit code to your email';
+    } else {
+      el.title.textContent = savedTitle;
+      el.subtitle.textContent = savedSubtitle;
+      forgotMessage(el.forgotError, '');
+      forgotMessage(el.forgotStatus, '');
+    }
     el.signinView.hidden = on;
     el.forgotView.hidden = !on;
     if (on) { el.forgotEmail.value = el.email.value.trim(); syncSend(); el.forgotEmail.focus(); }

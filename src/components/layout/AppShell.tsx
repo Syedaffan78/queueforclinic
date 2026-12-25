@@ -14,18 +14,20 @@ import {
   Command as CommandIcon,
   CreditCard,
   KeyRound,
+  Layers,
   LayoutGrid,
+  Loader2,
   LogOut,
   Menu,
   PanelLeftClose,
-  PanelLeftOpen,
+  PauseCircle,
   Power,
   Settings,
-  Sparkles,
+  ShieldCheck,
   Stethoscope,
   Users,
 } from 'lucide-react';
-import { AnimatedIcon, AnimatedIconSwap } from '@/components/ui/animated-icon';
+import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { QLogo } from '@/components/ui/q-logo';
@@ -46,7 +48,7 @@ const NAV_LINKS = [
   { href: '/app/patients', label: 'Patients', moduleKey: 'PATIENT_MASTER', icon: Users },
   { href: '/app/billing', label: 'Billing', moduleKey: 'OPD_BILLING', icon: CreditCard },
   { href: '/app/analytics', label: 'Analytics', moduleKey: 'OPD_QUEUE', icon: BarChart3 },
-  { href: '/app/plan', label: 'Your Plan', moduleKey: null, icon: Sparkles },
+  { href: '/app/plan', label: 'Your Plan', moduleKey: null, icon: Layers },
   { href: '/app/settings', label: 'Settings', moduleKey: 'SETTINGS', icon: Settings },
   { href: '/app/change-password', label: 'Change Password', moduleKey: null, icon: KeyRound },
 ];
@@ -54,6 +56,7 @@ const NAV_LINKS = [
 const SUPERADMIN_LINKS = [
   { href: '/superadmin', label: 'Hospitals', icon: Building2, exact: true },
   { href: '/superadmin/action-required', label: 'Action Required', icon: AlertTriangle, exact: false },
+  { href: '/superadmin/admins', label: 'Admins', icon: ShieldCheck, exact: false },
 ];
 
 function roleLabel(role?: string | null) {
@@ -62,19 +65,39 @@ function roleLabel(role?: string | null) {
   return 'Reception Desk';
 }
 
+// Persists sidebar collapsed state across page-level AppShell remounts during
+// client navigation so the sidebar never flashes expanded → collapsed.
+let lastSidebarCollapsed: boolean | null = null;
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const qc = useQueryClient();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState<boolean>(() => lastSidebarCollapsed ?? false);
+  const [animateWidth, setAnimateWidth] = useState(false);
   const [opdPromptOpen, setOpdPromptOpen] = useState(false);
+  const [expiryPopupOpen, setExpiryPopupOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   const { data, isSuperAdmin, isDoctor, can, canAccessPage } = usePermissions();
 
   const canViewOpdStatus = !isSuperAdmin && can('OPD_QUEUE', 'canRead');
-  const canToggleOpd = !isSuperAdmin && !isDoctor && can('OPD_QUEUE', 'canUpdate');
+  const canToggleOpd = !isSuperAdmin && can('OPD_QUEUE', 'canUpdate');
   const opdBookingOpen = data?.clinic?.opdBookingOpen ?? true;
   const renewal = !isSuperAdmin && data?.clinic ? renewalNotice(data.clinic) : null;
+  const isSuspended = !isSuperAdmin && data?.clinic?.status === 'SUSPENDED';
+  const daysRemaining =
+    !isSuperAdmin && data?.clinic?.renewsAt
+      ? Math.max(0, Math.ceil((new Date(data.clinic.renewsAt).getTime() - Date.now()) / 86_400_000))
+      : null;
+  const isExpiringWithin3Days =
+    !isSuperAdmin && !isSuspended && daysRemaining !== null && daysRemaining <= 3;
+  const supportHref = `mailto:hello@tasweekind.com?subject=${encodeURIComponent(
+    `Reactivate clinic workspace — ${data?.clinic?.name ?? 'clinic'}`
+  )}&body=${encodeURIComponent(
+    `Hello QueueForClinic team, please help reactivate our clinic workspace (${data?.clinic?.name ?? ''}).`
+  )}`;
   const visibleLinks = NAV_LINKS.filter((l) => canAccessPage(l.href));
 
   const toggleOpdMutation = useMutation({
@@ -118,9 +141,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [canToggleOpd, data?.clinic]);
 
   useEffect(() => {
+    if (!isExpiringWithin3Days) {
+      setExpiryPopupOpen(false);
+      return;
+    }
     try {
-      const saved = localStorage.getItem('qf_sidebar_collapsed');
-      if (saved === '1') setCollapsed(true);
+      const key = `qf_expiry_popup_${data?.clinic?.slug ?? 'clinic'}_${daysRemaining}`;
+      if (!sessionStorage.getItem(key)) setExpiryPopupOpen(true);
+    } catch {
+      setExpiryPopupOpen(true);
+    }
+  }, [isExpiringWithin3Days, data?.clinic?.slug, daysRemaining]);
+
+  const dismissExpiryPopup = () => {
+    try {
+      const key = `qf_expiry_popup_${data?.clinic?.slug ?? 'clinic'}_${daysRemaining}`;
+      sessionStorage.setItem(key, '1');
+    } catch {
+      // ignore
+    }
+    setExpiryPopupOpen(false);
+  };
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('qf_sidebar_collapsed') === '1';
+      lastSidebarCollapsed = saved;
+      setCollapsed((prev) => (prev === saved ? prev : saved));
     } catch {
       // ignore
     }
@@ -137,8 +184,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleCollapse = () => {
+    setAnimateWidth(true);
     setCollapsed((prev) => {
       const next = !prev;
+      lastSidebarCollapsed = next;
       try {
         localStorage.setItem('qf_sidebar_collapsed', next ? '1' : '0');
       } catch {
@@ -151,6 +200,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const brandName = isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic';
   const brandHref = isSuperAdmin ? '/superadmin' : '/app/dashboard';
 
+  // Use redirect:false so localhost stays on localhost instead of bouncing to
+  // AUTH_URL (production). Clearing the query cache prevents stale data flashing.
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut({ redirect: false });
+      qc.clear();
+      window.location.replace('/login');
+    } catch {
+      setSigningOut(false);
+      toast.error('Could not sign out. Please try again.');
+    }
+  };
+
   return (
     <div className="flex min-h-dvh bg-[#f4f2f0] text-[#0c0a08]">
       <CommandPalette />
@@ -158,59 +221,64 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Left Sidebar */}
       <aside
         className={cn(
-          'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-[#e5e7eb] bg-white transition-[width] duration-200 ease-out md:flex',
+          'sticky top-0 z-40 hidden h-dvh shrink-0 flex-col border-r border-[#e5e7eb] bg-white md:flex',
+          animateWidth && 'transition-[width] duration-200 ease-out',
           collapsed ? 'w-[68px]' : 'w-[244px]'
         )}
       >
-        {/* Brand Header — vertical stack when collapsed so logo & toggle never collide */}
+        {/* Brand Header — clicking QLogo expands when collapsed (no extra icon) */}
         <div
           className={cn(
             'border-b border-[#e5e7eb]',
             collapsed
-              ? 'flex flex-col items-center gap-2 px-2 py-3'
+              ? 'flex h-16 items-center justify-center px-2'
               : 'flex h-16 items-center justify-between gap-2 px-4'
           )}
         >
-          <Link
-            href={brandHref}
-            title={brandName}
-            className={cn(
-              'flex min-w-0 items-center gap-2.5 text-[14px] font-normal tracking-[-0.01em] text-[#0c0a08]',
-              collapsed && 'justify-center'
-            )}
-          >
-            <QLogo className="h-7 w-7 shrink-0" />
-            {!collapsed && (
-              <span className="min-w-0">
-                <span className="block truncate leading-tight">{brandName}</span>
-                {isSuperAdmin ? (
-                  <span className="block text-[11px] font-normal text-[#6d6c6b] leading-tight">
-                    Super Admin
-                  </span>
-                ) : (
-                  data?.clinic?.plan && (
+          {collapsed ? (
+            <button
+              type="button"
+              onClick={toggleCollapse}
+              aria-label="Expand sidebar"
+              title="Expand sidebar"
+              className="flex h-10 w-10 items-center justify-center rounded-[8px] transition-colors hover:bg-[#f4f2f0] cursor-pointer"
+            >
+              <QLogo className="h-7 w-7 shrink-0" />
+            </button>
+          ) : (
+            <>
+              <Link
+                href={brandHref}
+                title={brandName}
+                className="flex min-w-0 items-center gap-2.5 text-[14px] font-normal tracking-[-0.01em] text-[#0c0a08]"
+              >
+                <QLogo className="h-7 w-7 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block truncate leading-tight">{brandName}</span>
+                  {isSuperAdmin ? (
                     <span className="block text-[11px] font-normal text-[#6d6c6b] leading-tight">
-                      {planLabel(data.clinic.plan)} plan
+                      Super Admin
                     </span>
-                  )
-                )}
-              </span>
-            )}
-          </Link>
-          <button
-            type="button"
-            onClick={toggleCollapse}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[#6d6c6b] transition-colors hover:bg-[#f4f2f0] hover:text-[#0c0a08] cursor-pointer"
-          >
-            <AnimatedIconSwap
-              active={collapsed}
-              iconA={PanelLeftClose}
-              iconB={PanelLeftOpen}
-              className="h-4 w-4"
-            />
-          </button>
+                  ) : (
+                    data?.clinic?.plan && (
+                      <span className="block text-[11px] font-normal text-[#6d6c6b] leading-tight">
+                        {planLabel(data.clinic.plan)} plan
+                      </span>
+                    )
+                  )}
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={toggleCollapse}
+                aria-label="Collapse sidebar"
+                title="Collapse sidebar"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[#6d6c6b] transition-colors hover:bg-[#f4f2f0] hover:text-[#0c0a08] cursor-pointer"
+              >
+                <PanelLeftClose className="h-4 w-4" strokeWidth={1.6} />
+              </button>
+            </>
+          )}
         </div>
 
         {/* Quick Command Search */}
@@ -232,8 +300,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        {/* Sidebar Navigation Links — Ramp editorial monochrome + #e4f222 active state */}
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Sidebar Navigation">
+        {/* Sidebar Navigation Links — Ramp editorial monochrome + #e4f222 active state + floating tooltips */}
+        <nav
+          className={cn(
+            'flex-1 space-y-1 px-3 py-4',
+            collapsed ? 'overflow-visible' : 'overflow-y-auto'
+          )}
+          aria-label="Sidebar Navigation"
+        >
           {isSuperAdmin
             ? SUPERADMIN_LINKS.map((item) => {
                 const active = item.exact
@@ -243,9 +317,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    title={item.label}
+                    aria-label={item.label}
                     className={cn(
-                      'group flex h-9 items-center gap-2.5 rounded-[6px] px-3 text-[13px] font-normal transition-colors',
+                      'group relative flex h-9 items-center gap-2.5 rounded-[6px] px-3 text-[13px] font-normal transition-colors',
                       active
                         ? 'bg-[#e4f222] text-[#0c0a08]'
                         : 'text-[#6d6c6b] hover:bg-[#f4f2f0] hover:text-[#0c0a08]',
@@ -257,6 +331,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       className={cn('h-4 w-4', active ? 'text-[#0c0a08]' : 'text-[#6d6c6b] group-hover:text-[#0c0a08]')}
                     />
                     {!collapsed && <span className="truncate">{item.label}</span>}
+                    {collapsed && (
+                      <span
+                        role="tooltip"
+                        className="pointer-events-none invisible absolute left-[calc(100%+12px)] top-1/2 z-[60] -translate-y-1/2 -translate-x-1 whitespace-nowrap rounded-[6px] bg-[#1a1919] px-2.5 py-1.5 text-[12px] font-normal text-white opacity-0 shadow-[0_8px_20px_-6px_rgba(12,10,8,0.35)] transition-[opacity,transform,visibility] duration-150 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:visible group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="absolute -left-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 bg-[#1a1919]"
+                        />
+                        {item.label}
+                      </span>
+                    )}
                   </Link>
                 );
               })
@@ -266,9 +352,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={l.href}
                     href={l.href}
-                    title={l.label}
+                    aria-label={l.label}
                     className={cn(
-                      'group flex h-9 items-center gap-2.5 rounded-[6px] px-3 text-[13px] font-normal transition-colors',
+                      'group relative flex h-9 items-center gap-2.5 rounded-[6px] px-3 text-[13px] font-normal transition-colors',
                       active
                         ? 'bg-[#e4f222] text-[#0c0a08]'
                         : 'text-[#6d6c6b] hover:bg-[#f4f2f0] hover:text-[#0c0a08]',
@@ -280,6 +366,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       className={cn('h-4 w-4', active ? 'text-[#0c0a08]' : 'text-[#6d6c6b] group-hover:text-[#0c0a08]')}
                     />
                     {!collapsed && <span className="truncate">{l.label}</span>}
+                    {collapsed && (
+                      <span
+                        role="tooltip"
+                        className="pointer-events-none invisible absolute left-[calc(100%+12px)] top-1/2 z-[60] -translate-y-1/2 -translate-x-1 whitespace-nowrap rounded-[6px] bg-[#1a1919] px-2.5 py-1.5 text-[12px] font-normal text-white opacity-0 shadow-[0_8px_20px_-6px_rgba(12,10,8,0.35)] transition-[opacity,transform,visibility] duration-150 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:visible group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="absolute -left-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 bg-[#1a1919]"
+                        />
+                        {l.label}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
@@ -290,48 +388,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {canViewOpdStatus && (
             <div
               className={cn(
-                'flex items-center justify-between rounded-[12px] border px-3 py-2 transition-colors',
-                opdBookingOpen
-                  ? 'border-[#16ca2e]/25 bg-[#16ca2e]/5'
-                  : 'border-[#ffa64d]/35 bg-[#ffa64d]/10',
-                collapsed && 'justify-center px-1.5'
+                'flex items-center justify-between gap-2.5 rounded-[10px] border border-[#e5e7eb] bg-white px-3 py-2.5',
+                collapsed && 'justify-center px-0'
               )}
-              title={
-                canToggleOpd
-                  ? opdBookingOpen
-                    ? 'OPD Booking is Open'
-                    : 'OPD Booking is Paused'
-                  : `OPD Booking is ${opdBookingOpen ? 'Open' : 'Paused'}`
-              }
+              title={`OPD booking: ${opdBookingOpen ? 'Open' : 'Paused'}`}
             >
-              {!collapsed && (
-                <div className="min-w-0">
-                  <div className="text-[12px] font-normal text-[#0c0a08]">OPD booking</div>
-                  <div
+              {collapsed ? (
+                <button
+                  type="button"
+                  disabled={!canToggleOpd || toggleOpdMutation.isPending}
+                  aria-label={opdBookingOpen ? 'OPD Booking Open — click to pause' : 'OPD Booking Paused — click to open'}
+                  onClick={() => canToggleOpd && toggleOpdMutation.mutate(!opdBookingOpen)}
+                  className="flex h-7 w-7 items-center justify-center rounded-[6px] hover:bg-[#f4f2f0] disabled:cursor-default cursor-pointer"
+                >
+                  <span
                     className={cn(
-                      'text-[11px] font-medium',
-                      opdBookingOpen ? 'text-[#127a21]' : 'text-[#9a5206]'
+                      'h-2.5 w-2.5 rounded-full',
+                      opdBookingOpen ? 'bg-[#15803d]' : 'bg-[#6d6c6b]'
                     )}
-                  >
-                    {opdBookingOpen ? 'Live & accepting' : 'Paused'}
-                  </div>
-                </div>
-              )}
-              {canToggleOpd ? (
-                <Switch
-                  aria-label="Toggle OPD Booking"
-                  checked={opdBookingOpen}
-                  disabled={toggleOpdMutation.isPending}
-                  onCheckedChange={(checked) => toggleOpdMutation.mutate(checked)}
-                />
+                  />
+                </button>
               ) : (
-                <span
-                  aria-label={opdBookingOpen ? 'OPD Booking Live' : 'OPD Booking Paused'}
-                  className={cn(
-                    'h-2.5 w-2.5 shrink-0 rounded-full',
-                    opdBookingOpen ? 'bg-[#16ca2e]' : 'bg-[#ffa64d]'
-                  )}
-                />
+                <>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[12px] font-normal text-[#0c0a08]">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'h-2 w-2 shrink-0 rounded-full',
+                          opdBookingOpen ? 'bg-[#15803d]' : 'bg-[#6d6c6b]'
+                        )}
+                      />
+                      <span className="truncate">OPD booking</span>
+                    </div>
+                    <p className="mt-0.5 pl-3.5 font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+                      {opdBookingOpen ? 'Open' : 'Paused'}
+                    </p>
+                  </div>
+                  {canToggleOpd ? (
+                    <Switch
+                      aria-label="Toggle OPD Booking"
+                      checked={opdBookingOpen}
+                      disabled={toggleOpdMutation.isPending}
+                      onCheckedChange={(checked) => toggleOpdMutation.mutate(checked)}
+                    />
+                  ) : null}
+                </>
               )}
             </div>
           )}
@@ -356,15 +458,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <button
             type="button"
-            onClick={() => signOut({ callbackUrl: '/login' })}
-            title="Sign out"
+            onClick={() => setLogoutOpen(true)}
+            aria-label="Sign out"
             className={cn(
-              'group flex h-9 w-full items-center gap-2.5 rounded-[6px] border border-[#e5e7eb] bg-white px-3 text-[13px] font-normal text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] cursor-pointer',
+              'group relative flex h-9 w-full items-center gap-2.5 rounded-[6px] border border-[#e5e7eb] bg-white px-3 text-[13px] font-normal text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] cursor-pointer',
               collapsed && 'justify-center px-0'
             )}
           >
             <AnimatedIcon icon={LogOut} className="h-4 w-4 text-[#6d6c6b] group-hover:text-[#0c0a08]" />
             {!collapsed && <span>Sign out</span>}
+            {collapsed && (
+              <span
+                role="tooltip"
+                className="pointer-events-none invisible absolute left-[calc(100%+12px)] top-1/2 z-50 -translate-y-1/2 -translate-x-1 whitespace-nowrap rounded-[6px] bg-[#1a1919] px-2.5 py-1.5 text-[12px] font-normal text-white opacity-0 shadow-[0_8px_20px_-6px_rgba(12,10,8,0.35)] transition-[opacity,transform,visibility] duration-150 group-hover:visible group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:visible group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute -left-1 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 bg-[#1a1919]"
+                />
+                Sign out
+              </span>
+            )}
           </button>
         </div>
       </aside>
@@ -395,7 +509,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             variant="subtle"
             size="sm"
             className="shrink-0"
-            onClick={() => signOut({ callbackUrl: '/login' })}
+            onClick={() => setLogoutOpen(true)}
           >
             <LogOut className="h-3.5 w-3.5" strokeWidth={1.6} />
             <span>Sign out</span>
@@ -403,14 +517,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-          <SheetContent className="max-w-xs">
+          <SheetContent side="left" className="w-[min(84vw,288px)] max-w-none">
             <SheetHeader>
               <SheetTitle className="flex min-w-0 items-center gap-2 pr-8">
                 <QLogo className="h-6 w-6 shrink-0" />
                 <span className="min-w-0 truncate">{brandName}</span>
               </SheetTitle>
             </SheetHeader>
-            <nav className="flex flex-col gap-1" aria-label="Mobile Navigation">
+            <nav className="flex flex-1 flex-col gap-1" aria-label="Mobile Navigation">
               {isSuperAdmin
                 ? SUPERADMIN_LINKS.map((item) => {
                     const active = item.exact
@@ -454,15 +568,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </Link>
                     );
                   })}
+            </nav>
+
+            <div className="mt-4 space-y-2.5 border-t border-[#e5e7eb] pt-4">
+              {canViewOpdStatus && (
+                <div className="flex items-center justify-between gap-2.5 rounded-[10px] border border-[#e5e7eb] bg-[#f4f2f0] px-3 py-2.5">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[12px] text-[#0c0a08]">
+                      <span
+                        aria-hidden="true"
+                        className={cn('h-2 w-2 shrink-0 rounded-full', opdBookingOpen ? 'bg-[#15803d]' : 'bg-[#6d6c6b]')}
+                      />
+                      <span>OPD booking</span>
+                    </div>
+                    <p className="mt-0.5 pl-3.5 font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+                      {opdBookingOpen ? 'Open' : 'Paused'}
+                    </p>
+                  </div>
+                  {canToggleOpd && (
+                    <Switch
+                      aria-label="Toggle OPD Booking"
+                      checked={opdBookingOpen}
+                      disabled={toggleOpdMutation.isPending}
+                      onCheckedChange={(checked) => toggleOpdMutation.mutate(checked)}
+                    />
+                  )}
+                </div>
+              )}
+
+              {data?.user && (
+                <div className="rounded-[10px] border border-[#e5e7eb] bg-[#f4f2f0] px-3 py-2">
+                  <div className="truncate text-[13px] text-[#0c0a08]">{data.user.name}</div>
+                  <div className="mt-1 flex items-center gap-1.5">
+                    <Badge variant="neutral" className="text-[10px]">{roleLabel(data.user.role)}</Badge>
+                    {!isSuperAdmin && data.clinic && (
+                      <Badge variant="dark" className="text-[10px]">{planLabel(data.clinic.plan)}</Badge>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <Button
                 variant="subtle"
-                className="mt-4 min-h-[44px] justify-start"
-                onClick={() => signOut({ callbackUrl: '/login' })}
+                className="min-h-[44px] w-full justify-start"
+                onClick={() => setLogoutOpen(true)}
               >
                 <LogOut className="h-4 w-4" strokeWidth={1.6} />
                 Sign out
               </Button>
-            </nav>
+            </div>
           </SheetContent>
         </Sheet>
 
@@ -479,7 +633,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               {renewal.message}
             </div>
           )}
-          {children}
+          {isSuspended ? (
+            <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center text-center">
+              <div className="w-full rounded-[16px] border border-[#e5e7eb] bg-white p-7 space-y-5">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-[12px] border border-[#e5e7eb] bg-[#f4f2f0] text-[#0c0a08]">
+                  <PauseCircle className="h-6 w-6" strokeWidth={1.5} />
+                </span>
+                <div className="space-y-2">
+                  <h1 className="text-[22px] font-normal leading-tight tracking-[-0.015em] text-[#0c0a08]">
+                    Workspace temporarily paused
+                  </h1>
+                  <p className="text-[14px] leading-relaxed text-[#6d6c6b]">
+                    Access for <span className="text-[#0c0a08]">{data?.clinic?.name}</span> has been temporarily paused. All
+                    your patient records, queue history, and invoices are safely preserved.
+                  </p>
+                  <p className="text-[13px] leading-relaxed text-[#6d6c6b]">
+                    Please contact your Super Admin to restore access.
+                  </p>
+                </div>
+                <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+                  <a
+                    href={supportHref}
+                    className="inline-flex min-h-[42px] flex-1 items-center justify-center rounded-[6px] bg-[#e4f222] px-4 text-[13px] font-normal text-[#0c0a08] transition-colors hover:bg-[#d8e61e]"
+                  >
+                    Contact Support
+                  </a>
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    className="min-h-[42px] flex-1"
+                    onClick={() => setLogoutOpen(true)}
+                  >
+                    Sign out
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            children
+          )}
         </main>
       </div>
 
@@ -596,6 +788,80 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <Power className="h-4 w-4" strokeWidth={1.6} />
               {toggleOpdMutation.isPending ? 'Starting…' : 'Start OPD now'}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Service Ending Soon Popup (≤ 3 days remaining) */}
+      <Dialog open={expiryPopupOpen} onOpenChange={(open) => !open && dismissExpiryPopup()}>
+        <DialogContent className="max-w-sm p-5">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-[18px] font-normal text-[#0c0a08]">
+              <AlertTriangle className="h-5 w-5 shrink-0 text-[#d97706]" strokeWidth={1.6} />
+              <span>
+                {daysRemaining === 0
+                  ? 'Service ends today'
+                  : daysRemaining === 1
+                  ? 'Service ends in 1 day'
+                  : `Service ends in ${daysRemaining} days`}
+              </span>
+            </DialogTitle>
+            <DialogDescription className="text-[13px] leading-relaxed text-[#6d6c6b]">
+              Your subscription for <span className="text-[#0c0a08]">{data?.clinic?.name}</span> is ending soon
+              {data?.clinic?.renewsAt
+                ? ` (${new Date(data.clinic.renewsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })})`
+                : ''}
+              . Please contact your Super Admin to renew and avoid any interruption.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 flex items-center justify-end gap-2">
+            <a
+              href={supportHref}
+              className="inline-flex min-h-[36px] items-center justify-center rounded-[6px] border border-[#e5e7eb] bg-white px-3 text-[13px] font-normal text-[#0c0a08] hover:bg-[#f4f2f0]"
+            >
+              Contact Super Admin
+            </a>
+            <Button
+              type="button"
+              size="sm"
+              className="bg-[#e4f222] text-[#0c0a08] hover:bg-[#d8e61e]"
+              onClick={dismissExpiryPopup}
+            >
+              Got it
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Minimal Sign-Out Confirmation Dialog (all roles) */}
+      <Dialog open={logoutOpen} onOpenChange={(open) => !signingOut && setLogoutOpen(open)}>
+        <DialogContent className="max-w-sm p-5">
+          <DialogHeader>
+            <DialogTitle className="text-[18px] font-normal text-[#0c0a08]">Sign out?</DialogTitle>
+            <DialogDescription className="text-[13px] text-[#6d6c6b]">
+              Do you want to sign out of {brandName}?
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="subtle"
+              size="sm"
+              disabled={signingOut}
+              onClick={() => setLogoutOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={signingOut}
+              onClick={handleSignOut}
+              className="bg-[#e4f222] text-[#0c0a08] hover:bg-[#d8e61e]"
+            >
+              {signingOut && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {signingOut ? 'Signing out…' : 'Sign out'}
             </Button>
           </div>
         </DialogContent>

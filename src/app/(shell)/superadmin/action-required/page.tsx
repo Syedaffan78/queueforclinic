@@ -65,7 +65,25 @@ export default function SuperAdminActionRequiredPage() {
       return body;
     },
     onSuccess: () => {
-      toast.success('Marked resolved and notified Google Chat');
+      toast.success('Marked resolved');
+      refetch();
+    },
+    onError: (err: Error) => toast.error(err.message),
+  });
+
+  const resolveAllMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/superadmin/action-required', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resolveAll: true, clinicName: selectedClinic }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Could not resolve alerts');
+      return body as { resolvedCount: number };
+    },
+    onSuccess: (res) => {
+      toast.success(`Resolved ${res.resolvedCount} alert${res.resolvedCount === 1 ? '' : 's'}`);
       refetch();
     },
     onError: (err: Error) => toast.error(err.message),
@@ -145,8 +163,7 @@ export default function SuperAdminActionRequiredPage() {
           ) : (
             <>
               <Card className="p-5">
-                <div className="flex items-center gap-2 text-[13px] font-medium text-[#6d6c6b]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#f26052]" />
+                <div className="text-[13px] font-medium text-[#6d6c6b]">
                   Suspended / overdue
                 </div>
                 <div className="mt-3 font-mono text-[28px] font-normal leading-none text-[#0c0a08] tabular-nums">
@@ -154,8 +171,7 @@ export default function SuperAdminActionRequiredPage() {
                 </div>
               </Card>
               <Card className="p-5">
-                <div className="flex items-center gap-2 text-[13px] font-medium text-[#6d6c6b]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#ffa64d]" />
+                <div className="text-[13px] font-medium text-[#6d6c6b]">
                   Expiring soon
                 </div>
                 <div className="mt-3 font-mono text-[28px] font-normal leading-none text-[#0c0a08] tabular-nums">
@@ -163,8 +179,7 @@ export default function SuperAdminActionRequiredPage() {
                 </div>
               </Card>
               <Card className="p-5">
-                <div className="flex items-center gap-2 text-[13px] font-medium text-[#6d6c6b]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#3b82f6]" />
+                <div className="text-[13px] font-medium text-[#6d6c6b]">
                   System alerts
                 </div>
                 <div className="mt-3 font-mono text-[28px] font-normal leading-none text-[#0c0a08] tabular-nums">
@@ -190,16 +205,18 @@ export default function SuperAdminActionRequiredPage() {
                   key={name}
                   type="button"
                   onClick={() => setSelectedClinic(name)}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors cursor-pointer ${
+                  className={`inline-flex h-8 items-center gap-2 rounded-[6px] border px-3 text-[12px] font-normal transition-colors cursor-pointer ${
                     active
                       ? 'border-[#0c0a08] bg-[#e4f222] text-[#0c0a08]'
-                      : 'border-[#e5e7eb] bg-white text-[#3f3d3b] hover:bg-[#f4f2f0]'
+                      : 'border-[#e5e7eb] bg-white text-[#0c0a08] hover:border-[#0c0a08]/40 hover:bg-[#f4f2f0]'
                   }`}
                 >
-                  <span>{name === 'ALL' ? 'All hospitals' : name}</span>
+                  <span className="truncate">{name === 'ALL' ? 'All hospitals' : name}</span>
                   <span
-                    className={`font-mono tabular-nums ${
-                      active ? 'text-white/80' : 'text-[#6d6c6b]'
+                    className={`rounded-[4px] px-1.5 py-0.5 font-mono text-[10px] leading-none tabular-nums ${
+                      active
+                        ? 'bg-[#0c0a08] text-[#e4f222]'
+                        : 'bg-[#f4f2f0] text-[#6d6c6b]'
                     }`}
                   >
                     {count}
@@ -253,8 +270,28 @@ export default function SuperAdminActionRequiredPage() {
         </Card>
 
         {/* System Error Feed */}
-        <Card className="space-y-4">
-          <h2 className="text-[16px] font-semibold text-[#0c0a08]">System error feed</h2>
+        <Card className="space-y-4 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5e7eb] pb-3.5">
+            <div className="flex items-center gap-2">
+              <h2 className="text-[16px] font-normal text-[#0c0a08]">System error feed</h2>
+              {filteredAlerts.length > 0 && (
+                <span className="rounded-[4px] bg-[#f4f2f0] px-1.5 py-0.5 font-mono text-[10px] text-[#6d6c6b] tabular-nums">
+                  {filteredAlerts.length}
+                </span>
+              )}
+            </div>
+            {filteredAlerts.length > 0 && (
+              <Button
+                variant="subtle"
+                size="sm"
+                disabled={resolveAllMutation.isPending || resolveAlertMutation.isPending}
+                onClick={() => resolveAllMutation.mutate()}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+                {resolveAllMutation.isPending ? 'Resolving…' : 'Mark all resolved'}
+              </Button>
+            )}
+          </div>
           {!isLoading && filteredAlerts.length === 0 ? (
             <EmptyState
               mood="calm"
@@ -262,39 +299,60 @@ export default function SuperAdminActionRequiredPage() {
               description="Unhandled API errors and critical anomalies across all clinics will appear here."
             />
           ) : (
-            <div className="divide-y divide-[#e5e7eb]/80">
-              {filteredAlerts.map((alert) => (
-                <div
-                  key={alert.id}
-                  className="flex flex-wrap items-start justify-between gap-3 py-3.5 text-[14px]"
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2 font-medium text-[#0c0a08]">
-                      <Badge variant={alert.severity === 'CRITICAL' ? 'ember' : 'neutral'}>
-                        {alert.severity}
-                      </Badge>
-                      <span>{alert.context}</span>
-                      <span className="text-[12px] font-normal text-[#6d6c6b]">
-                        · {alert.clinicName}
-                      </span>
+            <div className="divide-y divide-[#e5e7eb]">
+              {filteredAlerts.map((alert) => {
+                const compact = alert.message.replace(/\s+/g, ' ').trim();
+                const shortMsg = compact.length > 140 ? `${compact.slice(0, 140)}…` : compact;
+                return (
+                  <div
+                    key={alert.id}
+                    className="flex flex-col gap-2.5 py-3.5 sm:flex-row sm:items-start sm:justify-between"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={alert.severity === 'CRITICAL' ? 'ember' : 'neutral'}>
+                          {alert.severity}
+                        </Badge>
+                        <span className="text-[13px] text-[#0c0a08]">{alert.context}</span>
+                        <span className="text-[12px] text-[#6d6c6b]">· {alert.clinicName}</span>
+                      </div>
+                      <details className="group">
+                        <summary className="cursor-pointer list-none font-mono text-[12px] leading-relaxed text-[#6d6c6b] break-all hover:text-[#0c0a08]">
+                          <span className="line-clamp-2">{shortMsg}</span>
+                          {compact.length > 140 && (
+                            <span className="mt-1 inline-block text-[11px] font-sans text-[#0c0a08] underline underline-offset-2 group-open:hidden">
+                              Show details
+                            </span>
+                          )}
+                        </summary>
+                        {compact.length > 140 && (
+                          <pre className="mt-2 max-h-40 overflow-auto rounded-[8px] border border-[#e5e7eb] bg-[#f4f2f0] p-2.5 font-mono text-[11px] leading-relaxed text-[#3f3d3b] whitespace-pre-wrap break-all">
+                            {alert.message}
+                          </pre>
+                        )}
+                      </details>
                     </div>
-                    <p className="text-[13px] text-[#6d6c6b]">{alert.message}</p>
+                    <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end sm:gap-2">
+                      <span className="font-mono text-[11px] text-[#6d6c6b] tabular-nums">
+                        {new Date(alert.createdAt).toLocaleString('en-IN', {
+                          day: '2-digit',
+                          month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                      <Button
+                        variant="subtle"
+                        size="sm"
+                        disabled={resolveAlertMutation.isPending || resolveAllMutation.isPending}
+                        onClick={() => resolveAlertMutation.mutate(alert.id)}
+                      >
+                        Resolve
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono text-[12px] text-[#6d6c6b] tabular-nums">
-                      {new Date(alert.createdAt).toLocaleString()}
-                    </span>
-                    <Button
-                      variant="subtle"
-                      size="sm"
-                      disabled={resolveAlertMutation.isPending}
-                      onClick={() => resolveAlertMutation.mutate(alert.id)}
-                    >
-                      Mark resolved
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>

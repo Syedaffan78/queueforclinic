@@ -2,7 +2,7 @@ import type { ModuleKey, UserRole } from '@prisma/client';
 import { auth, type SessionUser } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { hasReportsPlan, isClinicPaused, type PermissionAction } from '@/lib/domain';
-import { isSessionCurrent } from '@/lib/session-version';
+import { isActiveSessionMatch, isSessionCurrent } from '@/lib/session-version';
 
 export class AuthError extends Error {
   constructor(
@@ -28,6 +28,7 @@ export async function requireSession(): Promise<SessionUser> {
       clinicId: true,
       isActive: true,
       passwordHash: true,
+      activeSessionId: true,
       clinic: { select: { slug: true } },
     },
   });
@@ -36,6 +37,9 @@ export async function requireSession(): Promise<SessionUser> {
   }
   if (!isSessionCurrent(tokenUser.tokenVersion, dbUser.passwordHash)) {
     throw new AuthError('Session revoked. Sign in again.', 401);
+  }
+  if (!isActiveSessionMatch(tokenUser.sessionId, dbUser.activeSessionId)) {
+    throw new AuthError('Signed in on another device. Please sign in again.', 401);
   }
 
   return {
@@ -82,6 +86,7 @@ export async function requireTenantSession(
       clinicId: true,
       isActive: true,
       passwordHash: true,
+      activeSessionId: true,
       clinic: {
         select: {
           id: true,
@@ -132,6 +137,9 @@ export async function requireTenantSession(
   }
   if (!isSessionCurrent(tokenUser.tokenVersion, dbUser.passwordHash)) {
     throw new AuthError('Session revoked. Sign in again.', 401);
+  }
+  if (!isActiveSessionMatch(tokenUser.sessionId, dbUser.activeSessionId)) {
+    throw new AuthError('Signed in on another device. Please sign in again.', 401);
   }
   if (dbUser.role === 'SUPER_ADMIN' || !dbUser.clinicId || !dbUser.clinic) {
     throw new AuthError('Tenant hospital session required', 403);

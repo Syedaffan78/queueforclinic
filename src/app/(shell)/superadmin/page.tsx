@@ -6,15 +6,21 @@ import {
   AlertCircle,
   Building2,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   KeyRound,
+  Loader2,
   Mail,
   Plus,
   Power,
   RefreshCw,
+  Search,
   ShieldCheck,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { validateEmailSyntax } from '@/lib/email-validator';
@@ -31,6 +37,7 @@ import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { FilterSelect } from '@/components/ui/filter-select';
 import {
   Dialog,
   DialogContent,
@@ -228,6 +235,10 @@ export default function SuperAdminPage() {
   const qc = useQueryClient();
   const [addHospitalOpen, setAddHospitalOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [planFilter, setPlanFilter] = useState<'ALL' | 'BASIC' | 'PRO' | 'ULTRA'>('ALL');
+  const [page, setPage] = useState(1);
+  const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [formError, setFormError] = useState('');
   const [quick, setQuick] = useState<QuickFormState>(INITIAL_QUICK_FORM);
   const [copyMessage, setCopyMessage] = useState('');
@@ -255,6 +266,13 @@ export default function SuperAdminPage() {
     name: string;
   } | null>(null);
   const [deleteError, setDeleteError] = useState('');
+
+  const [confirmAction, setConfirmAction] = useState<{
+    kind: 'renew' | 'suspend' | 'activate' | 'plan';
+    clinicId: string;
+    clinicName: string;
+    nextPlan?: 'BASIC' | 'PRO';
+  } | null>(null);
 
   const [statusDraft, setStatusDraft] = useState<{
     clinicId: string;
@@ -341,6 +359,27 @@ export default function SuperAdminPage() {
   });
 
   const clinics = data?.clinics ?? [];
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const filteredClinics = clinics.filter((c) => {
+    const matchesPlan = planFilter === 'ALL' || c.plan === planFilter;
+    if (!matchesPlan) return false;
+    if (!normalizedSearch) return true;
+    return (
+      c.name.toLowerCase().includes(normalizedSearch) ||
+      c.slug.toLowerCase().includes(normalizedSearch) ||
+      (c.city ?? '').toLowerCase().includes(normalizedSearch)
+    );
+  });
+  const activeFilters = Boolean(normalizedSearch || planFilter !== 'ALL');
+  const PAGE_SIZE = 10;
+  const totalPages = Math.max(1, Math.ceil(filteredClinics.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageStart = filteredClinics.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const pageEnd = Math.min(filteredClinics.length, safePage * PAGE_SIZE);
+  const paginatedClinics = filteredClinics.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
   const activeCount = clinics.filter((c) => c.status === 'ACTIVE').length;
   const selected = clinics.find((c) => c.id === selectedId) ?? null;
   useEffect(() => {
@@ -378,16 +417,44 @@ export default function SuperAdminPage() {
 
   const patchMutation = useMutation({
     mutationFn: async (payload: Record<string, unknown>) => {
+      const actionKey =
+        'extendDays' in payload
+          ? 'renew'
+          : 'status' in payload
+          ? 'status'
+          : 'plan' in payload
+          ? 'plan'
+          : 'moduleToggle' in payload
+          ? `mod:${(payload.moduleToggle as { moduleKey: string }).moduleKey}`
+          : 'doctorStatusOptions' in payload
+          ? 'docStatus'
+          : 'update';
+      setPendingAction(actionKey);
       const res = await fetch('/api/superadmin/clinics', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error(await res.text());
-      return res.json();
+      return { data: await res.json(), payload };
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['superadmin-clinics'] }),
+    onSuccess: ({ payload }) => {
+      qc.invalidateQueries({ queryKey: ['superadmin-clinics'] });
+      if ('extendDays' in payload) {
+        toast.success(`Renewal extended by ${String(payload.extendDays)} days`);
+      } else if ('status' in payload) {
+        toast.success(
+          payload.status === 'SUSPENDED' ? 'Hospital suspended' : 'Hospital activated'
+        );
+      } else if ('plan' in payload) {
+        toast.success(`Plan updated to ${String(payload.plan)}`);
+      } else if ('moduleToggle' in payload) {
+        const m = payload.moduleToggle as { moduleKey: string; enabled: boolean };
+        toast.success(`${m.moduleKey.replace(/_/g, ' ')} ${m.enabled ? 'enabled' : 'disabled'}`);
+      }
+    },
     onError: () => toast.error('Could not save. Please try again.'),
+    onSettled: () => setPendingAction(null),
   });
 
   const statusOptions = selected
@@ -488,8 +555,7 @@ export default function SuperAdminPage() {
         {/* Calm KPI summary strip */}
         <div className="grid gap-4 sm:grid-cols-3">
           <Card className="p-5">
-            <div className="flex items-center gap-2 text-[13px] font-medium text-[#6d6c6b]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#3b82f6]" />
+            <div className="text-[13px] font-medium text-[#6d6c6b]">
               Total hospitals
             </div>
             <div className="mt-3 font-mono text-[28px] font-normal leading-none text-[#0c0a08] tabular-nums">
@@ -497,8 +563,7 @@ export default function SuperAdminPage() {
             </div>
           </Card>
           <Card className="p-5">
-            <div className="flex items-center gap-2 text-[13px] font-medium text-[#6d6c6b]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#16ca2e]" />
+            <div className="text-[13px] font-medium text-[#6d6c6b]">
               Active
             </div>
             <div className="mt-3 font-mono text-[28px] font-normal leading-none text-[#0c0a08] tabular-nums">
@@ -506,13 +571,7 @@ export default function SuperAdminPage() {
             </div>
           </Card>
           <Card className="p-5">
-            <div className="flex items-center gap-2 text-[13px] font-medium text-[#6d6c6b]">
-              <span
-                className={cn(
-                  'h-1.5 w-1.5 rounded-full',
-                  renewalAttention.length > 0 ? 'bg-[#ffa64d]' : 'bg-[#6d6c6b]'
-                )}
-              />
+            <div className="text-[13px] font-medium text-[#6d6c6b]">
               Needs renewal
             </div>
             <div className="mt-3 font-mono text-[28px] font-normal leading-none text-[#0c0a08] tabular-nums">
@@ -557,6 +616,74 @@ export default function SuperAdminPage() {
           </Card>
         )}
 
+        {/* Search & Plan Filter Toolbar */}
+        {!isLoading && !error && clinics.length > 0 && (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1 sm:max-w-sm">
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6d6c6b]"
+                strokeWidth={1.6}
+              />
+              <Input
+                type="search"
+                aria-label="Search hospitals"
+                placeholder="Search name, slug, or city…"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setPage(1);
+                }}
+                className="pl-10 pr-9"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setPage(1);
+                  }}
+                  className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[6px] text-[#6d6c6b] hover:bg-[#f4f2f0] hover:text-[#0c0a08] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={1.6} />
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <FilterSelect
+                ariaLabel="Filter by plan"
+                value={planFilter}
+                onChange={(val) => {
+                  setPlanFilter(val);
+                  setPage(1);
+                }}
+                options={[
+                  { value: 'ALL', label: 'All plans' },
+                  { value: 'BASIC', label: 'Basic' },
+                  { value: 'PRO', label: 'Pro' },
+                  { value: 'ULTRA', label: 'Ultra' },
+                ]}
+              />
+
+              {activeFilters && (
+                <Button
+                  type="button"
+                  variant="subtle"
+                  size="sm"
+                  onClick={() => {
+                    setSearchQuery('');
+                    setPlanFilter('ALL');
+                    setPage(1);
+                  }}
+                >
+                  Clear filters
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Hospitals Table */}
         <Card className="p-0 overflow-hidden">
           {isLoading ? (
@@ -564,7 +691,7 @@ export default function SuperAdminPage() {
               <TableRowsSkeleton rows={5} cols={6} />
             </div>
           ) : error ? (
-            <div className="px-6 py-12 text-center text-[14px] font-medium text-[#c93426]">
+            <div className="px-6 py-12 text-center text-[14px] font-normal text-[#991b1b]">
               Super Admin login required.
             </div>
           ) : clinics.length === 0 ? (
@@ -577,9 +704,86 @@ export default function SuperAdminPage() {
                 onAction={() => setAddHospitalOpen(true)}
               />
             </div>
+          ) : filteredClinics.length === 0 ? (
+            <div className="p-6">
+              <EmptyState
+                mood="search"
+                title="No matching hospitals"
+                description="No clinics match your current search or plan filter."
+                actionLabel="Clear filters"
+                onAction={() => {
+                  setSearchQuery('');
+                  setPlanFilter('ALL');
+                }}
+              />
+            </div>
           ) : (
-            <div className="px-5 py-2 sm:px-6">
-              <Table>
+            <>
+              {/* Mobile card list — zero horizontal clipping at 375px */}
+              <div className="divide-y divide-[#e5e7eb] md:hidden">
+                {paginatedClinics.map((c) => {
+                  const enabledCount = c.modules.filter((m) => m.enabled).length;
+                  const notice = renewalNotice(c);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedId(c.id)}
+                      className="flex w-full flex-col gap-2.5 p-4 text-left transition-colors hover:bg-[#f4f2f0]/70 cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3">
+                        {c.logoUrl ? (
+                          <img
+                            src={c.logoUrl}
+                            alt={c.name}
+                            className="h-9 w-9 shrink-0 rounded-[8px] border border-[#e5e7eb] bg-white object-contain p-0.5"
+                          />
+                        ) : (
+                          <div
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-white"
+                            style={{ backgroundColor: c.brandColor || '#1a1919' }}
+                          >
+                            <Building2 className="h-4 w-4" strokeWidth={1.6} />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[14px] font-normal text-[#0c0a08]">
+                            {c.name}
+                          </div>
+                          <div className="truncate font-mono text-[12px] text-[#6d6c6b]">
+                            /track/{c.slug}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="blue">{c.plan}</Badge>
+                        <Badge variant={c.status === 'ACTIVE' ? 'success' : 'ember'} dot>
+                          {c.status}
+                        </Badge>
+                        {notice && (
+                          <Badge variant={notice.state === 'expired' ? 'ember' : 'marigold'}>
+                            {notice.badgeLabel}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between text-[12px] text-[#6d6c6b] tabular-nums">
+                        <span>
+                          {c._count.doctors} Dr ·{' '}
+                          {c.users.filter((u) => u.role === 'RECEPTIONIST').length} Rec ·{' '}
+                          {enabledCount}/{MODULE_CATALOG.length} modules
+                        </span>
+                        <span className="font-mono">
+                          {new Date(c.renewsAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden px-5 py-2 sm:px-6 md:block">
+                <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Hospital</TableHead>
@@ -591,7 +795,7 @@ export default function SuperAdminPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {clinics.map((c) => {
+                  {paginatedClinics.map((c) => {
                     const enabledCount = c.modules.filter((m) => m.enabled).length;
                     const notice = renewalNotice(c);
                     return (
@@ -657,7 +861,46 @@ export default function SuperAdminPage() {
                   })}
                 </TableBody>
               </Table>
-            </div>
+              </div>
+
+              {/* Pagination & Total Count Footer */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#e5e7eb] bg-[#f4f2f0]/50 px-5 py-3">
+                <p className="font-mono text-[12px] text-[#6d6c6b] tabular-nums">
+                  Showing {pageStart}–{pageEnd} of {filteredClinics.length}{' '}
+                  {filteredClinics.length === 1 ? 'hospital' : 'hospitals'}
+                  {activeFilters && clinics.length !== filteredClinics.length
+                    ? ` (${clinics.length} total)`
+                    : ''}
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    size="sm"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    aria-label="Previous page"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" strokeWidth={1.6} />
+                    Previous
+                  </Button>
+                  <span className="px-2 font-mono text-[12px] text-[#0c0a08] tabular-nums">
+                    {safePage} / {totalPages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    size="sm"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    aria-label="Next page"
+                  >
+                    Next
+                    <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.6} />
+                  </Button>
+                </div>
+              </div>
+            </>
           )}
         </Card>
       </div>
@@ -672,24 +915,44 @@ export default function SuperAdminPage() {
           }
         }}
       >
-        <DialogContent className="max-w-2xl max-h-[88vh] overflow-y-auto p-6">
-          <DialogHeader>
-            <DialogTitle>Add Hospital</DialogTitle>
-            <DialogDescription>
-              Creates separate Doctor and Reception logins, sends password emails, and generates a
-              patient track link. Basic and Pro use WhatsApp links with pay-at-clinic.
-            </DialogDescription>
-          </DialogHeader>
+        <DialogContent className="flex max-h-[88vh] max-w-2xl flex-col overflow-hidden p-0">
+          {/* Pinned Header + Progress Bar — never scrolls away */}
+          <div className="shrink-0 border-b border-[#e5e7eb] bg-white px-6 pt-6 pb-4">
+            <DialogHeader className={copyMessage ? 'mb-0' : 'mb-4'}>
+              <DialogTitle>Add Hospital</DialogTitle>
+              <DialogDescription>
+                Creates separate Doctor and Reception logins, sends password emails, and generates a
+                patient track link. Basic and Pro use WhatsApp links with pay-at-clinic.
+              </DialogDescription>
+            </DialogHeader>
+
+            {!copyMessage && (
+              <div className="space-y-1.5 rounded-[10px] border border-[#e5e7eb] bg-[#f4f2f0] px-3.5 py-2.5">
+                <div className="flex items-center justify-between text-[12px] font-normal">
+                  <span className="text-[#3f3d3b]">Setup progress</span>
+                  <span className="font-mono text-[#0c0a08] tabular-nums">
+                    {requiredDone}/{requiredChecks.length} required fields
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-[4px] bg-[#d3d3d3]/60">
+                  <div
+                    className="h-full rounded-[4px] bg-[#e4f222] transition-[width] duration-200 ease-out"
+                    style={{ width: `${requiredPct}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
 
           {copyMessage ? (
-            <div className="space-y-4">
-              <div className="flex items-start gap-3 rounded-[12px] border border-[#16ca2e]/25 bg-[#16ca2e]/8 p-4">
-                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#0e6b1b]" strokeWidth={1.75} />
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              <div className="flex items-start gap-3 rounded-[12px] border border-[#15803d]/25 bg-[#ecfdf5] p-4">
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#166534]" strokeWidth={1.75} />
                 <div className="space-y-0.5">
-                  <div className="text-[14px] font-semibold text-[#0e6b1b]">
+                  <div className="text-[14px] font-normal text-[#166534]">
                     Clinic created and ready
                   </div>
-                  <p className="text-[13px] text-[#127a21]">
+                  <p className="text-[13px] text-[#166534]/90">
                     Next: copy the message below and share it with the doctor along with their patient track link.
                   </p>
                 </div>
@@ -698,7 +961,7 @@ export default function SuperAdminPage() {
                 readOnly
                 value={copyMessage}
                 rows={10}
-                className="w-full rounded-[12px] border border-[#e5e7eb] bg-[#f4f2f0] p-3.5 font-mono text-[12px] text-[#0c0a08] focus-visible:outline-2 focus-visible:outline-[#0c0a08]"
+                className="w-full rounded-[10px] border border-[#e5e7eb] bg-[#f4f2f0] p-3.5 font-mono text-[12px] text-[#0c0a08] focus-visible:outline-2 focus-visible:outline-[#0c0a08]"
                 aria-label="Message to send doctor"
               />
               <div className="flex flex-wrap justify-end gap-2">
@@ -725,26 +988,20 @@ export default function SuperAdminPage() {
               </div>
             </div>
           ) : (
-            <form className="space-y-5" onSubmit={handleQuickSubmit} noValidate>
-              {/* Zeigarnik Effect: live required-field completion bar */}
-              <div className="space-y-1.5 rounded-[12px] border border-[#e5e7eb] bg-[#f4f2f0] px-3.5 py-2.5">
-                <div className="flex items-center justify-between text-[12px] font-medium">
-                  <span className="text-[#3f3d3b]">Setup progress</span>
-                  <span className="font-mono text-[#0c0a08] tabular-nums">
-                    {requiredDone}/{requiredChecks.length} required fields
-                  </span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#e5e7eb]">
-                  <div
-                    className="h-full rounded-full bg-[#e4f222] transition-[width] duration-200 ease-out"
-                    style={{ width: `${requiredPct}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Clinic section */}
-              <div className="space-y-3">
-                <h3 className="text-[13px] font-semibold text-[#0c0a08]">Clinic details</h3>
+            <form className="flex min-h-0 flex-1 flex-col" onSubmit={handleQuickSubmit} noValidate>
+              {/* Scrollable body with shadcn/Ramp Accordions */}
+              <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+                <Accordion type="multiple" defaultValue={['clinic', 'doctor', 'logins']}>
+                  <AccordionItem value="clinic">
+                    <AccordionTrigger>
+                      <div className="flex items-center justify-between pr-2">
+                        <span>Clinic details</span>
+                        <span className="font-mono text-[11px] text-[#6d6c6b]">
+                          {quick.name.trim().length >= 2 ? 'Ready' : 'Required'}
+                        </span>
+                      </div>
+                    </AccordionTrigger>
+                    <AccordionContent>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">
@@ -784,11 +1041,19 @@ export default function SuperAdminPage() {
                     />
                   </div>
                 </div>
-              </div>
+                    </AccordionContent>
+                  </AccordionItem>
 
-              {/* Doctor & timings */}
-              <div className="space-y-3 border-t border-[#e5e7eb] pt-4">
-                <h3 className="text-[13px] font-semibold text-[#0c0a08]">Doctor and schedule</h3>
+                  <AccordionItem value="doctor">
+                    <AccordionTrigger>
+                      <div className="flex items-center justify-between pr-2">
+                        <span>Doctor and schedule</span>
+                        <span className="font-mono text-[11px] text-[#6d6c6b]">
+                          {quick.doctorName.trim().length >= 2 ? 'Ready' : 'Required'}
+                        </span>
+                      </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">
@@ -846,20 +1111,28 @@ export default function SuperAdminPage() {
                     <label className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">
                       Plan
                     </label>
-                    <select
-                      aria-label="Plan"
-                      className="h-11 w-full rounded-[12px] border border-[#e5e7eb] bg-white px-3.5 text-[14px] text-[#0c0a08] focus:border-[#0c0a08] focus-visible:outline-2 focus-visible:outline-[#0c0a08]/60"
-                      value={quick.plan}
-                      onChange={(e) =>
-                        setQuick({ ...quick, plan: e.target.value as QuickFormState['plan'] })
-                      }
-                    >
-                      <option value="BASIC">Basic · ₹2,499/mo</option>
-                      <option value="PRO">Pro · ₹4,999/mo</option>
-                      <option value="ULTRA" disabled>
-                        Ultra · ₹8,999/mo — Coming Soon
-                      </option>
-                    </select>
+                    <div className="relative">
+                      <select
+                        aria-label="Plan"
+                        className="h-11 w-full appearance-none bg-none rounded-[10px] border border-[#e5e7eb] bg-white pl-3.5 pr-9 text-[14px] text-[#0c0a08] focus:border-[#0c0a08] focus-visible:outline-2 focus-visible:outline-[#0c0a08]/60 cursor-pointer"
+                        style={{ WebkitAppearance: 'none', MozAppearance: 'none' }}
+                        value={quick.plan}
+                        onChange={(e) =>
+                          setQuick({ ...quick, plan: e.target.value as QuickFormState['plan'] })
+                        }
+                      >
+                        <option value="BASIC">Basic · ₹2,499/mo</option>
+                        <option value="PRO">Pro · ₹4,999/mo</option>
+                        <option value="ULTRA" disabled>
+                          Ultra · ₹8,999/mo — Coming Soon
+                        </option>
+                      </select>
+                      <ChevronDown
+                        aria-hidden="true"
+                        strokeWidth={1.6}
+                        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6d6c6b]"
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">
@@ -919,11 +1192,24 @@ export default function SuperAdminPage() {
                     </div>
                   </div>
                 )}
-              </div>
+                    </AccordionContent>
+                  </AccordionItem>
 
-              {/* Logins & phone */}
-              <div className="space-y-3 border-t border-[#e5e7eb] pt-4">
-                <h3 className="text-[13px] font-semibold text-[#0c0a08]">Logins and contact</h3>
+                  <AccordionItem value="logins">
+                    <AccordionTrigger>
+                      <div className="flex items-center justify-between pr-2">
+                        <span>Logins and contact</span>
+                        <span className="font-mono text-[11px] text-[#6d6c6b]">
+                          {quick.doctorEmail.includes('@') &&
+                          quick.clinicEmail.includes('@') &&
+                          quick.receptionistName.trim().length >= 2 &&
+                          phoneComplete
+                            ? 'Ready'
+                            : 'Required'}
+                        </span>
+                      </div>
+                    </AccordionTrigger>
+                    <AccordionContent className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">
@@ -1041,18 +1327,22 @@ export default function SuperAdminPage() {
                     />
                   )}
                 </div>
-              </div>
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
 
               {formError && (
                 <p
                   role="alert"
-                  className="rounded-[12px] border border-[#f26052]/25 bg-[#f26052]/8 px-3.5 py-2.5 text-[13px] font-medium text-[#b93225]"
+                  className="rounded-[10px] border border-[#b91c1c]/25 bg-[#fef2f2] px-3.5 py-2.5 text-[13px] font-normal text-[#991b1b]"
                 >
                   {formError}
                 </p>
               )}
+              </div>
 
-              <div className="flex flex-col-reverse gap-2 border-t border-[#e5e7eb] pt-4 sm:flex-row sm:justify-end">
+              {/* Pinned Footer — always reachable */}
+              <div className="flex shrink-0 flex-col-reverse gap-2 border-t border-[#e5e7eb] bg-[#f4f2f0] px-6 py-4 sm:flex-row sm:justify-end">
                 <Button
                   type="button"
                   variant="subtle"
@@ -1074,81 +1364,167 @@ export default function SuperAdminPage() {
         <SheetContent className="sm:max-w-xl overflow-y-auto">
           {selected && (
             <>
-              <SheetHeader>
-                <div className="flex items-center gap-3">
+              <SheetHeader className="border-b border-[#e5e7eb] pb-5 pr-10">
+                <div className="flex items-center gap-3.5">
                   {selected.logoUrl ? (
                     <img
                       src={selected.logoUrl}
                       alt={selected.name}
-                      className="h-10 w-10 shrink-0 rounded-[10px] border border-[#e5e7eb] bg-white object-contain p-0.5"
+                      className="h-12 w-12 shrink-0 rounded-[12px] border border-[#e5e7eb] bg-white object-contain p-1"
                     />
                   ) : (
                     <div
-                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-white"
+                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] border border-[#e5e7eb] text-white"
                       style={{ backgroundColor: selected.brandColor || '#1a1919' }}
                     >
                       <Building2 className="h-5 w-5" strokeWidth={1.6} />
                     </div>
                   )}
-                  <div className="min-w-0">
-                    <SheetTitle className="truncate">{selected.name}</SheetTitle>
-                    <SheetDescription className="font-mono text-[12px] tabular-nums">
-                      /track/{selected.slug} · {selected.plan} · {selected._count.patients} patients
-                      · {selected._count.queueTokens} tokens
-                    </SheetDescription>
+                  <div className="min-w-0 flex-1">
+                    <SheetTitle className="truncate text-[20px] font-normal leading-tight text-[#0c0a08]">
+                      {selected.name}
+                    </SheetTitle>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(
+                            `${window.location.origin}/track/${selected.slug}`
+                          );
+                          toast.success('Patient track link copied');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-[6px] font-mono text-[12px] text-[#6d6c6b] transition-colors hover:bg-[#f4f2f0] hover:text-[#0c0a08] px-1 -ml-1 py-0.5 cursor-pointer"
+                        title="Copy patient track link"
+                      >
+                        <span>/track/{selected.slug}</span>
+                        <Copy className="h-3 w-3" strokeWidth={1.6} />
+                      </button>
+                      <Badge variant="blue">{selected.plan}</Badge>
+                      <Badge variant={selected.status === 'ACTIVE' ? 'success' : 'ember'} dot>
+                        {selected.status}
+                      </Badge>
+                    </div>
                   </div>
+                </div>
+
+                {/* Single hairline-divided 3-metric bar (no nested floating boxes) */}
+                <div className="mt-5 grid grid-cols-3 divide-x divide-[#e5e7eb] rounded-[10px] border border-[#e5e7eb] bg-[#f4f2f0]">
+                  {[
+                    { label: 'Patients', value: selected._count.patients },
+                    { label: 'Tokens', value: selected._count.queueTokens },
+                    { label: 'Invoices', value: selected._count.invoices },
+                  ].map((stat) => (
+                    <div key={stat.label} className="px-3.5 py-2.5">
+                      <div className="text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+                        {stat.label}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[18px] font-normal leading-tight text-[#0c0a08] tabular-nums">
+                        {stat.value}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </SheetHeader>
 
               <Tabs defaultValue="subscription" className="mt-4">
                 <TabsList className="w-full justify-start">
-                  <TabsTrigger value="subscription">Subscription</TabsTrigger>
-                  <TabsTrigger value="staff">Staff</TabsTrigger>
-                  <TabsTrigger value="branding">Branding</TabsTrigger>
+                  <TabsTrigger value="subscription" className="flex-1">Subscription</TabsTrigger>
+                  <TabsTrigger value="staff" className="flex-1">Staff ({selected.users.length})</TabsTrigger>
+                  <TabsTrigger value="branding" className="flex-1">Branding</TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="subscription" className="mt-4 space-y-5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant={selected.status === 'ACTIVE' ? 'danger' : 'primary'}
-                      onClick={() =>
-                        patchMutation.mutate({
-                          clinicId: selected.id,
-                          status: selected.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE',
-                        })
-                      }
-                    >
-                      <Power className="h-3.5 w-3.5" strokeWidth={1.6} />
-                      {selected.status === 'ACTIVE' ? 'Suspend' : 'Activate'}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="subtle"
-                      onClick={() =>
-                        patchMutation.mutate({ clinicId: selected.id, extendDays: 30 })
-                      }
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.6} />
-                      Renew +30d
-                    </Button>
-                    <select
-                      aria-label="Subscription plan"
-                      className="h-9 rounded-[6px] border border-[#e5e7eb] bg-white px-3.5 text-[13px] text-[#0c0a08] focus:border-[#0c0a08] focus-visible:outline-2 focus-visible:outline-[#0c0a08]/60"
-                      value={selected.plan}
-                      onChange={(e) =>
-                        patchMutation.mutate({ clinicId: selected.id, plan: e.target.value })
-                      }
-                    >
-                      <option value="BASIC">BASIC</option>
-                      <option value="PRO">PRO</option>
-                      <option value="ULTRA" disabled>
-                        ULTRA — Coming Soon
-                      </option>
-                    </select>
+                <TabsContent value="subscription" className="mt-4 space-y-4">
+                  {/* Structured Plan & Actions Card */}
+                  <div className="space-y-3.5 rounded-[12px] border border-[#e5e7eb] bg-white p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <div className="text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+                          Current plan
+                        </div>
+                        <div className="mt-0.5 text-[14px] text-[#0c0a08]">
+                          Renews{' '}
+                          <span className="font-mono tabular-nums">
+                            {new Date(selected.renewsAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {pendingAction === 'plan' && (
+                          <Loader2
+                            aria-hidden="true"
+                            className="h-3.5 w-3.5 animate-spin text-[#0c0a08]"
+                          />
+                        )}
+                        <FilterSelect
+                          ariaLabel="Subscription plan"
+                          value={selected.plan}
+                          onChange={(nextPlan) => {
+                            if (nextPlan === selected.plan || nextPlan === 'ULTRA') return;
+                            setConfirmAction({
+                              kind: 'plan',
+                              clinicId: selected.id,
+                              clinicName: selected.name,
+                              nextPlan,
+                            });
+                          }}
+                          options={[
+                            { value: 'BASIC', label: 'Basic · ₹2,499/mo' },
+                            { value: 'PRO', label: 'Pro · ₹4,999/mo' },
+                            { value: 'ULTRA', label: 'Ultra — Coming Soon', disabled: true },
+                          ]}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 border-t border-[#e5e7eb] pt-3.5 sm:grid-cols-2">
+                      <Button
+                        size="default"
+                        variant="primary"
+                        disabled={patchMutation.isPending}
+                        onClick={() =>
+                          setConfirmAction({
+                            kind: 'renew',
+                            clinicId: selected.id,
+                            clinicName: selected.name,
+                          })
+                        }
+                      >
+                        {pendingAction === 'renew' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+                        ) : (
+                          <RefreshCw className="h-4 w-4" strokeWidth={1.6} />
+                        )}
+                        {pendingAction === 'renew' ? 'Renewing…' : 'Renew +30 days'}
+                      </Button>
+                      <Button
+                        size="default"
+                        variant={selected.status === 'ACTIVE' ? 'danger' : 'outline'}
+                        disabled={patchMutation.isPending}
+                        onClick={() =>
+                          setConfirmAction({
+                            kind: selected.status === 'ACTIVE' ? 'suspend' : 'activate',
+                            clinicId: selected.id,
+                            clinicName: selected.name,
+                          })
+                        }
+                      >
+                        {pendingAction === 'status' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+                        ) : (
+                          <Power className="h-4 w-4" strokeWidth={1.6} />
+                        )}
+                        {pendingAction === 'status'
+                          ? selected.status === 'ACTIVE'
+                            ? 'Suspending…'
+                            : 'Activating…'
+                          : selected.status === 'ACTIVE'
+                          ? 'Suspend clinic'
+                          : 'Activate clinic'}
+                      </Button>
+                    </div>
                   </div>
 
-                  <Accordion type="single" defaultValue="modules">
+                  <Accordion type="single">
                     <AccordionItem value="modules">
                       <AccordionTrigger>
                         <div className="flex items-center justify-between pr-2">
@@ -1378,12 +1754,16 @@ export default function SuperAdminPage() {
                       </div>
 
                       {u.role === 'RECEPTIONIST' && (
-                        <div className="border-t border-[#e5e7eb] pt-2.5">
-                          <p className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-[#3f3d3b]">
-                            <ShieldCheck className="h-3.5 w-3.5 text-[#0c0a08]" strokeWidth={1.6} />
-                            Permissions
-                          </p>
-                          <div className="grid grid-cols-2 gap-1.5 text-[12px]">
+                        <Accordion type="single" className="rounded-[10px]">
+                          <AccordionItem value={`perms-${u.id}`}>
+                            <AccordionTrigger className="min-h-[40px] py-2 text-[12px]">
+                              <span className="inline-flex items-center gap-1.5 text-[#3f3d3b]">
+                                <ShieldCheck className="h-3.5 w-3.5 text-[#0c0a08]" strokeWidth={1.6} />
+                                Permissions
+                              </span>
+                            </AccordionTrigger>
+                            <AccordionContent className="p-3">
+                              <div className="grid grid-cols-1 gap-1.5 text-[12px] sm:grid-cols-2">
                             {MODULE_CATALOG.map((m) => {
                               const perm = u.userPermissions.find((p) => p.moduleKey === m.key) ?? {
                                 moduleKey: m.key,
@@ -1395,7 +1775,7 @@ export default function SuperAdminPage() {
                               return (
                                 <label
                                   key={m.key}
-                                  className="flex items-center justify-between rounded-[8px] border border-[#e5e7eb] px-2.5 py-1.5 text-[#3f3d3b]"
+                                  className="flex items-center justify-between rounded-[6px] border border-[#e5e7eb] bg-white px-2.5 py-2 text-[#3f3d3b]"
                                 >
                                   <span className="truncate">{m.label}</span>
                                   <input
@@ -1437,25 +1817,53 @@ export default function SuperAdminPage() {
                                         },
                                       });
                                     }}
-                                    className="h-3.5 w-3.5 accent-[#0c0a08]"
+                                    className="h-4 w-4 accent-[#0c0a08]"
                                   />
                                 </label>
                               );
                             })}
-                          </div>
-                        </div>
+                              </div>
+                            </AccordionContent>
+                          </AccordionItem>
+                        </Accordion>
                       )}
                     </div>
                   ))}
                 </TabsContent>
 
                 <TabsContent value="branding" className="mt-4 space-y-4">
-                  <p className="text-[13px] text-[#6d6c6b]">
-                    Upload a new hospital logo or update the invoice and track accent color.
-                  </p>
-                  <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-[12px] border border-dashed border-[#d3d3d3] bg-[#f4f2f0] px-4 text-[13px] font-medium text-[#3f3d3b] transition-colors hover:bg-[#f4f2f0]">
+                  {/* Live preview card */}
+                  <div className="flex items-center gap-3.5 rounded-[12px] border border-[#e5e7eb] bg-[#f4f2f0] p-4">
+                    {selected.logoUrl ? (
+                      <img
+                        src={selected.logoUrl}
+                        alt={selected.name}
+                        className="h-14 w-14 shrink-0 rounded-[12px] border border-[#e5e7eb] bg-white object-contain p-1"
+                      />
+                    ) : (
+                      <div
+                        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[12px] text-white"
+                        style={{ backgroundColor: selected.brandColor || '#1a1919' }}
+                      >
+                        <Building2 className="h-6 w-6" strokeWidth={1.6} />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+                        Patient track preview
+                      </div>
+                      <div className="truncate text-[15px] font-normal text-[#0c0a08]">
+                        {selected.name}
+                      </div>
+                      <div className="truncate font-mono text-[12px] text-[#6d6c6b]">
+                        /track/{selected.slug}
+                      </div>
+                    </div>
+                  </div>
+
+                  <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-dashed border-[#d3d3d3] bg-white px-4 text-[13px] font-normal text-[#0c0a08] transition-colors hover:bg-[#f4f2f0]">
                     <Upload className="h-4 w-4 text-[#6d6c6b]" strokeWidth={1.6} />
-                    <span>Upload hospital logo (PNG / JPG)</span>
+                    <span>{selected.logoUrl ? 'Replace hospital logo (PNG / JPG)' : 'Upload hospital logo (PNG / JPG)'}</span>
                     <input
                       type="file"
                       accept="image/png,image/jpeg,image/webp"
@@ -1473,22 +1881,50 @@ export default function SuperAdminPage() {
                       }}
                     />
                   </label>
-                  <div className="flex items-center gap-3 rounded-[12px] border border-[#e5e7eb] bg-white p-3.5">
-                    <span className="text-[13px] font-medium text-[#3f3d3b]">Brand color</span>
-                    <input
-                      type="color"
-                      value={selected.brandColor || '#1a1919'}
-                      onChange={(e) =>
-                        patchMutation.mutate({
-                          clinicId: selected.id,
-                          branding: { brandColor: e.target.value },
-                        })
-                      }
-                      className="ml-auto h-8 w-11 cursor-pointer rounded-[6px] border border-[#e5e7eb]"
-                    />
-                    <span className="font-mono text-[12px] text-[#6d6c6b]">
-                      {selected.brandColor}
-                    </span>
+
+                  <div className="space-y-3 rounded-[12px] border border-[#e5e7eb] bg-white p-4">
+                    <div className="flex items-center gap-3">
+                      <span className="text-[13px] font-normal text-[#0c0a08]">Brand accent</span>
+                      <input
+                        type="color"
+                        aria-label="Brand color"
+                        value={selected.brandColor || '#1a1919'}
+                        onChange={(e) =>
+                          patchMutation.mutate({
+                            clinicId: selected.id,
+                            branding: { brandColor: e.target.value },
+                          })
+                        }
+                        className="ml-auto h-8 w-11 cursor-pointer rounded-[6px] border border-[#e5e7eb]"
+                      />
+                      <span className="font-mono text-[12px] text-[#6d6c6b]">
+                        {selected.brandColor || '#1a1919'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2 border-t border-[#e5e7eb] pt-3">
+                      {['#1a1919', '#0f766e', '#1d4ed8', '#7c3aed', '#b91c1c', '#c2410c'].map(
+                        (hex) => (
+                          <button
+                            key={hex}
+                            type="button"
+                            aria-label={`Set brand color ${hex}`}
+                            onClick={() =>
+                              patchMutation.mutate({
+                                clinicId: selected.id,
+                                branding: { brandColor: hex },
+                              })
+                            }
+                            className={cn(
+                              'h-7 w-7 rounded-[6px] border transition-transform cursor-pointer hover:scale-105',
+                              (selected.brandColor || '').toLowerCase() === hex
+                                ? 'border-[#0c0a08] ring-2 ring-[#0c0a08]/30'
+                                : 'border-[#e5e7eb]'
+                            )}
+                            style={{ backgroundColor: hex }}
+                          />
+                        )
+                      )}
+                    </div>
                   </div>
                 </TabsContent>
               </Tabs>
@@ -1698,6 +2134,77 @@ export default function SuperAdminPage() {
               </Button>
             </div>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Minimal Action Confirmation Dialog (Renew / Suspend / Activate / Change Plan) */}
+      <Dialog
+        open={Boolean(confirmAction)}
+        onOpenChange={(open) => !patchMutation.isPending && !open && setConfirmAction(null)}
+      >
+        <DialogContent className="max-w-sm p-5">
+          <DialogHeader>
+            <DialogTitle className="text-[18px] font-normal text-[#0c0a08]">
+              {confirmAction?.kind === 'renew'
+                ? 'Renew subscription?'
+                : confirmAction?.kind === 'suspend'
+                ? 'Suspend clinic?'
+                : confirmAction?.kind === 'activate'
+                ? 'Activate clinic?'
+                : 'Change plan?'}
+            </DialogTitle>
+            <DialogDescription className="text-[13px] text-[#6d6c6b]">
+              {confirmAction?.kind === 'renew'
+                ? `Extend ${confirmAction.clinicName} by +30 days?`
+                : confirmAction?.kind === 'suspend'
+                ? `Pause workspace access for ${confirmAction.clinicName}? Staff will not be able to open the clinic until reactivated.`
+                : confirmAction?.kind === 'activate'
+                ? `Restore workspace access for ${confirmAction.clinicName}?`
+                : confirmAction?.nextPlan
+                ? `Switch ${confirmAction.clinicName} to ${confirmAction.nextPlan === 'PRO' ? 'Pro (₹4,999/mo)' : 'Basic (₹2,499/mo)'}? Modules will sync automatically.`
+                : ''}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="subtle"
+              size="sm"
+              disabled={patchMutation.isPending}
+              onClick={() => setConfirmAction(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={confirmAction?.kind === 'suspend' ? 'danger' : 'primary'}
+              disabled={patchMutation.isPending}
+              onClick={() => {
+                if (!confirmAction) return;
+                const payload =
+                  confirmAction.kind === 'renew'
+                    ? { clinicId: confirmAction.clinicId, extendDays: 30 }
+                    : confirmAction.kind === 'suspend'
+                    ? { clinicId: confirmAction.clinicId, status: 'SUSPENDED' }
+                    : confirmAction.kind === 'activate'
+                    ? { clinicId: confirmAction.clinicId, status: 'ACTIVE' }
+                    : { clinicId: confirmAction.clinicId, plan: confirmAction.nextPlan };
+                patchMutation.mutate(payload, {
+                  onSettled: () => setConfirmAction(null),
+                });
+              }}
+            >
+              {patchMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {confirmAction?.kind === 'renew'
+                ? 'Renew +30d'
+                : confirmAction?.kind === 'suspend'
+                ? 'Suspend'
+                : confirmAction?.kind === 'activate'
+                ? 'Activate'
+                : 'Confirm change'}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </AppShell>

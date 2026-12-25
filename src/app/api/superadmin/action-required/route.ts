@@ -6,7 +6,10 @@ import { apiError } from '@/lib/http';
 import { sendGoogleChatAlert } from '@/lib/monitor';
 import { renewalNotice } from '@/lib/renewal';
 
-const resolveSchema = z.object({ alertId: z.string().min(1) });
+const resolveSchema = z.union([
+  z.object({ alertId: z.string().min(1) }),
+  z.object({ resolveAll: z.literal(true), clinicName: z.string().optional() }),
+]);
 
 export const dynamic = 'force-dynamic';
 
@@ -143,8 +146,50 @@ export async function PATCH(req: NextRequest) {
     const admin = await requireSuperAdmin();
     const parsed = resolveSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Invalid alertId' }, { status: 400 });
+      return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
     }
+
+    if ('resolveAll' in parsed.data) {
+      const clinicFilter = parsed.data.clinicName && parsed.data.clinicName !== 'ALL' ? parsed.data.clinicName : undefined;
+      const allAlerts = await db.auditLog.findMany({
+        where: { action: 'SYSTEM_ALERT' },
+        select: { id: true, metadata: true, clinic: { select: { name: true } } },
+        take: 200,
+      });
+      const unresolved = allAlerts.filter((a) => {
+        const meta = (a.metadata ?? {}) as { resolved?: boolean };
+        if (meta.resolved) return false;
+        if (clinicFilter) {
+          const label = a.clinic?.name ?? 'Platform';
+          return label === clinicFilter;
+        }
+        return true;
+      });
+      const resolvedAt = new Date().toISOString();
+      await Promise.all(
+        unresolved.map((a) => {
+          const prev = (a.metadata ?? {}) as Record<string, unknown>;
+          return db.auditLog.update({
+            where: { id: a.id },
+            data: {
+              metadata: {
+                ...prev,
+                resolved: true,
+                resolvedAt,
+                resolvedBy: admin.email,
+              },
+            },
+          });
+        })
+      );
+      if (unresolved.length > 0) {
+        await sendGoogleChatAlert(
+          `[RESOLVED] ${unresolved.length} QueueForClinic system alert(s) marked resolved by ${admin.email}.`
+        );
+      }
+      return NextResponse.json({ ok: true, resolvedCount: unresolved.length, resolvedAt });
+    }
+
     const existing = await db.auditLog.findFirst({
       where: { id: parsed.data.alertId, action: 'SYSTEM_ALERT' },
       select: { id: true, entityId: true, metadata: true, clinic: { select: { name: true } } },

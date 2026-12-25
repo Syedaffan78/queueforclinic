@@ -42,11 +42,15 @@ input:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
 .pw-wrap{position:relative}
 .pw{padding-right:44px}
 .pw-toggle{
-  position:absolute;right:0;top:0;display:inline-flex;height:44px;width:44px;align-items:center;justify-content:center;
-  border:0;border-radius:10px;background:none;color:var(--stone);cursor:pointer;transition:color .2s ease;padding:0;
+  position:absolute;right:6px;top:50%;transform:translateY(-50%);display:inline-flex;height:32px;width:32px;align-items:center;justify-content:center;
+  border:0;border-radius:999px;background:transparent;color:var(--graphite);cursor:pointer;
+  transition:color .18s ease,background-color .18s ease,transform .15s ease;padding:0;
 }
-.pw-toggle:hover{color:var(--ink)}
-.pw-toggle:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.pw-toggle:hover{color:var(--ink);background:var(--paper)}
+.pw-toggle:active{transform:translateY(-50%) scale(.92)}
+.pw-toggle:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.pw-toggle svg{display:block;transition:opacity .15s ease,transform .15s ease}
+.pw-toggle svg[hidden]{display:none}
 .hint{margin:4px 0 0;font-size:12px;color:var(--stone)}
 .btn{
   display:inline-flex;width:100%;min-height:44px;align-items:center;justify-content:center;gap:8px;

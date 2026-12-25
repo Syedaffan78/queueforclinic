@@ -2,13 +2,15 @@
 
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CreditCard, FileDown, MessageCircle, Plus, Trash2 } from 'lucide-react';
+import { Check, CreditCard, FileDown, MessageCircle, Plus, Search, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { DatePicker } from '@/components/ui/date-picker';
+import { FilterSelect } from '@/components/ui/filter-select';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
 import { PhoneInput, type LookedUpPatient } from '@/components/ui/phone-input';
@@ -36,8 +38,9 @@ interface BillingResponse {
     paymentMethod: string | null;
     paymentRef?: string;
     source?: string;
+    createdAt?: string;
     patient: { name: string; phone: string; mrn: string };
-    queueToken?: { tokenNumber: number; shift: string } | null;
+    queueToken?: { tokenNumber: number; shift: string; dateKey?: string } | null;
   }>;
 }
 
@@ -57,6 +60,9 @@ export default function BillingPage() {
   const [newPaymentRef, setNewPaymentRef] = useState('');
   const [settlePick, setSettlePick] = useState<{ invoiceId: string; method: 'UPI' | 'CARD' } | null>(null);
   const [settleRef, setSettleRef] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PAID' | 'UNPAID'>('ALL');
+  const [dateFilter, setDateFilter] = useState('');
 
   const discountNum = discount === '' ? 0 : Math.max(0, Number(discount) || 0);
   const validItems = items
@@ -144,6 +150,30 @@ export default function BillingPage() {
     },
     onError: (err: Error) => toast.error(err.message),
   });
+
+  const allInvoices = data?.invoices ?? [];
+  const filteredInvoices = allInvoices.filter((inv) => {
+    if (statusFilter === 'PAID' && !(inv.status === 'PAID')) return false;
+    if (statusFilter === 'UNPAID' && inv.status !== 'UNPAID' && inv.status !== 'PARTIAL') return false;
+    if (dateFilter) {
+      let invDateKey = inv.queueToken?.dateKey ?? '';
+      if (!invDateKey && inv.createdAt) {
+        const d = new Date(inv.createdAt);
+        invDateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+      if (invDateKey !== dateFilter) return false;
+    }
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      inv.invoiceNo.toLowerCase().includes(q) ||
+      inv.patient.name.toLowerCase().includes(q) ||
+      inv.patient.mrn.toLowerCase().includes(q) ||
+      inv.patient.phone.toLowerCase().includes(q) ||
+      (inv.paymentRef ?? '').toLowerCase().includes(q)
+    );
+  });
+  const hasActiveFilters = Boolean(searchQuery.trim() || statusFilter !== 'ALL' || dateFilter);
 
   const settleActions = (inv: BillingResponse['invoices'][number]) => {
     const savingThis = settle.isPending && settle.variables?.invoiceId === inv.id;
@@ -245,6 +275,55 @@ export default function BillingPage() {
           )}
         </div>
 
+        {/* Search & Date Picker Filter Bar */}
+        {!isLoading && allInvoices.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full min-w-[200px] sm:flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6d6c6b]" strokeWidth={1.6} />
+              <Input
+                className="h-10 bg-white pl-10"
+                placeholder="Search invoice, patient, MRN, phone, or UTR…"
+                aria-label="Search invoices"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+
+            <DatePicker
+              value={dateFilter}
+              onChange={setDateFilter}
+              placeholder="Filter date"
+              ariaLabel="Filter invoices by date"
+            />
+
+            <FilterSelect
+              ariaLabel="Filter invoices by status"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'ALL', label: 'All status' },
+                { value: 'PAID', label: 'Paid' },
+                { value: 'UNPAID', label: 'Unpaid' },
+              ]}
+            />
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('');
+                  setStatusFilter('ALL');
+                  setDateFilter('');
+                }}
+                className="inline-flex h-10 items-center gap-1 rounded-[10px] border border-[#e5e7eb] bg-white px-3 text-[12px] text-[#6d6c6b] transition-colors hover:text-[#0c0a08] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={1.6} />
+                Clear
+              </button>
+            )}
+          </div>
+        )}
+
         <Card surface="white">
           {isError ? (
             <div className="flex flex-wrap items-center justify-between gap-3 py-6">
@@ -257,7 +336,7 @@ export default function BillingPage() {
             </div>
           ) : isLoading ? (
             <TableRowsSkeleton rows={6} cols={5} />
-          ) : (data?.invoices ?? []).length === 0 ? (
+          ) : allInvoices.length === 0 ? (
             <EmptyState
               icon={CreditCard}
               title="No invoices generated yet"
@@ -265,10 +344,22 @@ export default function BillingPage() {
               actionLabel={canCreateBilling ? 'New Invoice' : undefined}
               onAction={canCreateBilling ? () => setNewOpen(true) : undefined}
             />
+          ) : filteredInvoices.length === 0 ? (
+            <EmptyState
+              icon={Search}
+              title="No matching invoices"
+              description="Try adjusting your search query, status, or selected date."
+              actionLabel="Clear filters"
+              onAction={() => {
+                setSearchQuery('');
+                setStatusFilter('ALL');
+                setDateFilter('');
+              }}
+            />
           ) : (
             <>
               <div className="space-y-3 md:hidden">
-                {(data?.invoices ?? []).map((inv) => {
+                {filteredInvoices.map((inv) => {
                   return (
                     <div key={inv.id} className="rounded-[12px] border border-black/[0.08] p-3.5 space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
@@ -277,6 +368,9 @@ export default function BillingPage() {
                           <div className="text-[13px] font-medium">{inv.patient.name}</div>
                           <div className="text-[11px] text-[#6d6c6b] tabular-nums">
                             {inv.patient.mrn} · {inv.source === 'QR' ? 'Online' : 'Offline Desk'}
+                            {inv.createdAt
+                              ? ` · ${new Date(inv.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`
+                              : ''}
                           </div>
                         </div>
                         <div className="text-right space-y-1">
@@ -307,11 +401,12 @@ export default function BillingPage() {
                   );
                 })}
               </div>
-              <div className="hidden md:block">
+              <div className="hidden overflow-x-auto md:block">
                 <Table>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Invoice</TableHead>
+                      <TableHead>Date</TableHead>
                       <TableHead>Patient</TableHead>
                       <TableHead>Status</TableHead>
                       <TableHead className="text-right">Total</TableHead>
@@ -319,15 +414,25 @@ export default function BillingPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {(data?.invoices ?? []).map((inv) => {
+                    {filteredInvoices.map((inv) => {
+                      const invDate = inv.createdAt
+                        ? new Date(inv.createdAt).toLocaleDateString('en-IN', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                          })
+                        : inv.queueToken?.dateKey ?? '—';
                       return (
                         <TableRow key={inv.id}>
                           <TableCell>
-                            <div className="font-semibold tabular-nums">{inv.invoiceNo}</div>
+                            <div className="font-mono text-[13px] font-normal text-[#0c0a08] tabular-nums">{inv.invoiceNo}</div>
                             <div className="text-[11px] text-[#6d6c6b]">
                               {inv.source === 'QR' ? 'Online' : 'Offline Desk'}
                               {inv.queueToken ? ` · Token #${String(inv.queueToken.tokenNumber).padStart(3, '0')}` : ''}
                             </div>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap font-mono text-[12px] text-[#3f3d3b] tabular-nums">
+                            {invDate}
                           </TableCell>
                           <TableCell>
                             <div className="font-medium">{inv.patient.name}</div>
@@ -365,6 +470,13 @@ export default function BillingPage() {
                     })}
                   </TableBody>
                 </Table>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#e5e7eb] pt-3 font-mono text-[11px] text-[#6d6c6b] tabular-nums">
+                <span>
+                  Showing {filteredInvoices.length} of {allInvoices.length}{' '}
+                  {allInvoices.length === 1 ? 'invoice' : 'invoices'}
+                </span>
+                {dateFilter && <span>Date: {dateFilter}</span>}
               </div>
             </>
           )}

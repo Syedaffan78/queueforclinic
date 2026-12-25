@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { UserRole } from '@prisma/client';
 import { db } from '@/lib/db';
 import { checkSharedRateLimit, getClientIp } from '@/lib/rate-limit';
-import { sessionVersionFor } from '@/lib/session-version';
+import { newSessionId, sessionVersionFor } from '@/lib/session-version';
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -20,6 +20,7 @@ export interface SessionUser {
   clinicId: string | null;
   clinicSlug: string | null;
   tokenVersion?: string;
+  sessionId?: string;
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
@@ -51,6 +52,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const ok = await bcrypt.compare(parsed.data.password, user.passwordHash);
         if (!ok) return null;
 
+        const activeSessionId = newSessionId();
+        await db.user.update({
+          where: { id: user.id },
+          data: { activeSessionId },
+          select: { id: true },
+        });
+
         return {
           id: user.id,
           email: user.email,
@@ -59,6 +67,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           clinicId: user.clinicId,
           clinicSlug: user.clinic?.slug ?? null,
           tokenVersion: sessionVersionFor(user.passwordHash),
+          sessionId: activeSessionId,
         };
       },
     }),
@@ -72,6 +81,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.clinicId = u.clinicId;
         token.clinicSlug = u.clinicSlug;
         token.tokenVersion = u.tokenVersion;
+        token.sessionId = u.sessionId;
       }
       return token;
     },
@@ -82,6 +92,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         (session.user as unknown as SessionUser).clinicId = (token.clinicId as string | null) ?? null;
         (session.user as unknown as SessionUser).clinicSlug = (token.clinicSlug as string | null) ?? null;
         (session.user as unknown as SessionUser).tokenVersion = token.tokenVersion as string | undefined;
+        (session.user as unknown as SessionUser).sessionId = token.sessionId as string | undefined;
       }
       return session;
     },

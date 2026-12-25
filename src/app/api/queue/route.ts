@@ -265,9 +265,6 @@ export async function PATCH(req: NextRequest) {
     const dateKey = todayKey(clinic.timezone);
 
     if (d.action === 'TOGGLE_OPD_BOOKING' && typeof d.opdBookingOpen === 'boolean') {
-      if (user.role === 'DOCTOR') {
-        return NextResponse.json({ error: 'Only reception or clinic admin can toggle OPD booking.' }, { status: 403 });
-      }
       const updated = await db.clinic.update({
         where: { id: clinicId },
         data: { opdBookingOpen: d.opdBookingOpen },

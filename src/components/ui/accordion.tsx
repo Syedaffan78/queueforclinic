@@ -18,8 +18,8 @@ export interface AccordionProps extends React.HTMLAttributes<HTMLDivElement> {
 }
 
 /**
- * Accessible Ramp-styled Accordion (shadcn / Astryx composable API).
- * Flat 1px #e5e7eb hairline borders, single-weight 400 typography, smooth chevron.
+ * Magic UI–inspired smooth Accordion (CSS grid-rows 0fr → 1fr animation + opacity fade).
+ * Flat Ramp 1px #e5e7eb hairline borders, single-weight 400 typography, full ARIA support.
  */
 export function Accordion({
   type = 'single',
@@ -73,7 +73,11 @@ export function AccordionItem({
 
   return (
     <AccordionItemContext.Provider value={{ value, isOpen }}>
-      <div data-state={isOpen ? 'open' : 'closed'} className={cn('bg-white', className)} {...props}>
+      <div
+        data-state={isOpen ? 'open' : 'closed'}
+        className={cn('group/acc bg-white transition-colors', className)}
+        {...props}
+      >
         {children}
       </div>
     </AccordionItemContext.Provider>
@@ -96,19 +100,21 @@ export function AccordionTrigger({
       onClick={() => ctx.toggle(item.value)}
       className={cn(
         'flex min-h-[48px] w-full items-center justify-between gap-3 px-4 py-3 text-left text-[14px] font-normal text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#0c0a08] cursor-pointer',
+        item.isOpen && 'bg-[#f4f2f0]/60',
         className
       )}
       {...props}
     >
       <span className="min-w-0 flex-1">{children}</span>
-      <ChevronDown
+      <span
         aria-hidden="true"
-        strokeWidth={1.6}
         className={cn(
-          'h-4 w-4 shrink-0 text-[#6d6c6b] transition-transform duration-200 ease-out',
-          item.isOpen && 'rotate-180 text-[#0c0a08]'
+          'flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] border border-[#e5e7eb] bg-white text-[#6d6c6b] transition-[transform,color,background-color] duration-200 ease-out',
+          item.isOpen && 'rotate-180 border-[#0c0a08]/20 bg-[#e4f222] text-[#0c0a08]'
         )}
-      />
+      >
+        <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} />
+      </span>
     </button>
   );
 }
@@ -120,15 +126,24 @@ export function AccordionContent({
 }: React.HTMLAttributes<HTMLDivElement>) {
   const item = React.useContext(AccordionItemContext);
   if (!item) throw new Error('AccordionContent must be used inside AccordionItem');
-  if (!item.isOpen) return null;
 
   return (
     <div
       role="region"
-      className={cn('border-t border-[#e5e7eb] bg-[#f4f2f0]/40 px-4 py-4', className)}
-      {...props}
+      aria-hidden={!item.isOpen}
+      className={cn(
+        'grid transition-[grid-template-rows,opacity] duration-250 ease-out motion-reduce:transition-none',
+        item.isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+      )}
     >
-      {children}
+      <div className="overflow-hidden">
+        <div
+          className={cn('border-t border-[#e5e7eb] bg-[#f4f2f0]/40 px-4 py-4', className)}
+          {...props}
+        >
+          {children}
+        </div>
+      </div>
     </div>
   );
 }

@@ -15,9 +15,9 @@ import {
   PauseCircle,
   Play,
   RotateCcw,
+  UserPlus,
   Users,
   X,
-  Zap,
 } from 'lucide-react';
 import Link from 'next/link';
 import { AppShell } from '@/components/layout/AppShell';
@@ -656,25 +656,25 @@ export default function ReceptionDeskPage() {
 
         {/* 1-Click Inline Walk-in + Cash/UPI Invoice Bar */}
         {canCreateQueue && (
-        <Card surface="white" className="space-y-3 bg-[#e4f222] text-[#0c0a08]">
+        <Card surface="white" className="space-y-3.5 border-[#e5e7eb] bg-white text-[#0c0a08]">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-white" />
-              <span className="text-[14px] font-semibold">New patient</span>
-              <span className="text-[12px] text-white/80">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-[#f4f2f0] text-[#0c0a08]">
+                <UserPlus className="h-4 w-4" strokeWidth={1.6} />
+              </span>
+              <span className="text-[14px] font-normal text-[#0c0a08]">New patient</span>
+              <span className="rounded-[6px] border border-[#e5e7eb] bg-[#f4f2f0] px-2 py-0.5 font-mono text-[11px] text-[#3f3d3b] tabular-nums">
                 Fee: ₹{activeDoc?.consultationFee ?? 500}
               </span>
             </div>
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setShowMoreFields((v) => !v)}
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-white"
-              >
-                {showMoreFields ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                {showMoreFields ? 'Less' : 'Age / Gender / Notes'}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowMoreFields((v) => !v)}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[6px] border border-[#e5e7eb] bg-[#f4f2f0] px-2.5 text-[12px] font-normal text-[#3f3d3b] transition-colors hover:border-[#0c0a08]/30 hover:text-[#0c0a08] cursor-pointer"
+            >
+              {showMoreFields ? <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.6} /> : <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.6} />}
+              {showMoreFields ? 'Less details' : 'Age / Gender / Notes'}
+            </button>
           </div>
 
           <form className="space-y-3" onSubmit={(e) => handleEnqueueBooking(e, true)}>
@@ -690,7 +690,7 @@ export default function ReceptionDeskPage() {
                   required
                 />
               </div>
-              <div className="sm:col-span-4 flex rounded-[12px] border border-[#e5e7eb] bg-[#f4f2f0] p-1">
+              <div className="sm:col-span-4 flex h-11 rounded-[10px] border border-[#e5e7eb] bg-[#f4f2f0] p-1">
                 {([
                   { label: 'Unpaid', method: null },
                   { label: 'Cash', method: 'CASH' },
@@ -706,10 +706,10 @@ export default function ReceptionDeskPage() {
                       setPaymentStatus(chip.method ? 'PAID' : 'UNPAID');
                       if (chip.method !== 'UPI' && chip.method !== 'CARD') setPaymentRef('');
                     }}
-                    className={`flex-1 rounded-[7px] py-1.5 text-[12px] font-semibold transition ${
+                    className={`flex-1 rounded-[6px] text-[12px] font-normal transition-colors cursor-pointer ${
                       paymentMethod === chip.method
-                        ? 'bg-white text-[#0c0a08] shadow-sm'
-                        : 'text-[#3f3d3b]'
+                        ? 'border border-[#e5e7eb] bg-white text-[#0c0a08]'
+                        : 'border border-transparent text-[#6d6c6b] hover:text-[#0c0a08]'
                     }`}
                   >
                     {chip.label}
@@ -726,24 +726,32 @@ export default function ReceptionDeskPage() {
                 maxLength={64}
               />
             )}
-            <Button type="submit" className="w-full px-2 text-[15px] bg-[#16a34a] text-white hover:bg-[#15803d]">
-              <MessageCircle className="h-4 w-4" />
+            <Button type="submit" className="w-full px-4 text-[14px] bg-[#e4f222] text-[#0c0a08] hover:bg-[#d8e61e]">
+              <MessageCircle className="h-4 w-4" strokeWidth={1.6} />
               {`Send WhatsApp · ${paymentStatus === 'PAID' ? paymentMethod : 'Unpaid'} ₹${activeDoc?.consultationFee ?? 500}`}
             </Button>
 
             {showMoreFields && (
               <div className="grid gap-2 sm:grid-cols-5 pt-1 border-t border-black/[0.06]">
                 <Input type="number" placeholder="Age" value={age} onChange={(e) => setAge(e.target.value)} />
-                <select
-                  className="h-10 rounded-[12px] border border-[#e5e7eb] bg-white px-2 text-[13px]"
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                >
-                  <option value="">Gender</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                </select>
+                <div className="relative">
+                  <select
+                    aria-label="Gender"
+                    className="h-11 w-full appearance-none rounded-[10px] border border-[#e5e7eb] bg-white pl-3 pr-9 text-[13px] font-normal text-[#0c0a08] transition-colors focus:border-[#0c0a08] focus:outline-none cursor-pointer"
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value)}
+                  >
+                    <option value="">Gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6d6c6b]"
+                    strokeWidth={1.6}
+                  />
+                </div>
                 <Input placeholder="Blood Group" value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} />
                 <Input placeholder="Allergies" value={allergies} onChange={(e) => setAllergies(e.target.value)} />
                 <Input placeholder="Visit Note" value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -755,7 +763,7 @@ export default function ReceptionDeskPage() {
             {bookingQueue.jobs.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-2.5 text-[12px]">
                 {bookingQueue.pendingCount > 0 && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e4f222]/10 px-2.5 py-1 font-medium text-[#0c0a08]">
+                  <span className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#e4f222]/20 px-2.5 py-1 font-medium text-[#0c0a08]">
                     <Loader2 className="h-3 w-3 animate-spin" />
                     Syncing {bookingQueue.pendingCount} {bookingQueue.pendingCount === 1 ? 'patient' : 'patients'} in background — keep adding
                   </span>
@@ -765,7 +773,7 @@ export default function ReceptionDeskPage() {
                   .map((j) => (
                     <span
                       key={j.id}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 font-medium text-red-700 border border-red-200"
+                      className="inline-flex items-center gap-1.5 rounded-[6px] bg-red-50 px-2.5 py-1 font-medium text-red-700 border border-red-200"
                     >
                       {j.payload.patientName}: {j.error}
                       {j.errorCode === 'DAILY_LIMIT_EXCEEDED' && (
@@ -994,7 +1002,7 @@ export default function ReceptionDeskPage() {
                             {t.patient.phone} · {t.source === 'QR' ? 'Online' : 'Desk'}
                           </div>
                           {t.patient.isRevisit && (
-                            <span className="mt-0.5 inline-flex items-center rounded-full bg-[#f4f2f0] px-2 py-0.5 text-[11px] font-semibold text-[#0c0a08]">Revisit</span>
+                            <span className="mt-0.5 inline-flex items-center rounded-[6px] bg-[#f4f2f0] px-2 py-0.5 text-[11px] font-semibold text-[#0c0a08]">Revisit</span>
                           )}
                           {t.createdAt && <div className="break-words text-[11px] leading-snug text-[#6d6c6b]">{formatBookedAt(t.createdAt, data?.clinic?.timezone)}</div>}
                           <div className="mt-1 sm:hidden"><Badge variant={t.status === 'SERVING' ? 'blue' : t.status === 'DONE' ? 'success' : t.status === 'SKIPPED' ? 'marigold' : 'neutral'}>{t.status === 'SKIPPED' ? 'ON HOLD' : t.status}</Badge></div>
@@ -1186,7 +1194,7 @@ export default function ReceptionDeskPage() {
                                           setMarkPaidRef('');
                                         }
                                       }}
-                                      className="flex-1 rounded-full border border-black/[0.12] bg-white px-1 py-1 text-[11px] font-semibold text-[#0c0a08] hover:bg-[#f4f2f0] disabled:opacity-50"
+                                      className="flex-1 rounded-[6px] border border-black/[0.12] bg-white px-1 py-1 text-[11px] font-semibold text-[#0c0a08] hover:bg-[#f4f2f0] disabled:opacity-50"
                                     >
                                       {chip.label}
                                     </button>
@@ -1201,7 +1209,7 @@ export default function ReceptionDeskPage() {
                             rel="noreferrer"
                             title={waLabel}
                             onClick={() => { if (waAction === 'welcome') markWaSent(t.id); }}
-                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-normal break-words rounded-full bg-[#16a34a] px-3 py-2 text-center text-[13px] font-semibold leading-tight text-white"
+                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-normal break-words rounded-[6px] bg-[#16a34a] px-3 py-2 text-center text-[13px] font-semibold leading-tight text-white"
                           >
                             <MessageCircle className="h-4 w-4 shrink-0" /> {waLabel}
                           </a>)}

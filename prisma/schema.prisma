@@ -104,6 +104,11 @@ model Clinic {
   queueTokens     QueueToken[]
   invoices        Invoice[]
   auditLogs       AuditLog[]
+  paymentIntents  PaymentIntent[]
+  subscriptionInvoices SubscriptionInvoice[]
+  invoiceSequences     InvoiceSequence[]
+
+  @@index([status, renewsAt])
 }
 
 model ClinicModule {
@@ -126,8 +131,9 @@ model User {
   name         String
   role         UserRole
   clinicId     String?
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
+  isActive        Boolean  @default(true)
+  activeSessionId String?
+  createdAt       DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   clinic          Clinic?          @relation(fields: [clinicId], references: [id], onDelete: Cascade)
@@ -137,6 +143,7 @@ model User {
   passwordResetCode PasswordResetCode?
 
   @@index([clinicId])
+  @@index([role, isActive])
 }
 
 model RolePermission {
@@ -187,6 +194,7 @@ model Doctor {
   clinic      Clinic       @relation(fields: [clinicId], references: [id], onDelete: Cascade)
   user        User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
   queueTokens QueueToken[]
+  paymentIntents PaymentIntent[]
 
   @@index([clinicId])
 }
@@ -233,11 +241,13 @@ model QueueToken {
   doctor  Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
   patient Patient  @relation(fields: [patientId], references: [id], onDelete: Restrict)
   invoice Invoice?
+  paymentIntent PaymentIntent?
 
   @@unique([clinicId, doctorId, dateKey, shift, tokenNumber])
   @@index([clinicId, dateKey, status])
   @@index([clinicId, doctorId, dateKey, shift])
   @@index([clinicId, createdAt])
+  @@index([patientId])
 }
 
 model Invoice {
@@ -266,6 +276,7 @@ model Invoice {
   @@index([clinicId, paidAt])
   @@index([clinicId, paymentRef])
   @@index([clinicId, createdAt])
+  @@index([patientId])
 }
 
 model AuditLog {
@@ -283,6 +294,8 @@ model AuditLog {
 
   @@index([clinicId, createdAt])
   @@index([clinicId, action, createdAt])
+  @@index([action, createdAt])
+  @@index([userId])
 }
 
 model PaymentIntent {
@@ -303,9 +316,46 @@ model PaymentIntent {
   confirmedAt    DateTime?
   createdAt      DateTime            @default(now())
 
+  clinic     Clinic      @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  doctor     Doctor      @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  queueToken QueueToken? @relation(fields: [queueTokenId], references: [id], onDelete: SetNull)
+
   @@index([clinicId, status])
+  @@index([doctorId])
   @@index([providerRef])
   @@index([status, expiresAt])
+}
+
+/// Atomic per-clinic, per-financial-year counter for gap-free GST-compliant invoice numbers (<= 16 chars).
+model InvoiceSequence {
+  id            String   @id @default(cuid())
+  clinicId      String
+  financialYear String
+  lastSeq       Int      @default(0)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@unique([clinicId, financialYear])
+  @@index([clinicId])
+}
+
+/// Immutable platform subscription invoice ledger for SaaS revenue auditing.
+model SubscriptionInvoice {
+  id            String   @id @default(cuid())
+  invoiceNo     String   @unique
+  clinicId      String
+  plan          PlanTier
+  amountInr     Int
+  periodStart   DateTime @db.Timestamptz(3)
+  periodEnd     DateTime @db.Timestamptz(3)
+  issuedByEmail String
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@index([clinicId, createdAt])
+  @@index([createdAt])
 }
 
 model RateLimitBucket {

@@ -40,7 +40,6 @@ export function Badge({
       )}
       {...props}
     >
-      {dot && <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full shrink-0', DOT_STYLES[variant])} />}
       {children}
     </span>
   );

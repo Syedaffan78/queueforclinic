@@ -268,15 +268,15 @@ export default function PublicTrackPage() {
         {/* Own shift only (read-only) + Live Indicator — never on terminal screens */}
         {!terminal && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center rounded-full border border-black/[0.08] bg-[var(--color-pure-white)] px-3.5 py-1.5 text-[13px] font-medium text-[var(--color-graphite)]">
+          <span className="inline-flex items-center rounded-[6px] border border-black/[0.08] bg-[var(--color-pure-white)] px-3 py-1.5 text-[13px] font-medium text-[var(--color-graphite)]">
             {shift === 'Morning' ? t.morningShift : t.eveningShift}
           </span>
           <span className="inline-flex flex-wrap items-center gap-1.5">
-            <span role="status" className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${doctorIn ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700' : 'border-amber-500/40 bg-amber-500/10 text-amber-800'}`}>
+            <span role="status" className={`inline-flex items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-[11px] font-semibold ${doctorIn ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700' : 'border-amber-500/40 bg-amber-500/10 text-amber-800'}`}>
               <span className={`h-2 w-2 rounded-full ${doctorIn ? 'bg-emerald-500 animate-pulse-soft' : 'bg-amber-500'}`} />
               {activity}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">{t.live}</span>
+            <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">{t.live}</span>
           </span>
         </div>
         )}
@@ -294,7 +294,7 @@ export default function PublicTrackPage() {
             {tokenView.state !== 'not-found' && (
               <p className="mt-5 flex items-center justify-center gap-3">
                 <span className="text-[19px] font-medium text-[var(--color-graphite)]">{t.yourToken}</span>
-                <span className="rounded-full bg-[var(--color-token-mint)] px-4 py-1 text-[22px] font-bold tabular-nums text-[var(--color-token-green)]">#{padToken(myToken)}</span>
+                <span className="rounded-[6px] bg-[var(--color-token-mint)] px-3 py-1 text-[22px] font-bold tabular-nums text-[var(--color-token-green)]">#{padToken(myToken)}</span>
               </p>
             )}
             <h2 className="mx-auto mt-5 max-w-[360px] text-[29px] min-[400px]:text-[32px] font-bold leading-[1.15] tracking-[-0.02em] text-[var(--color-ink-black)]">
@@ -306,7 +306,7 @@ export default function PublicTrackPage() {
             </h2>
             {tokenView.state === 'done' ? (
               <>
-                <p className="mx-auto mt-5 flex w-fit items-center gap-2.5 rounded-full bg-[var(--color-token-mint)] px-6 py-2.5 text-[22px] font-semibold text-[var(--color-token-green)]">
+                <p className="mx-auto mt-5 flex w-fit items-center gap-2.5 rounded-[8px] bg-[var(--color-token-mint)] px-5 py-2.5 text-[22px] font-semibold text-[var(--color-token-green)]">
                   <Heart className="h-6 w-6 shrink-0" /> {t.getWellSoon}
                 </p>
                 <p className="mt-5 text-[17px] text-[var(--color-graphite)]">{t.linkExpired}</p>
@@ -474,7 +474,7 @@ export default function PublicTrackPage() {
             <a
               href={`tel:${data.clinic.phone.replace(/[^+\d]/g, '')}`}
               className={terminal
-                ? 'flex w-full items-center gap-3 rounded-full bg-[var(--color-token-green)] px-6 py-4 text-white'
+                ? 'flex w-full items-center gap-3 rounded-[8px] bg-[var(--color-token-green)] px-6 py-4 text-white'
                 : buttonVariants({ size: 'lg', className: 'h-auto w-full min-w-0 min-h-[52px] whitespace-normal px-4 py-3 text-center text-[15px] leading-snug' })}
             >
               {terminal ? (

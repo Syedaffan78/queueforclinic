@@ -3,9 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Building2, Clock, MapPin, Search } from 'lucide-react';
+import { ArrowRight, Building2, Clock, MapPin, RefreshCw, Search } from 'lucide-react';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
-import { buttonVariants } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
@@ -24,7 +24,7 @@ interface PublicClinic {
 export default function SelectHospitalTrackPage() {
   const [q, setQ] = useState('');
 
-  const { data, isLoading } = useQuery<{ clinics: PublicClinic[] }>({
+  const { data, isLoading, isError, refetch } = useQuery<{ clinics: PublicClinic[] }>({
     queryKey: ['public-clinics', q],
     queryFn: async () => {
       const res = await fetch(`/api/public/clinics?q=${encodeURIComponent(q)}`);
@@ -42,7 +42,7 @@ export default function SelectHospitalTrackPage() {
         <div className="mx-auto flex h-full max-w-[960px] items-center justify-between gap-3 px-4 sm:px-8">
           <Link
             href="/"
-            className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
+            className="flex min-h-[44px] items-center gap-2 text-[15px] font-normal tracking-[-0.01em] text-[#0c0a08]"
           >
             <QLogo className="h-7 w-7" />
             QueueForClinic
@@ -78,9 +78,24 @@ export default function SelectHospitalTrackPage() {
         {isLoading ? (
           <div className="grid gap-4 sm:grid-cols-2">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-36 rounded-[14px]" />
+              <Skeleton key={i} className="h-36 rounded-[12px]" />
             ))}
           </div>
+        ) : isError ? (
+          <Card className="mx-auto max-w-md space-y-3 text-center">
+            <h2 className="text-[18px] font-normal text-[#0c0a08]">
+              Could not load hospitals
+            </h2>
+            <p className="text-[14px] text-[#6d6c6b]">
+              The hospital directory is temporarily unavailable. Check your connection and try again.
+            </p>
+            <div className="pt-1">
+              <Button type="button" variant="subtle" size="sm" onClick={() => refetch()}>
+                <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.6} />
+                Try again
+              </Button>
+            </div>
+          </Card>
         ) : clinics.length === 0 ? (
           <EmptyState
             icon={Building2}

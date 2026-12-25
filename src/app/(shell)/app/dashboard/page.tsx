@@ -2,7 +2,16 @@
 
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  BarChart3,
+  Clock,
+  CreditCard,
+  Settings,
+  Stethoscope,
+  Users,
+} from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { AnimatedIcon } from '@/components/ui/animated-icon';
 import { Badge } from '@/components/ui/badge';
@@ -20,6 +29,67 @@ interface DashboardResponse {
   metrics: Array<{ label: string; value: string | number; href: string; sublabel?: string }>;
   permissions: Array<{ moduleKey: string; canRead: boolean }>;
   recentLogs: Array<{ id: string; action: string; entityType: string; createdAt: string }>;
+}
+
+const MODULE_ICONS: Record<string, typeof Activity> = {
+  OPD_QUEUE: Activity,
+  PATIENT_MASTER: Users,
+  OPD_BILLING: CreditCard,
+  ANALYTICS: BarChart3,
+  SETTINGS: Settings,
+};
+
+function formatActionLabel(action: string) {
+  return action
+    .replaceAll('_', ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatEntityBadge(entityType: string) {
+  const cleaned = entityType.replaceAll('_', ' ').toUpperCase();
+  if (cleaned.includes('TOKEN') || cleaned.includes('QUEUE')) return 'QUEUE';
+  if (cleaned.includes('PATIENT')) return 'PATIENT';
+  if (cleaned.includes('INVOICE') || cleaned.includes('BILL')) return 'BILLING';
+  if (cleaned.includes('CLINIC') || cleaned.includes('SETTING') || cleaned.includes('DOCTOR')) return 'CLINIC';
+  return cleaned.slice(0, 12);
+}
+
+function entityIcon(entityType: string) {
+  const tag = formatEntityBadge(entityType);
+  if (tag === 'BILLING') return CreditCard;
+  if (tag === 'PATIENT') return Users;
+  if (tag === 'QUEUE') return Activity;
+  return Settings;
+}
+
+function formatActivityTime(iso: string) {
+  const d = new Date(iso);
+  const diffMs = Date.now() - d.getTime();
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins >= 0 && mins < 1) return 'Just now';
+  if (mins >= 1 && mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) return hrs < 6 ? `${hrs}h ago` : `Today · ${timeStr}`;
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) return `Yesterday · ${timeStr}`;
+  return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · ${timeStr}`;
+}
+
+function groupConsecutiveLogs(logs: DashboardResponse['recentLogs']) {
+  const grouped: Array<DashboardResponse['recentLogs'][number] & { count: number }> = [];
+  for (const log of logs) {
+    const prev = grouped[grouped.length - 1];
+    if (prev && prev.action === log.action && prev.entityType === log.entityType) {
+      prev.count += 1;
+    } else {
+      grouped.push({ ...log, count: 1 });
+    }
+  }
+  return grouped;
 }
 
 export default function RoleDashboardPage() {
@@ -43,108 +113,183 @@ export default function RoleDashboardPage() {
         return {
           ...m,
           label: 'Doctor OPD Console',
-          description: 'Your live consultation queue, doctor status, and next-patient calling.',
+          description: 'Live consultation queue, status toggle, and next-patient calling.',
           href: '/app/doctor',
+          icon: Stethoscope,
         };
       }
-      return m;
+      return {
+        ...m,
+        icon: MODULE_ICONS[m.key] ?? Activity,
+      };
     })
     .filter((m) => canAccessPage(m.href));
 
   return (
     <AppShell>
-      <div className="space-y-10">
-        <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="space-y-8 py-2">
+        {/* Header */}
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e5e7eb] pb-5">
           <div>
-            <p className="text-[13px] text-[#6d6c6b] tabular-nums">
-              {data?.clinic.name ?? 'Workspace'} · {data?.dateKey ?? ''}
+            <p className="font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b] tabular-nums">
+              {data?.clinic.name ?? 'Workspace'} {data?.dateKey ? `· ${data.dateKey}` : ''}
             </p>
             <h1 className="mt-1 text-[36px] font-normal leading-[1.08] tracking-[-0.02em] text-[#0c0a08]">
               {data ? `Welcome, ${data.user.name.split(' ')[0]}.` : 'Workspace'}
             </h1>
           </div>
           {data?.user.role && (
-            <Badge variant="dark" className="px-3.5 py-1.5">
-              {data.user.role.replace('_', ' ')}
+            <Badge variant="dark" className="px-3 py-1">
+              {data.user.role.replaceAll('_', ' ')}
             </Badge>
           )}
         </div>
 
-        {/* Calm KPI Row */}
+        {/* KPI Row */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {isLoading
-            ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-32 rounded-[12px]" />)
+            ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-[16px]" />)
             : (data?.metrics ?? []).map((m, idx) => (
                 <Link key={m.label} href={m.href} className="group block">
                   <Card
-                    surface={idx === 0 ? 'sky' : 'white'}
+                    surface="white"
                     style={{ animationDelay: `${idx * 45}ms` }}
-                    className="animate-reveal-mask flex h-full flex-col justify-between transition-colors hover:border-[#0c0a08]/40"
+                    className={`animate-reveal-mask flex h-full flex-col justify-between transition-colors hover:border-[#0c0a08]/40 ${
+                      idx === 0 ? 'border-[#0c0a08]' : 'border-[#e5e7eb]'
+                    }`}
                   >
-                    <span className="text-[13px] font-medium text-[#3f3d3b]">{m.label}</span>
-                    <div className="mt-5 flex items-baseline justify-between">
-                      <span className="text-[36px] font-normal leading-none tracking-[-0.02em] text-[#000000] tabular-nums">
-                        {m.value}
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+                        {m.label}
                       </span>
                       <AnimatedIcon
                         icon={ArrowRight}
                         motion="hover-nudge"
-                        className="h-4 w-4 text-[#0c0a08]"
+                        className="h-3.5 w-3.5 text-[#6d6c6b] group-hover:text-[#0c0a08]"
                       />
                     </div>
-                    {m.sublabel && (
-                      <span className="mt-2 text-[13px] font-medium text-[#3f3d3b] tabular-nums">{m.sublabel}</span>
-                    )}
+                    <div className="mt-4">
+                      <span className="text-[36px] font-normal leading-none tracking-[-0.02em] text-[#0c0a08] tabular-nums">
+                        {m.value}
+                      </span>
+                      {m.sublabel && (
+                        <p className="mt-2 text-[12px] text-[#6d6c6b] tabular-nums">{m.sublabel}</p>
+                      )}
+                    </div>
                   </Card>
                 </Link>
               ))}
         </div>
 
-        {/* Role-Permitted ERP Modules */}
-        <div>
-          <h2 className="mb-4 text-[20px] font-semibold tracking-[-0.015em] text-[#000000]">
-            Your Modules
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {shortcuts.map((mod) => (
-              <Link key={mod.key} href={mod.href} className="group block">
-                <Card surface="white" className="flex h-full flex-col justify-between transition-colors hover:border-black/20">
-                  <div>
-                    <h3 className="text-[18px] font-semibold text-[#000000]">{mod.label}</h3>
-                    <p className="mt-1.5 text-[14px] leading-[1.45] text-[#3f3d3b]">
-                      {mod.description}
-                    </p>
-                  </div>
-                  <span className="mt-4 inline-flex items-center gap-1 text-[14px] font-medium text-[#0c0a08] group-hover:underline">
-                    Open module
-                    <AnimatedIcon icon={ArrowRight} motion="hover-nudge" className="h-3.5 w-3.5" />
-                  </span>
-                </Card>
-              </Link>
-            ))}
+        {/* Role-Permitted Modules */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
+              Your Modules
+            </h2>
+            <span className="font-mono text-[10px] text-[#6d6c6b] tabular-nums">
+              {shortcuts.length} available
+            </span>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {shortcuts.map((mod) => {
+              const Icon = mod.icon;
+              return (
+                <Link key={mod.key} href={mod.href} className="group block">
+                  <Card
+                    surface="white"
+                    className="flex h-full items-start gap-3.5 p-4 transition-colors hover:border-[#0c0a08]/40"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[#e5e7eb] bg-[#f4f2f0] text-[#0c0a08] transition-colors group-hover:border-[#e4f222] group-hover:bg-[#e4f222]">
+                      <Icon className="h-4 w-4" strokeWidth={1.6} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="truncate text-[15px] font-normal text-[#0c0a08]">{mod.label}</h3>
+                        <AnimatedIcon
+                          icon={ArrowRight}
+                          motion="hover-nudge"
+                          className="h-3.5 w-3.5 shrink-0 text-[#6d6c6b] group-hover:text-[#0c0a08]"
+                        />
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-[13px] leading-[1.4] text-[#6d6c6b]">
+                        {mod.description}
+                      </p>
+                    </div>
+                  </Card>
+                </Link>
+              );
+            })}
           </div>
         </div>
 
-        {/* Clinic Admin Activity */}
-        <Card surface="white">
-          <h2 className="mb-3 text-[16px] font-semibold text-[#0c0a08]">Recent Activity</h2>
-          {data && data.recentLogs.length > 0 ? (
-            <div className="divide-y divide-black/[0.06]">
-              {data.recentLogs.map((log) => (
-                <div key={log.id} className="flex items-center justify-between py-2.5 text-[14px]">
-                  <span className="font-medium text-[#0c0a08]">{log.action.replaceAll('_', ' ')}</span>
-                  <span className="text-[#6d6c6b] tabular-nums">
-                    {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                </div>
-              ))}
+        {/* Recent Activity */}
+        <Card surface="white" className="p-0 overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[#e5e7eb] px-5 py-4">
+            <div>
+              <h2 className="text-[16px] font-normal text-[#0c0a08]">Recent Activity</h2>
+              <p className="text-[12px] text-[#6d6c6b]">Latest queue, patient, and billing events.</p>
             </div>
+            {data && data.recentLogs.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#e5e7eb] bg-[#f4f2f0] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b] tabular-nums">
+                <Clock className="h-3 w-3" strokeWidth={1.6} />
+                {data.recentLogs.length} events
+              </span>
+            )}
+          </div>
+
+          {data && data.recentLogs.length > 0 ? (
+            <ul className="divide-y divide-[#e5e7eb]" aria-label="Recent activity">
+              {groupConsecutiveLogs(data.recentLogs).map((log, idx) => {
+                const Icon = entityIcon(log.entityType);
+                const isLatest = idx === 0;
+                return (
+                  <li
+                    key={log.id}
+                    className="flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-[#f4f2f0]/60"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border ${
+                          isLatest
+                            ? 'border-[#e4f222] bg-[#e4f222] text-[#0c0a08]'
+                            : 'border-[#e5e7eb] bg-[#f4f2f0] text-[#0c0a08]'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" strokeWidth={1.6} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-[14px] font-normal text-[#0c0a08]">
+                            {formatActionLabel(log.action)}
+                          </p>
+                          {log.count > 1 && (
+                            <span className="shrink-0 rounded-[4px] border border-[#e5e7eb] bg-[#f4f2f0] px-1.5 py-0.5 font-mono text-[10px] text-[#6d6c6b] tabular-nums">
+                              ×{log.count}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[12px] text-[#6d6c6b]">
+                          {formatEntityBadge(log.entityType).charAt(0) +
+                            formatEntityBadge(log.entityType).slice(1).toLowerCase()}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-[12px] text-[#6d6c6b] tabular-nums">
+                      {formatActivityTime(log.createdAt)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
-            <EmptyState
-              mood="calm"
-              title="No recent activity yet"
-              description="Actions from the queue desk, patients, and billing will appear here as your clinic runs."
-            />
+            <div className="p-6">
+              <EmptyState
+                mood="calm"
+                title="No recent activity yet"
+                description="Actions from the queue desk, patients, and billing will appear here as your clinic runs."
+              />
+            </div>
           )}
         </Card>
       </div>

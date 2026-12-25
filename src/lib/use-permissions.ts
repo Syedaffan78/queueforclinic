@@ -47,7 +47,12 @@ export function usePermissions() {
       }
       return res.json();
     },
-    staleTime: 30_000,
+    staleTime: 15_000,
+    gcTime: 10 * 60_000,
+    refetchInterval: 20_000,
+    refetchIntervalInBackground: false,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true,
   });
 
   const role = query.data?.user?.role ?? '';
