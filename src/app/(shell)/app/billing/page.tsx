@@ -49,19 +49,22 @@ export default function BillingPage() {
   const [newOpen, setNewOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<LookedUpPatient | null>(null);
-  const [discount, setDiscount] = useState(0);
-  const [items, setItems] = useState<Array<{ label: string; qty: number; rate: number }>>([
-    { label: 'OPD Procedure / Dressing', qty: 1, rate: 500 },
+  const [discount, setDiscount] = useState('');
+  const [items, setItems] = useState<Array<{ label: string; qty: number; rate: string }>>([
+    { label: 'OPD Procedure / Dressing', qty: 1, rate: '500' },
   ]);
   const [newPaymentMethod, setNewPaymentMethod] = useState<'CASH' | 'UPI' | 'CARD' | null>(null);
   const [newPaymentRef, setNewPaymentRef] = useState('');
   const [settlePick, setSettlePick] = useState<{ invoiceId: string; method: 'UPI' | 'CARD' } | null>(null);
   const [settleRef, setSettleRef] = useState('');
 
-  const validItems = items.filter((i) => i.label.trim() && i.qty >= 1 && i.rate >= 0);
+  const discountNum = discount === '' ? 0 : Math.max(0, Number(discount) || 0);
+  const validItems = items
+    .map((i) => ({ label: i.label.trim(), qty: i.qty, rate: i.rate === '' ? 0 : Number(i.rate) }))
+    .filter((i) => i.label && i.qty >= 1 && Number.isFinite(i.rate) && i.rate >= 0);
   const invoiceTotal = Math.max(
     0,
-    validItems.reduce((sum, i) => sum + i.qty * i.rate, 0) - Math.max(0, discount)
+    validItems.reduce((sum, i) => sum + i.qty * i.rate, 0) - discountNum
   );
 
   useQueueStream({ queryKey: ['billing'] });
@@ -87,7 +90,7 @@ export default function BillingPage() {
         body: JSON.stringify({
           patientId: selectedPatient.id,
           items: validItems,
-          discount: Math.max(0, discount),
+          discount: discountNum,
           markPaid: Boolean(newPaymentMethod),
           paymentMethod: newPaymentMethod,
           paymentRef,
@@ -103,8 +106,8 @@ export default function BillingPage() {
       setNewOpen(false);
       setPhone('');
       setSelectedPatient(null);
-      setDiscount(0);
-      setItems([{ label: 'OPD Procedure / Dressing', qty: 1, rate: 500 }]);
+      setDiscount('');
+      setItems([{ label: 'OPD Procedure / Dressing', qty: 1, rate: '500' }]);
       setNewPaymentMethod(null);
       setNewPaymentRef('');
       toast.success('Invoice created');
@@ -227,10 +230,10 @@ export default function BillingPage() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[13px] text-[#757575]">
-              Accounts · Sales Invoice · UPI: <code className="text-[#111111]">{data?.clinic.upiId || 'Not set'}</code>
+            <p className="text-[13px] text-[#6d6c6b]">
+              Accounts · Sales Invoice · UPI: <code className="text-[#0c0a08]">{data?.clinic.upiId || 'Not set'}</code>
             </p>
-            <h1 className="text-[32px] font-bold tracking-[-0.02em] text-[#000000]">
+            <h1 className="text-[32px] font-normal tracking-[-0.02em] text-[#000000]">
               OPD Billing &amp; PDF Invoices
             </h1>
           </div>
@@ -272,7 +275,7 @@ export default function BillingPage() {
                         <div>
                           <div className="font-semibold tabular-nums text-[14px]">{inv.invoiceNo}</div>
                           <div className="text-[13px] font-medium">{inv.patient.name}</div>
-                          <div className="text-[11px] text-[#757575] tabular-nums">
+                          <div className="text-[11px] text-[#6d6c6b] tabular-nums">
                             {inv.patient.mrn} · {inv.source === 'QR' ? 'Online' : 'Offline Desk'}
                           </div>
                         </div>
@@ -283,7 +286,7 @@ export default function BillingPage() {
                             {inv.paymentMethod ? ` · ${inv.paymentMethod}` : ''}
                           </Badge>
                           {inv.paymentRef ? (
-                            <div className="text-[11px] text-[#757575]">UTR {inv.paymentRef}</div>
+                            <div className="text-[11px] text-[#6d6c6b]">UTR {inv.paymentRef}</div>
                           ) : null}
                         </div>
                       </div>
@@ -321,14 +324,14 @@ export default function BillingPage() {
                         <TableRow key={inv.id}>
                           <TableCell>
                             <div className="font-semibold tabular-nums">{inv.invoiceNo}</div>
-                            <div className="text-[11px] text-[#757575]">
+                            <div className="text-[11px] text-[#6d6c6b]">
                               {inv.source === 'QR' ? 'Online' : 'Offline Desk'}
                               {inv.queueToken ? ` · Token #${String(inv.queueToken.tokenNumber).padStart(3, '0')}` : ''}
                             </div>
                           </TableCell>
                           <TableCell>
                             <div className="font-medium">{inv.patient.name}</div>
-                            <div className="text-[12px] text-[#757575] tabular-nums">{inv.patient.mrn}</div>
+                            <div className="text-[12px] text-[#6d6c6b] tabular-nums">{inv.patient.mrn}</div>
                           </TableCell>
                           <TableCell>
                             <Badge variant={inv.status === 'PAID' ? 'success' : inv.status === 'VOID' ? 'neutral' : 'ember'}>
@@ -336,7 +339,7 @@ export default function BillingPage() {
                               {inv.paymentMethod ? ` · ${inv.paymentMethod}` : ''}
                             </Badge>
                             {inv.paymentRef ? (
-                              <div className="mt-1 text-[11px] text-[#757575]">UTR {inv.paymentRef}</div>
+                              <div className="mt-1 text-[11px] text-[#6d6c6b]">UTR {inv.paymentRef}</div>
                             ) : null}
                           </TableCell>
                           <TableCell className="text-right text-[17px] font-semibold tabular-nums">
@@ -396,12 +399,12 @@ export default function BillingPage() {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[13px] font-medium text-[#111111]">Line Items</span>
+                  <span className="text-[13px] font-medium text-[#0c0a08]">Line Items</span>
                   <Button
                     type="button"
                     variant="subtle"
                     size="sm"
-                    onClick={() => setItems([...items, { label: '', qty: 1, rate: 0 }])}
+                    onClick={() => setItems([...items, { label: '', qty: 1, rate: '' }])}
                   >
                     <Plus className="h-3.5 w-3.5" /> Add
                   </Button>
@@ -419,14 +422,16 @@ export default function BillingPage() {
                       }}
                     />
                     <Input
-                      type="number"
+                      type="text"
                       inputMode="numeric"
-                      className="col-span-4 tabular-nums"
-                      placeholder="₹"
+                      pattern="[0-9]*"
+                      className="col-span-4 font-mono tabular-nums"
+                      placeholder="₹ 0"
                       value={item.rate}
                       onChange={(e) => {
+                        const clean = e.target.value.replace(/\D/g, '').slice(0, 7);
                         const copy = [...items];
-                        copy[idx].rate = Number(e.target.value) || 0;
+                        copy[idx].rate = clean;
                         setItems(copy);
                       }}
                     />
@@ -434,7 +439,7 @@ export default function BillingPage() {
                       type="button"
                       aria-label="Remove line item"
                       onClick={() => setItems(items.filter((_, i) => i !== idx))}
-                      className="col-span-1 flex h-10 items-center justify-center rounded-[8px] text-[#757575] hover:bg-black/5"
+                      className="col-span-1 flex h-10 items-center justify-center rounded-[8px] text-[#6d6c6b] hover:bg-black/5"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -443,23 +448,25 @@ export default function BillingPage() {
               </div>
 
               {items.length === 0 && (
-                <p className="text-[13px] text-[#757575]">No items yet. Tap Add to add an item.</p>
+                <p className="text-[13px] text-[#6d6c6b]">No items yet. Tap Add to add an item.</p>
               )}
 
               <div>
-                <label className="mb-1 block text-[12px] font-medium text-[#615d59]">Discount (₹)</label>
+                <label className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">Discount (₹)</label>
                 <Input
-                  type="number"
+                  type="text"
                   inputMode="numeric"
-                  className="tabular-nums"
+                  pattern="[0-9]*"
+                  placeholder="0"
+                  className="font-mono tabular-nums"
                   value={discount}
-                  onChange={(e) => setDiscount(Number(e.target.value) || 0)}
+                  onChange={(e) => setDiscount(e.target.value.replace(/\D/g, '').slice(0, 7))}
                 />
               </div>
 
               <div className="space-y-2">
-                <span className="block text-[13px] font-medium text-[#111111]">Payment</span>
-                <div className="flex rounded-[10px] border border-black/[0.1] bg-[#f7f8f7] p-1">
+                <span className="block text-[13px] font-medium text-[#0c0a08]">Payment</span>
+                <div className="flex rounded-[12px] border border-[#e5e7eb] bg-[#f4f2f0] p-1">
                   {([
                     { label: 'Unpaid', method: null },
                     { label: 'Cash', method: 'CASH' },
@@ -476,8 +483,8 @@ export default function BillingPage() {
                       }}
                       className={`flex-1 rounded-[7px] py-1.5 text-[12px] font-semibold transition ${
                         newPaymentMethod === chip.method
-                          ? 'bg-white text-[#111111] shadow-sm'
-                          : 'text-[#615d59]'
+                          ? 'bg-white text-[#0c0a08] shadow-sm'
+                          : 'text-[#3f3d3b]'
                       }`}
                     >
                       {chip.label}

@@ -66,7 +66,7 @@ export default function AnalyticsPage() {
             <p className="text-[13px] text-[var(--color-stone)]">
               {data?.clinicName ?? 'Clinic'} · OPD Queue &amp; Revenue Patterns
             </p>
-            <h1 className="mt-1 text-[32px] font-bold tracking-[-0.02em] text-[var(--color-ink-black)]">
+            <h1 className="mt-1 text-[32px] font-normal tracking-[-0.02em] text-[var(--color-ink-black)]">
               Analytics &amp; Patterns
             </h1>
           </div>
@@ -100,7 +100,7 @@ export default function AnalyticsPage() {
                   <span>Total Tokens ({days}d)</span>
                   <Activity className="h-4 w-4 text-[var(--color-notion-blue)]" />
                 </div>
-                <div className="mt-3 text-[34px] font-bold leading-none text-[var(--color-ink-black)] tabular-nums">
+                <div className="mt-3 text-[34px] font-normal leading-none text-[var(--color-ink-black)] tabular-nums">
                   {data?.summary.totalTokens ?? 0}
                 </div>
               </Card>
@@ -110,7 +110,7 @@ export default function AnalyticsPage() {
                   <span>Completion Rate</span>
                   <TrendingUp className="h-4 w-4 text-emerald-600" />
                 </div>
-                <div className="mt-3 text-[34px] font-bold leading-none text-[var(--color-ink-black)] tabular-nums">
+                <div className="mt-3 text-[34px] font-normal leading-none text-[var(--color-ink-black)] tabular-nums">
                   {data?.summary.completionRate ?? 0}%
                 </div>
               </Card>
@@ -120,7 +120,7 @@ export default function AnalyticsPage() {
                   <span>Avg Consult Time</span>
                   <Clock className="h-4 w-4 text-[var(--color-notion-blue)]" />
                 </div>
-                <div className="mt-3 text-[34px] font-bold leading-none text-[var(--color-ink-black)] tabular-nums">
+                <div className="mt-3 text-[34px] font-normal leading-none text-[var(--color-ink-black)] tabular-nums">
                   {data?.summary.avgWaitMins ?? 10}m
                 </div>
               </Card>
@@ -130,7 +130,7 @@ export default function AnalyticsPage() {
                   <span>Collected Revenue</span>
                   <CreditCard className="h-4 w-4 text-emerald-600" />
                 </div>
-                <div className="mt-3 text-[34px] font-bold leading-none text-[var(--color-ink-black)] tabular-nums">
+                <div className="mt-3 text-[34px] font-normal leading-none text-[var(--color-ink-black)] tabular-nums">
                   ₹{data?.summary.totalRevenue ?? 0}
                 </div>
               </Card>

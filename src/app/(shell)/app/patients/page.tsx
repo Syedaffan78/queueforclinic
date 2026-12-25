@@ -128,12 +128,12 @@ export default function PatientsPage() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[13px] text-[#757575]">Healthcare · Patient Master Index</p>
-            <h1 className="text-[32px] font-bold tracking-[-0.02em] text-[#000000]">Patients</h1>
+            <p className="text-[13px] text-[#6d6c6b]">Healthcare · Patient Master Index</p>
+            <h1 className="text-[32px] font-normal tracking-[-0.02em] text-[#000000]">Patients</h1>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-64">
-              <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#757575]" />
+              <Search className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#6d6c6b]" />
               <Input
                 className="pl-10"
                 placeholder="Search name, phone, MRN…"
@@ -193,7 +193,7 @@ export default function PatientsPage() {
                   return (
                     <Fragment key={p.id}>
                       <TableRow>
-                        <TableCell className="text-[13px] font-medium text-[#757575] tabular-nums">{p.mrn}</TableCell>
+                        <TableCell className="text-[13px] font-medium text-[#6d6c6b] tabular-nums">{p.mrn}</TableCell>
                         <TableCell className="font-medium">{p.name}</TableCell>
                         <TableCell className="tabular-nums">{p.phone}</TableCell>
                         <TableCell className="text-right">
@@ -210,7 +210,7 @@ export default function PatientsPage() {
                               size="sm"
                               aria-label={`Delete ${p.name}`}
                               onClick={() => setConfirmDeleteId(isConfirming ? null : p.id)}
-                              className="h-8 px-2.5 text-[var(--color-vermillion)] hover:bg-[#e32d14]/10"
+                              className="h-8 px-2.5 text-[var(--color-vermillion)] hover:bg-[#f26052]/10"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </Button>
@@ -218,7 +218,7 @@ export default function PatientsPage() {
                         )}
                       </TableRow>
                       {canDeletePatient && isConfirming && (
-                        <TableRow className="animate-reveal-mask bg-[#e32d14]/5">
+                        <TableRow className="animate-reveal-mask bg-[#f26052]/5">
                           <TableCell colSpan={5} className="py-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
                               <span className="font-medium text-[var(--color-charcoal)]">
@@ -273,7 +273,7 @@ export default function PatientsPage() {
               <Input type="number" inputMode="numeric" min={0} max={120} placeholder="Age (optional)" value={age} onChange={(e) => setAge(e.target.value)} />
               <Input placeholder="Known Allergies (optional)" value={allergies} onChange={(e) => setAllergies(e.target.value)} />
               {formError && (
-                <p role="alert" className="rounded-[8px] bg-[#e32d14]/10 px-3 py-2 text-[13px] font-medium text-[var(--color-vermillion)]">
+                <p role="alert" className="rounded-[8px] bg-[#f26052]/10 px-3 py-2 text-[13px] font-medium text-[var(--color-vermillion)]">
                   {formError}
                 </p>
               )}

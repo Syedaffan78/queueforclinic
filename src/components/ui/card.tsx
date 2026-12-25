@@ -9,18 +9,18 @@ export function Card({
   surface?: 'white' | 'warm' | 'sky' | 'marigold' | 'coral' | 'midnight' | 'blue-wash';
 }) {
   const styles = {
-    white: 'bg-white/85 border border-white/70 text-[#111111]',
-    warm: 'bg-[#f7f8f7] border border-black/[0.08] text-[#111111]',
-    sky: 'bg-[#e6f3fe] border border-[#0066e8]/15 text-[#111111]',
-    marigold: 'bg-[#ffb110] text-[#000000]',
-    coral: 'bg-[#f64932] text-[#ffffff]',
-    'blue-wash': 'bg-[#62aef0]/25 border border-[#097fe8]/20 text-[#111111]',
-    midnight: 'bg-[#02093a] text-[#ffffff]',
+    white: 'rounded-[16px] bg-white border border-[#e5e7eb] text-[#0c0a08]',
+    warm: 'rounded-[12px] bg-[#f4f2f0] border border-[#e5e7eb] text-[#0c0a08]',
+    sky: 'rounded-[12px] bg-[#f4f2f0] border border-[#e5e7eb] text-[#0c0a08]',
+    marigold: 'rounded-[12px] bg-[#fffbeb] border border-[#d97706]/30 text-[#0c0a08]',
+    coral: 'rounded-[12px] bg-[#fef2f2] border border-[#b91c1c]/25 text-[#991b1b]',
+    'blue-wash': 'rounded-[12px] bg-[#f4f2f0] border border-[#e5e7eb] text-[#0c0a08]',
+    midnight: 'rounded-[16px] bg-[#1a1919] border border-[#1a1919] text-white',
   }[surface];
 
   return (
     <div
-      className={cn('rounded-[24px] p-5 sm:p-6 shadow-[0_8px_30px_rgba(60,40,20,0.06)] backdrop-blur', styles, className)}
+      className={cn('p-5 sm:p-6', styles, className)}
       {...props}
     />
   );
@@ -33,12 +33,12 @@ export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDiv
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h3
-      className={cn('text-[18px] font-semibold tracking-[-0.015em] text-[#000000]', className)}
+      className={cn('text-[18px] font-normal tracking-[-0.01em] text-[#0c0a08]', className)}
       {...props}
     />
   );
 }
 
 export function CardDescription({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn('text-[14px] text-[#615d59]', className)} {...props} />;
+  return <p className={cn('text-[14px] font-normal leading-relaxed text-[#6d6c6b]', className)} {...props} />;
 }

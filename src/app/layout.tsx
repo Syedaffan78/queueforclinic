@@ -14,7 +14,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   await headers();
   return (
     <html lang="en">
-      <body className="min-h-dvh bg-[#f7f8f7] text-[#111111]">{children}</body>
+      <body className="min-h-dvh bg-[#f4f2f0] font-sans text-[#0c0a08] antialiased">{children}</body>
     </html>
   );
 }

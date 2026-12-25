@@ -44,18 +44,19 @@ export function ErrorStateView({
       surface="white"
       className="mx-auto w-full max-w-[460px] p-7 text-center shadow-[0_1px_2px_rgba(0,0,0,0.04)] sm:p-9"
     >
-      <ClinicMascot mood={mood} size="md" className="mx-auto mb-4" />
-
-      <div className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-sky-tint)] px-3 py-1 text-[12px] font-semibold tracking-wide text-[var(--color-notion-blue)] tabular-nums">
-        {code !== '404' && <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />}
-        <span>Error {code}</span>
+      <div className="flex flex-col items-center gap-3">
+        <ClinicMascot mood={mood} size="md" className="mx-auto" />
+        <div className="inline-flex items-center gap-1.5 rounded-[6px] bg-[#e4f222] px-2.5 py-1 text-[11px] font-normal tracking-[0.02em] text-[#0c0a08] tabular-nums">
+          {code !== '404' && <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />}
+          <span>Error {code}</span>
+        </div>
       </div>
 
-      <h1 className="mt-3 text-[24px] font-bold tracking-[-0.025em] text-[var(--color-ink-black)] text-balance">
+      <h1 className="mt-3 text-[24px] font-normal tracking-[-0.02em] text-[#0c0a08] text-balance">
         {title}
       </h1>
 
-      <p className="mt-2 text-[14px] leading-relaxed text-[var(--color-graphite)] text-pretty">
+      <p className="mt-2 text-[14px] leading-relaxed text-[#6d6c6b] text-pretty">
         {description}
       </p>
 
@@ -117,7 +118,7 @@ export function ErrorStateView({
   }
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between bg-[var(--color-paper-warmth)] px-4 py-8 text-[var(--color-charcoal)]">
+    <div className="flex min-h-dvh flex-col justify-between bg-[var(--color-paper-warmth)] px-4 py-5 text-[var(--color-charcoal)]">
       <header className="mx-auto flex w-full max-w-[1080px] items-center justify-between">
         <Link
           href="/"
@@ -134,7 +135,7 @@ export function ErrorStateView({
         </Link>
       </header>
 
-      <main className="my-auto py-10">{content}</main>
+      <main className="my-auto py-4">{content}</main>
 
       <footer className="text-center text-[12px] text-[var(--color-stone)]">
         QueueForClinic · Multi-Hospital OPD

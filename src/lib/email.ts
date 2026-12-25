@@ -196,12 +196,18 @@ export async function sendPasswordCodeEmail(params: {
       </div>`,
     });
     if (error) {
-      console.error('[resend-password-code-error]', error.name ?? 'send failed');
+      console.error('[resend-password-code-error]', {
+        name: error.name ?? 'send failed',
+        message: error.message,
+      });
       return { sent: false, configured: true };
     }
     return { sent: true, configured: true };
-  } catch {
-    console.error('[resend-password-code-exception]');
+  } catch (err) {
+    console.error(
+      '[resend-password-code-exception]',
+      err instanceof Error ? { name: err.name, message: err.message } : 'unknown error'
+    );
     return { sent: false, configured: true };
   }
 }

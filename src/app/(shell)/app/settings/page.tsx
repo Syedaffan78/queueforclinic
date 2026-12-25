@@ -15,7 +15,7 @@ import { Skeleton, TableRowsSkeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { isValidPhone10, isValidUpiId, MODULE_CATALOG, sanitizeDigits } from '@/lib/domain';
+import { capPhoneInput, isValidPhone10, isValidUpiId, MODULE_CATALOG } from '@/lib/domain';
 import { fetchJson } from '@/lib/fetch-json';
 import { usePermissions } from '@/lib/use-permissions';
 
@@ -98,8 +98,8 @@ export default function SettingsPage() {
       <div className="space-y-8 py-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[14px] text-[#707070]">{data?.clinic.plan} Plan · {data?.clinic.slug}</p>
-            <h1 className="text-[36px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">Clinic Settings</h1>
+            <p className="text-[14px] text-[#6d6c6b]">{data?.clinic.plan} Plan · {data?.clinic.slug}</p>
+            <h1 className="text-[36px] font-normal tracking-[-0.015em] text-[#0c0a08]">Clinic Settings</h1>
           </div>
         </div>
 
@@ -142,7 +142,7 @@ export default function SettingsPage() {
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h2 className="text-[20px] font-semibold">Role Permission Matrix</h2>
-                  <p className="text-[14px] text-[#707070]">Only enabled modules appear here. Billing, Analytics, Settings and shift timings are Doctor login only, so reception has no toggles for them.</p>
+                  <p className="text-[14px] text-[#6d6c6b]">Only enabled modules appear here. Billing, Analytics, Settings and shift timings are Doctor login only, so reception has no toggles for them.</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {ROLES.map((r) => (
@@ -151,7 +151,7 @@ export default function SettingsPage() {
                       type="button"
                       onClick={() => setSelectedRole(r)}
                       className={`rounded-[999px] px-3.5 py-1.5 text-[12px] font-medium cursor-pointer ${
-                        selectedRole === r ? 'bg-[#1d1d1f] text-white' : 'bg-[#f5f5f7] text-[#474747]'
+                        selectedRole === r ? 'bg-[#0c0a08] text-white' : 'bg-[#f4f2f0] text-[#474747]'
                       }`}
                     >
                       {r}
@@ -193,7 +193,7 @@ export default function SettingsPage() {
                       <TableRow key={mod.key}>
                         <TableCell>
                           <div className="font-medium">{mod.label}</div>
-                          <div className="text-[12px] text-[#707070]">{mod.erpDomain}</div>
+                          <div className="text-[12px] text-[#6d6c6b]">{mod.erpDomain}</div>
                         </TableCell>
                         {(['canRead', 'canCreate', 'canUpdate', 'canDelete'] as const).map((field) => (
                           <TableCell key={field}>
@@ -238,7 +238,7 @@ export default function SettingsPage() {
                   {(data?.doctors ?? []).map((d) => (
                     <TableRow key={d.id}>
                       <TableCell className="font-medium">{d.name}</TableCell>
-                      <TableCell className="text-[#707070]">{d.specialty}</TableCell>
+                      <TableCell className="text-[#6d6c6b]">{d.specialty}</TableCell>
                       <TableCell className="text-right tabular-nums">{d.defaultMins} min</TableCell>
                       <TableCell>
                         <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -268,7 +268,7 @@ export default function SettingsPage() {
           <TabsContent value="staff">
             <Card surface="white" className="space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="text-[20px] font-semibold">Reception Login</h2><p className="text-sm text-[#707070]">Change receptionist Gmail when staff leaves. Old login stops immediately, new Gmail gets password mail.</p>
+                <h2 className="text-[20px] font-semibold">Reception Login</h2><p className="text-sm text-[#6d6c6b]">Change receptionist Gmail when staff leaves. Old login stops immediately, new Gmail gets password mail.</p>
                 {false && (
                   <Button size="sm" onClick={() => setStaffDialog(true)}>
                     <AnimatedIcon icon={Plus} className="h-4 w-4" />
@@ -288,7 +288,7 @@ export default function SettingsPage() {
                   {(data?.staff ?? []).map((s) => (
                     <TableRow key={s.id}>
                       <TableCell className="font-medium">{s.name}</TableCell>
-                      <TableCell className="text-[#707070]">{s.email}</TableCell>
+                      <TableCell className="text-[#6d6c6b]">{s.email}</TableCell>
                       <TableCell><Badge variant="neutral">{s.role}</Badge></TableCell>
                     </TableRow>
                   ))}
@@ -307,7 +307,7 @@ export default function SettingsPage() {
             <Card surface="white" className="max-w-lg space-y-4">
               <div>
                 <h2 className="text-[20px] font-semibold">Clinic Profile</h2>
-                <p className="text-[13px] text-[#757575]">Updates appear on patient trackers and PDF invoices.</p>
+                <p className="text-[13px] text-[#6d6c6b]">Updates appear on patient trackers and PDF invoices.</p>
               </div>
               <form
                 className="space-y-3"
@@ -339,28 +339,40 @@ export default function SettingsPage() {
                 }}
               >
                 <div>
-                  <label htmlFor="clinic-name" className="mb-1 block text-[12px] font-medium text-[#615d59]">Hospital / Clinic Name</label>
+                  <label htmlFor="clinic-name" className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">Hospital / Clinic Name</label>
                   <Input id="clinic-name" value={clinicForm.name} onChange={(e) => setClinicForm({ ...clinicForm, name: e.target.value })} required />
                 </div>
                 <div>
-                  <label htmlFor="clinic-phone" className="mb-1 block text-[12px] font-medium text-[#615d59]">WhatsApp Number (10 digits, starts 6-9)</label>
+                  <label htmlFor="clinic-phone" className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">WhatsApp Number (10 digits, starts 6-9)</label>
                   <Input
                     id="clinic-phone"
                     type="tel"
                     inputMode="numeric"
+                    pattern="[6-9][0-9]{9}"
                     maxLength={10}
                     value={clinicForm.phone}
-                    onChange={(e) => setClinicForm({ ...clinicForm, phone: sanitizeDigits(e.target.value, 10) })}
+                    aria-invalid={clinicForm.phone.length === 10 && !isValidPhone10(clinicForm.phone) || undefined}
+                    onChange={(e) => setClinicForm({ ...clinicForm, phone: capPhoneInput(e.target.value) })}
                     placeholder="9845077880"
-                    className="tabular-nums"
+                    className="font-mono tabular-nums"
                   />
+                  {clinicForm.phone.length > 0 && clinicForm.phone.length < 10 && (
+                    <p className="mt-1 text-[12px] text-[#6d6c6b]">
+                      Enter all 10 digits ({10 - clinicForm.phone.length} remaining)
+                    </p>
+                  )}
+                  {clinicForm.phone.length === 10 && !isValidPhone10(clinicForm.phone) && (
+                    <p role="alert" className="mt-1 text-[12px] font-medium text-[#c93426]">
+                      Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).
+                    </p>
+                  )}
                 </div>
                 <div>
-                  <label htmlFor="clinic-upi" className="mb-1 block text-[12px] font-medium text-[#615d59]">UPI ID (optional)</label>
+                  <label htmlFor="clinic-upi" className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">UPI ID (optional)</label>
                   <Input id="clinic-upi" value={clinicForm.upiId} onChange={(e) => setClinicForm({ ...clinicForm, upiId: e.target.value.trim() })} placeholder="clinic@okaxis" />
                 </div>
                 <div>
-                  <label htmlFor="clinic-hours" className="mb-1 block text-[12px] font-medium text-[#615d59]">OPD Hours</label>
+                  <label htmlFor="clinic-hours" className="mb-1 block text-[12px] font-medium text-[#3f3d3b]">OPD Hours</label>
                   <Input id="clinic-hours" value={clinicForm.opdHours} onChange={(e) => setClinicForm({ ...clinicForm, opdHours: e.target.value })} />
                 </div>
                 <div className="flex items-center gap-3 pt-1">
@@ -408,7 +420,7 @@ export default function SettingsPage() {
               <select
                 value={staffForm.role}
                 onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}
-                className="h-11 w-full rounded-[14px] border border-[#d6d6d6] bg-white px-4 text-[15px]"
+                className="h-11 w-full rounded-[14px] border border-[#e5e7eb] bg-white px-4 text-[15px]"
               >
                 {ROLES.map((r) => (
                   <option key={r} value={r}>{r}</option>

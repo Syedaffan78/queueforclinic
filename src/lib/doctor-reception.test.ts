@@ -25,5 +25,5 @@ describe('separate Doctor/Reception logins',()=>{
   const s=read('../app/api/settings/route.ts'); expect(s).toContain('CHANGE_RECEPTION_EMAIL'); expect(s).toContain('passwordHash');
   expect(read('../app/(shell)/app/settings/page.tsx')).toContain('Change Reception Login');
  });
- it('add patient theme background',()=>{ expect(read('../app/(shell)/app/desk/page.tsx')).toContain('bg-[#0066e8] text-white'); });
+ it('add patient theme background',()=>{ expect(read('../app/(shell)/app/desk/page.tsx')).toContain('bg-[#e4f222] text-[#0c0a08]'); });
 });

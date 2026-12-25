@@ -23,9 +23,9 @@ export default function GlobalErrorPage({
           alignItems: 'center',
           justifyContent: 'center',
           padding: '24px',
-          backgroundColor: '#f7f8f7',
-          color: '#111111',
-          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          backgroundColor: '#f4f2f0',
+          color: '#0c0a08',
+          fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
         }}
       >
         <div
@@ -33,7 +33,7 @@ export default function GlobalErrorPage({
             maxWidth: '440px',
             width: '100%',
             backgroundColor: '#ffffff',
-            border: '1px solid rgba(0,0,0,0.08)',
+            border: '1px solid #e5e7eb',
             borderRadius: '16px',
             padding: '32px',
             textAlign: 'center',
@@ -42,24 +42,33 @@ export default function GlobalErrorPage({
           <div
             style={{
               display: 'inline-block',
-              padding: '4px 12px',
-              borderRadius: '999px',
-              backgroundColor: '#e6f3fe',
-              color: '#0066e8',
-              fontSize: '12px',
-              fontWeight: 600,
+              padding: '4px 10px',
+              borderRadius: '6px',
+              backgroundColor: '#e4f222',
+              color: '#0c0a08',
+              fontSize: '11px',
+              fontWeight: 400,
+              letterSpacing: '0.02em',
             }}
           >
             Error 500
           </div>
-          <h1 style={{ margin: '14px 0 8px', fontSize: '22px', fontWeight: 700, letterSpacing: '-0.02em' }}>
+          <h1
+            style={{
+              margin: '14px 0 8px',
+              fontSize: '24px',
+              fontWeight: 400,
+              letterSpacing: '-0.015em',
+              color: '#0c0a08',
+            }}
+          >
             Application error
           </h1>
-          <p style={{ margin: '0 0 20px', fontSize: '14px', lineHeight: 1.55, color: '#615d59' }}>
+          <p style={{ margin: '0 0 20px', fontSize: '14px', lineHeight: 1.5, color: '#6d6c6b' }}>
             A critical error interrupted QueueForClinic. Reload to recover your session safely.
           </p>
           {error.digest ? (
-            <p style={{ margin: '0 0 20px', fontSize: '11px', color: '#757575' }}>
+            <p style={{ margin: '0 0 20px', fontSize: '12px', color: '#6d6c6b' }}>
               Reference ID: <code>{error.digest}</code>
             </p>
           ) : null}
@@ -69,13 +78,13 @@ export default function GlobalErrorPage({
               onClick={reset}
               style={{
                 height: '44px',
-                padding: '0 20px',
-                borderRadius: '10px',
+                padding: '0 22px',
+                borderRadius: '6px',
                 border: 'none',
-                backgroundColor: '#0066e8',
-                color: '#ffffff',
+                backgroundColor: '#e4f222',
+                color: '#0c0a08',
                 fontSize: '14px',
-                fontWeight: 600,
+                fontWeight: 400,
                 cursor: 'pointer',
               }}
             >
@@ -87,13 +96,13 @@ export default function GlobalErrorPage({
                 display: 'inline-flex',
                 alignItems: 'center',
                 height: '44px',
-                padding: '0 20px',
-                borderRadius: '10px',
-                border: '1px solid rgba(0,0,0,0.1)',
-                backgroundColor: '#ffffff',
-                color: '#111111',
+                padding: '0 22px',
+                borderRadius: '6px',
+                border: '1px solid #0c0a08',
+                backgroundColor: 'transparent',
+                color: '#0c0a08',
                 fontSize: '14px',
-                fontWeight: 500,
+                fontWeight: 400,
                 textDecoration: 'none',
               }}
             >

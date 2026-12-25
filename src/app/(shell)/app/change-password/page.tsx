@@ -8,7 +8,7 @@ export default function ChangePasswordPage() {
   return (
     <AppShell>
       <div className="mx-auto max-w-[440px] py-4">
-        <h1 className="text-[28px] font-semibold tracking-[-0.02em]">Change password</h1>
+        <h1 className="text-[28px] font-normal tracking-[-0.015em]">Change password</h1>
         <p className="mt-1.5 mb-6 text-[14px] text-[var(--color-graphite)]">
           We email a 6-digit code to your login email. Enter it with your new password.
         </p>

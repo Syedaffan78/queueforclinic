@@ -8,7 +8,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import {
   Activity,
+  AlertTriangle,
   BarChart3,
+  Building2,
   Command as CommandIcon,
   CreditCard,
   KeyRound,
@@ -19,7 +21,6 @@ import {
   PanelLeftOpen,
   Power,
   Settings,
-  Shield,
   Sparkles,
   Stethoscope,
   Users,
@@ -49,6 +50,17 @@ const NAV_LINKS = [
   { href: '/app/settings', label: 'Settings', moduleKey: 'SETTINGS', icon: Settings },
   { href: '/app/change-password', label: 'Change Password', moduleKey: null, icon: KeyRound },
 ];
+
+const SUPERADMIN_LINKS = [
+  { href: '/superadmin', label: 'Hospitals', icon: Building2, exact: true },
+  { href: '/superadmin/action-required', label: 'Action Required', icon: AlertTriangle, exact: false },
+];
+
+function roleLabel(role?: string | null) {
+  if (role === 'SUPER_ADMIN') return 'Super Admin';
+  if (role === 'DOCTOR') return 'Doctor';
+  return 'Reception Desk';
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -136,28 +148,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const brandName = isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic';
+  const brandHref = isSuperAdmin ? '/superadmin' : '/app/dashboard';
+
   return (
-    <div className="flex min-h-dvh bg-[var(--color-paper-warmth)] text-[var(--color-charcoal)]">
+    <div className="flex min-h-dvh bg-[#f4f2f0] text-[#0c0a08]">
       <CommandPalette />
 
       {/* Desktop Left Sidebar */}
       <aside
         className={cn(
-          'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-black/[0.08] bg-[var(--color-pure-white)] transition-[width] duration-200 md:flex',
-          collapsed ? 'w-[72px]' : 'w-60', isSuperAdmin && 'md:hidden'
+          'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-[#e5e7eb] bg-white transition-[width] duration-200 ease-out md:flex',
+          collapsed ? 'w-[68px]' : 'w-[244px]'
         )}
       >
-        {/* Brand Header */}
-        <div className="flex h-16 items-center justify-between border-b border-black/[0.06] px-3.5">
+        {/* Brand Header — vertical stack when collapsed so logo & toggle never collide */}
+        <div
+          className={cn(
+            'border-b border-[#e5e7eb]',
+            collapsed
+              ? 'flex flex-col items-center gap-2 px-2 py-3'
+              : 'flex h-16 items-center justify-between gap-2 px-4'
+          )}
+        >
           <Link
-            href={isSuperAdmin ? '/superadmin' : '/app/dashboard'}
-            className="flex min-w-0 items-center gap-2.5 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
+            href={brandHref}
+            title={brandName}
+            className={cn(
+              'flex min-w-0 items-center gap-2.5 text-[14px] font-normal tracking-[-0.01em] text-[#0c0a08]',
+              collapsed && 'justify-center'
+            )}
           >
-            <QLogo className="h-8 w-8" />
+            <QLogo className="h-7 w-7 shrink-0" />
             {!collapsed && (
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="min-w-0"><span className="block truncate">{isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic'}</span>{isSuperAdmin && <span className="block text-[11px] font-medium text-[var(--color-stone)]">Super Admin</span>}</span>
-                {data?.clinic?.plan && <Badge variant="marigold" className="shrink-0 text-[10px]">{planLabel(data.clinic.plan)}</Badge>}
+              <span className="min-w-0">
+                <span className="block truncate leading-tight">{brandName}</span>
+                {isSuperAdmin ? (
+                  <span className="block text-[11px] font-normal text-[#6d6c6b] leading-tight">
+                    Super Admin
+                  </span>
+                ) : (
+                  data?.clinic?.plan && (
+                    <span className="block text-[11px] font-normal text-[#6d6c6b] leading-tight">
+                      {planLabel(data.clinic.plan)} plan
+                    </span>
+                  )
+                )}
               </span>
             )}
           </Link>
@@ -165,7 +201,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={toggleCollapse}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--color-stone)] hover:bg-[var(--color-paper-warmth)] hover:text-[var(--color-charcoal)] cursor-pointer"
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="group inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] text-[#6d6c6b] transition-colors hover:bg-[#f4f2f0] hover:text-[#0c0a08] cursor-pointer"
           >
             <AnimatedIconSwap
               active={collapsed}
@@ -182,68 +219,81 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent('open-command-palette'))}
-              className="flex w-full items-center justify-between rounded-[8px] border border-black/[0.08] bg-[var(--color-paper-warmth)] px-3 py-2 text-[12px] text-[var(--color-graphite)] transition hover:border-[var(--color-notion-blue)]/40 hover:text-[var(--color-notion-blue)] cursor-pointer"
+              className="group flex h-9 w-full items-center justify-between rounded-[6px] border border-[#e5e7eb] bg-[#f4f2f0] px-3 text-[13px] text-[#6d6c6b] transition-colors hover:border-[#0c0a08]/40 hover:text-[#0c0a08] cursor-pointer"
             >
-              <span className="inline-flex items-center gap-1.5">
-                <CommandIcon className="h-3.5 w-3.5" /> Quick jump…
+              <span className="inline-flex items-center gap-2">
+                <AnimatedIcon icon={CommandIcon} className="h-3.5 w-3.5" motion="none" />
+                <span>Quick jump</span>
               </span>
-              <kbd className="rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-stone)]">
+              <kbd className="rounded-[4px] border border-[#e5e7eb] bg-white px-1.5 py-0.5 font-mono text-[10px] font-normal text-[#6d6c6b]">
                 ⌘K
               </kbd>
             </button>
           </div>
         )}
 
-        {/* Sidebar Navigation Links */}
+        {/* Sidebar Navigation Links — Ramp editorial monochrome + #e4f222 active state */}
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Sidebar Navigation">
-          {isSuperAdmin ? (
-            <Link
-              href="/superadmin"
-              title="Super Admin"
-              className={cn(
-                'group flex min-h-[42px] items-center gap-3 rounded-[9px] px-3 text-[14px] font-medium transition-colors',
-                pathname.startsWith('/superadmin')
-                  ? 'bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)] font-semibold'
-                  : 'text-black/65 hover:bg-[var(--color-paper-warmth)] hover:text-black',
-                collapsed && 'justify-center px-0'
-              )}
-            >
-              <AnimatedIcon icon={Shield} className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>Super Admin</span>}
-            </Link>
-          ) : (
-            visibleLinks.map((l) => {
-              const active = pathname.startsWith(l.href);
-              return (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  title={l.label}
-                  className={cn(
-                    'group flex min-h-[42px] items-center gap-3 rounded-[9px] px-3 text-[14px] font-medium transition-colors',
-                    active
-                      ? 'bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)] font-semibold'
-                      : 'text-black/65 hover:bg-[var(--color-paper-warmth)] hover:text-black',
-                    collapsed && 'justify-center px-0'
-                  )}
-                >
-                  <AnimatedIcon icon={l.icon} className="h-4 w-4 shrink-0" />
-                  {!collapsed && <span className="truncate">{l.label}</span>}
-                </Link>
-              );
-            })
-          )}
+          {isSuperAdmin
+            ? SUPERADMIN_LINKS.map((item) => {
+                const active = item.exact
+                  ? pathname === item.href
+                  : pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={item.label}
+                    className={cn(
+                      'group flex h-9 items-center gap-2.5 rounded-[6px] px-3 text-[13px] font-normal transition-colors',
+                      active
+                        ? 'bg-[#e4f222] text-[#0c0a08]'
+                        : 'text-[#6d6c6b] hover:bg-[#f4f2f0] hover:text-[#0c0a08]',
+                      collapsed && 'justify-center px-0'
+                    )}
+                  >
+                    <AnimatedIcon
+                      icon={item.icon}
+                      className={cn('h-4 w-4', active ? 'text-[#0c0a08]' : 'text-[#6d6c6b] group-hover:text-[#0c0a08]')}
+                    />
+                    {!collapsed && <span className="truncate">{item.label}</span>}
+                  </Link>
+                );
+              })
+            : visibleLinks.map((l) => {
+                const active = pathname.startsWith(l.href);
+                return (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    title={l.label}
+                    className={cn(
+                      'group flex h-9 items-center gap-2.5 rounded-[6px] px-3 text-[13px] font-normal transition-colors',
+                      active
+                        ? 'bg-[#e4f222] text-[#0c0a08]'
+                        : 'text-[#6d6c6b] hover:bg-[#f4f2f0] hover:text-[#0c0a08]',
+                      collapsed && 'justify-center px-0'
+                    )}
+                  >
+                    <AnimatedIcon
+                      icon={l.icon}
+                      className={cn('h-4 w-4', active ? 'text-[#0c0a08]' : 'text-[#6d6c6b] group-hover:text-[#0c0a08]')}
+                    />
+                    {!collapsed && <span className="truncate">{l.label}</span>}
+                  </Link>
+                );
+              })}
         </nav>
 
         {/* Sidebar Footer: OPD Toggle, User & Sign Out */}
-        <div className="border-t border-black/[0.06] p-3 space-y-2.5">
+        <div className="space-y-2.5 border-t border-[#e5e7eb] p-3">
           {canViewOpdStatus && (
             <div
               className={cn(
-                'flex items-center justify-between rounded-[9px] border px-3 py-2 transition-colors',
+                'flex items-center justify-between rounded-[12px] border px-3 py-2 transition-colors',
                 opdBookingOpen
-                  ? 'border-emerald-500/25 bg-emerald-500/5'
-                  : 'border-amber-500/30 bg-amber-500/10',
+                  ? 'border-[#16ca2e]/25 bg-[#16ca2e]/5'
+                  : 'border-[#ffa64d]/35 bg-[#ffa64d]/10',
                 collapsed && 'justify-center px-1.5'
               )}
               title={
@@ -251,21 +301,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   ? opdBookingOpen
                     ? 'OPD Booking is Open'
                     : 'OPD Booking is Paused'
-                  : `OPD Booking is ${opdBookingOpen ? 'Open' : 'Paused'} (managed by Reception / Admin)`
+                  : `OPD Booking is ${opdBookingOpen ? 'Open' : 'Paused'}`
               }
             >
               {!collapsed && (
                 <div className="min-w-0">
-                  <div className="text-[12px] font-semibold text-[var(--color-ink-black)]">
-                    OPD Booking
-                  </div>
+                  <div className="text-[12px] font-normal text-[#0c0a08]">OPD booking</div>
                   <div
                     className={cn(
                       'text-[11px] font-medium',
-                      opdBookingOpen ? 'text-emerald-700' : 'text-amber-700'
+                      opdBookingOpen ? 'text-[#127a21]' : 'text-[#9a5206]'
                     )}
                   >
-                    {opdBookingOpen ? 'Live & Accepting' : 'Paused'}
+                    {opdBookingOpen ? 'Live & accepting' : 'Paused'}
                   </div>
                 </div>
               )}
@@ -281,7 +329,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   aria-label={opdBookingOpen ? 'OPD Booking Live' : 'OPD Booking Paused'}
                   className={cn(
                     'h-2.5 w-2.5 shrink-0 rounded-full',
-                    opdBookingOpen ? 'bg-emerald-500' : 'bg-amber-500'
+                    opdBookingOpen ? 'bg-[#16ca2e]' : 'bg-[#ffa64d]'
                   )}
                 />
               )}
@@ -289,59 +337,58 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           )}
 
           {!collapsed && data?.user && (
-            <div className="rounded-[9px] bg-[var(--color-paper-warmth)] px-3 py-2">
-              <div className="truncate text-[13px] font-semibold text-[var(--color-ink-black)]">
+            <div className="rounded-[12px] border border-[#e5e7eb] bg-[#f4f2f0] px-3 py-2.5">
+              <div className="truncate text-[13px] font-normal text-[#0c0a08]">
                 {data.user.name}
               </div>
               <div className="mt-1 flex items-center gap-1.5">
                 <Badge variant="neutral" className="text-[10px]">
-                  {'Reception Desk'}
+                  {roleLabel(data.user.role)}
                 </Badge>
-                {data.clinic && (
-                  <Badge variant="marigold" className="text-[10px]">
+                {!isSuperAdmin && data.clinic && (
+                  <Badge variant="dark" className="text-[10px]">
                     {planLabel(data.clinic.plan)}
                   </Badge>
                 )}
               </div>
             </div>
           )}
-          <Button
-            variant="subtle"
-            size="sm"
-            className={cn('w-full', collapsed ? 'justify-center px-0' : 'justify-start')}
+
+          <button
+            type="button"
             onClick={() => signOut({ callbackUrl: '/login' })}
             title="Sign out"
+            className={cn(
+              'group flex h-9 w-full items-center gap-2.5 rounded-[6px] border border-[#e5e7eb] bg-white px-3 text-[13px] font-normal text-[#0c0a08] transition-colors hover:bg-[#f4f2f0] cursor-pointer',
+              collapsed && 'justify-center px-0'
+            )}
           >
-            <AnimatedIcon icon={LogOut} className="h-3.5 w-3.5 shrink-0" />
+            <AnimatedIcon icon={LogOut} className="h-4 w-4 text-[#6d6c6b] group-hover:text-[#0c0a08]" />
             {!collapsed && <span>Sign out</span>}
-          </Button>
+          </button>
         </div>
       </aside>
 
       {/* Main Content Column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile Top Bar */}
-        <header className={`sticky top-0 z-40 flex h-16 items-center justify-between border-b border-black/[0.08] bg-[var(--color-pure-white)]/90 px-4 backdrop-blur-md ${isSuperAdmin ? '' : 'md:hidden'}`}>
-          <div className="flex min-w-0 items-center gap-3">
-            {!isSuperAdmin && (<Button
+        {/* Mobile Top Bar only (never duplicated on desktop for any role) */}
+        <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-[#e5e7eb] bg-white px-4 md:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Button
               variant="subtle"
               size="icon"
-              className="h-10 w-10 shrink-0"
+              className="h-11 w-11 shrink-0 rounded-[6px]"
               aria-label="Open navigation menu"
               onClick={() => setMobileOpen(true)}
             >
-              <Menu className="h-4 w-4" />
-            </Button>)}
+              <Menu className="h-4 w-4" strokeWidth={1.6} />
+            </Button>
             <Link
-              href={isSuperAdmin ? '/superadmin' : '/app/dashboard'}
-              className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold tracking-[-0.015em] text-[var(--color-ink-black)]"
+              href={brandHref}
+              className="flex min-w-0 items-center gap-2 text-[14px] font-normal tracking-[-0.01em] text-[#0c0a08]"
             >
-              {isSuperAdmin && <QLogo className="h-8 w-8" />}
-              <span className="min-w-0">
-                <span className="block truncate">{isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic'}</span>
-                {isSuperAdmin && <span className="block text-[11px] font-medium text-[var(--color-stone)]">Super Admin</span>}
-              </span>
-              {data?.clinic?.plan && <Badge variant="marigold" className="shrink-0 text-[10px]">{planLabel(data.clinic.plan)}</Badge>}
+              <QLogo className="h-6 w-6 shrink-0" />
+              <span className="truncate">{brandName}</span>
             </Link>
           </div>
           <Button
@@ -350,68 +397,83 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="shrink-0"
             onClick={() => signOut({ callbackUrl: '/login' })}
           >
-            {isSuperAdmin ? <Power className="h-4 w-4" /> : <LogOut className="h-3.5 w-3.5" />}
-            {isSuperAdmin ? '' : 'Sign out'}
+            <LogOut className="h-3.5 w-3.5" strokeWidth={1.6} />
+            <span>Sign out</span>
           </Button>
         </header>
 
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent className="max-w-xs">
             <SheetHeader>
-              <SheetTitle className="flex min-w-0 items-center gap-2 pr-8"><span className="min-w-0 truncate">{data?.clinic?.name ?? 'QueueForClinic'}</span>{data?.clinic?.plan && <Badge variant="marigold" className="shrink-0 text-[10px]">{planLabel(data.clinic.plan)}</Badge>}</SheetTitle>
+              <SheetTitle className="flex min-w-0 items-center gap-2 pr-8">
+                <QLogo className="h-6 w-6 shrink-0" />
+                <span className="min-w-0 truncate">{brandName}</span>
+              </SheetTitle>
             </SheetHeader>
-            <nav className="flex flex-col gap-1.5">
-              {isSuperAdmin ? (
-                <Link
-                  href="/superadmin"
-                  onClick={() => setMobileOpen(false)}
-                  className="flex min-h-[44px] items-center gap-3 rounded-[8px] bg-[var(--color-sky-tint)] px-3.5 text-[15px] font-medium text-[var(--color-notion-blue)]"
-                >
-                  <Shield className="h-4 w-4" />
-                  Super Admin
-                </Link>
-              ) : (
-                visibleLinks.map((l) => {
-                  const active = pathname.startsWith(l.href);
-                  const Icon = l.icon;
-                  return (
-                    <Link
-                      key={l.href}
-                      href={l.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(
-                        'flex min-h-[44px] items-center gap-3 rounded-[8px] px-3.5 text-[15px] font-medium transition-colors',
-                        active
-                          ? 'bg-[var(--color-sky-tint)] text-[var(--color-notion-blue)]'
-                          : 'text-[var(--color-charcoal)] hover:bg-[var(--color-paper-warmth)]'
-                      )}
-                    >
-                      <Icon className="h-4 w-4" />
-                      {l.label}
-                    </Link>
-                  );
-                })
-              )}
+            <nav className="flex flex-col gap-1" aria-label="Mobile Navigation">
+              {isSuperAdmin
+                ? SUPERADMIN_LINKS.map((item) => {
+                    const active = item.exact
+                      ? pathname === item.href
+                      : pathname.startsWith(item.href);
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(
+                          'flex min-h-[44px] items-center gap-3 rounded-[6px] px-3.5 text-[14px] font-normal transition-colors',
+                          active
+                            ? 'bg-[#e4f222] text-[#0c0a08]'
+                            : 'text-[#6d6c6b] hover:bg-[#f4f2f0] hover:text-[#0c0a08]'
+                        )}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+                        {item.label}
+                      </Link>
+                    );
+                  })
+                : visibleLinks.map((l) => {
+                    const active = pathname.startsWith(l.href);
+                    const Icon = l.icon;
+                    return (
+                      <Link
+                        key={l.href}
+                        href={l.href}
+                        onClick={() => setMobileOpen(false)}
+                        className={cn(
+                          'flex min-h-[44px] items-center gap-3 rounded-[6px] px-3.5 text-[14px] font-normal transition-colors',
+                          active
+                            ? 'bg-[#e4f222] text-[#0c0a08]'
+                            : 'text-[#6d6c6b] hover:bg-[#f4f2f0] hover:text-[#0c0a08]'
+                        )}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.6} />
+                        {l.label}
+                      </Link>
+                    );
+                  })}
               <Button
                 variant="subtle"
                 className="mt-4 min-h-[44px] justify-start"
                 onClick={() => signOut({ callbackUrl: '/login' })}
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-4 w-4" strokeWidth={1.6} />
                 Sign out
               </Button>
             </nav>
           </SheetContent>
         </Sheet>
 
-        <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-8 sm:py-8">
+        <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 py-6 pb-24 sm:px-8 sm:py-8 md:pb-8">
           {renewal && (
             <div
               role="alert"
               className={
                 renewal.state === 'expired'
-                  ? 'mb-5 rounded-[10px] border border-red-500/30 bg-red-500/10 px-4 py-3 text-[14px] font-medium text-red-800'
-                  : 'mb-5 rounded-[10px] border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[14px] font-medium text-amber-900'
+                  ? 'mb-6 rounded-[12px] border border-[#f26052]/30 bg-[#f26052]/8 px-4 py-3 text-[13px] font-medium text-[#b93225]'
+                  : 'mb-6 rounded-[12px] border border-[#ffa64d]/40 bg-[#ffa64d]/10 px-4 py-3 text-[13px] font-medium text-[#9a5206]'
               }
             >
               {renewal.message}
@@ -420,6 +482,74 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+
+      {/* Mobile Bottom Tab Bar — Fitts's Law & Jakob's Law (thumb zone, max 4–5 items) */}
+      <nav
+        aria-label="Bottom Navigation"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e5e7eb] bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
+      >
+        <div className="mx-auto flex h-16 max-w-md items-center justify-around px-2">
+          {isSuperAdmin ? (
+            <>
+              {SUPERADMIN_LINKS.map((item) => {
+                const active = item.exact
+                  ? pathname === item.href
+                  : pathname.startsWith(item.href);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      'flex min-h-[48px] min-w-[64px] flex-col items-center justify-center gap-0.5 rounded-[6px] px-3 text-[11px] font-normal transition-colors',
+                      active ? 'bg-[#e4f222] text-[#0c0a08]' : 'text-[#6d6c6b]'
+                    )}
+                  >
+                    <Icon className="h-5 w-5" strokeWidth={1.6} />
+                    <span>{item.label === 'Action Required' ? 'Alerts' : item.label}</span>
+                  </Link>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="flex min-h-[48px] min-w-[64px] flex-col items-center justify-center gap-0.5 rounded-[6px] px-3 text-[11px] font-normal text-[#6d6c6b] cursor-pointer"
+              >
+                <Menu className="h-5 w-5" strokeWidth={1.6} />
+                <span>More</span>
+              </button>
+            </>
+          ) : (
+            <>
+              {visibleLinks.slice(0, 4).map((l) => {
+                const active = pathname.startsWith(l.href);
+                const Icon = l.icon;
+                return (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    className={cn(
+                      'flex min-h-[48px] min-w-[60px] flex-col items-center justify-center gap-0.5 rounded-[6px] px-2 text-[11px] font-normal transition-colors',
+                      active ? 'bg-[#e4f222] text-[#0c0a08]' : 'text-[#6d6c6b]'
+                    )}
+                  >
+                    <Icon className="h-5 w-5" strokeWidth={1.6} />
+                    <span className="truncate">{l.label === 'Queue Desk' ? 'Desk' : l.label === 'Doctor OPD' ? 'Doctor' : l.label}</span>
+                  </Link>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                className="flex min-h-[48px] min-w-[60px] flex-col items-center justify-center gap-0.5 rounded-[6px] px-2 text-[11px] font-normal text-[#6d6c6b] cursor-pointer"
+              >
+                <Menu className="h-5 w-5" strokeWidth={1.6} />
+                <span>More</span>
+              </button>
+            </>
+          )}
+        </div>
+      </nav>
 
       {/* Start OPD Booking Alert Dialog on Sign-In when paused */}
       <Dialog
@@ -436,9 +566,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         }}
       >
         <DialogContent className="max-w-sm text-center">
-          <DialogHeader className="items-center text-center">
+          <DialogHeader className="items-center text-center pr-0">
             <ClinicMascot mood="wave" size="sm" className="mb-1" />
-            <DialogTitle>Start OPD Booking?</DialogTitle>
+            <DialogTitle>Start OPD booking?</DialogTitle>
             <DialogDescription>
               Patient self-booking is disabled. Reception issues tokens for{' '}
               <strong>{data?.clinic?.name}</strong>. Enable it now, or toggle it anytime from the sidebar.
@@ -457,15 +587,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 }
               }}
             >
-              Keep Paused
+              Keep paused
             </Button>
             <Button
               type="button"
               disabled={toggleOpdMutation.isPending}
               onClick={() => toggleOpdMutation.mutate(true)}
             >
-              <Power className="h-4 w-4" />
-              {toggleOpdMutation.isPending ? 'Starting…' : 'Start OPD Now'}
+              <Power className="h-4 w-4" strokeWidth={1.6} />
+              {toggleOpdMutation.isPending ? 'Starting…' : 'Start OPD now'}
             </Button>
           </div>
         </DialogContent>

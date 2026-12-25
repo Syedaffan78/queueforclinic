@@ -69,13 +69,16 @@ export function PhoneInput({
   const isComplete = isTenDigits && isValidPhone10(digits);
   const isInvalidTen = isTenDigits && !isComplete;
 
+  const onPatientFoundRef = useRef(onPatientFound);
+  onPatientFoundRef.current = onPatientFound;
+
   useEffect(() => {
     if (!enableLookup || !isComplete) {
       setMatches([]);
       setSelectedId(null);
       setNewPerson(false);
       setLookupDone(false);
-      onPatientFound?.(null, { cleared: true });
+      onPatientFoundRef.current?.(null, { cleared: true });
       return;
     }
 
@@ -92,14 +95,11 @@ export function PhoneInput({
         setNewPerson(false);
         setLookupDone(true);
         if (list.length === 1) {
-          // Single member: same auto-fill as before.
           setSelectedId(list[0].id);
-          onPatientFound?.(list[0], { auto: true });
+          onPatientFoundRef.current?.(list[0], { auto: true });
         } else {
-          // Family on one number (or nobody): never auto-fill the first
-          // member's health details. Reception picks, or taps New person.
           setSelectedId(null);
-          onPatientFound?.(null, { cleared: true, needsPick: list.length > 1 });
+          onPatientFoundRef.current?.(null, { cleared: true, needsPick: list.length > 1 });
         }
       })
       .catch(() => {
@@ -108,7 +108,7 @@ export function PhoneInput({
           setSelectedId(null);
           setNewPerson(false);
           setLookupDone(false);
-          onPatientFound?.(null, { cleared: true });
+          onPatientFoundRef.current?.(null, { cleared: true });
         }
       })
       .finally(() => {
@@ -151,51 +151,52 @@ export function PhoneInput({
   return (
     <div className="space-y-2">
       <div className="relative">
-        <Phone className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#757575]" />
+        <Phone className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#6b7280]" strokeWidth={1.6} />
         <Input
           type="tel"
           inputMode="numeric"
-          pattern="[0-9]{10}"
+          pattern="[6-9][0-9]{9}"
           maxLength={10}
           autoFocus={autoFocus}
           value={digits}
           onChange={(e) => onChange(capPhoneInput(e.target.value))}
           placeholder={placeholder}
           aria-label="10-digit mobile number"
+          aria-invalid={isInvalidTen || undefined}
           className={cn(
-            'pl-10 pr-16 tabular-nums tracking-wider',
-            digits.length > 0 && !isTenDigits && 'border-[#e89d01] focus:border-[#e89d01]',
-            isInvalidTen && 'border-[var(--color-vermillion)] focus:border-[var(--color-vermillion)]',
-            isComplete && 'border-emerald-600/60 focus:border-emerald-600'
+            'pl-10 pr-16 font-mono tabular-nums tracking-wider',
+            digits.length > 0 && !isTenDigits && 'border-[#ffa64d] focus:border-[#ffa64d]',
+            isInvalidTen && 'border-[#f26052] focus:border-[#f26052]',
+            isComplete && 'border-[#16ca2e]/70 focus:border-[#16ca2e]'
           )}
           required
         />
         <span
           className={cn(
-            'absolute right-3.5 top-3 text-[12px] font-medium tabular-nums',
-            isComplete ? 'text-emerald-700' : isInvalidTen ? 'text-[var(--color-vermillion)]' : 'text-[var(--color-stone)]'
+            'absolute right-3.5 top-3 font-mono text-[12px] font-medium tabular-nums',
+            isComplete ? 'text-[#127a21]' : isInvalidTen ? 'text-[#c93426]' : 'text-[#6b7280]'
           )}
         >
           {digits.length}/10{' '}
-          {isComplete && <CheckCircle2 className="inline h-3.5 w-3.5" />}
-          {isInvalidTen && <AlertCircle className="inline h-3.5 w-3.5" />}
+          {isComplete && <CheckCircle2 className="inline h-3.5 w-3.5" strokeWidth={1.75} />}
+          {isInvalidTen && <AlertCircle className="inline h-3.5 w-3.5" strokeWidth={1.75} />}
         </span>
       </div>
 
       {digits.length > 0 && !isTenDigits && (
-        <p className="text-[12px] text-[var(--color-graphite)]">
+        <p className="text-[12px] text-[#6b7280]">
           Enter all 10 digits ({10 - digits.length} remaining)
         </p>
       )}
 
       {showValidationMessage && isInvalidTen && (
-        <p className="text-[12px] font-medium text-[var(--color-vermillion)]">
+        <p role="alert" className="text-[12px] font-medium text-[#c93426]">
           Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9).
         </p>
       )}
 
       {lookingUp && (
-        <p className="text-[12px] text-[#0066e8]">Checking patient…</p>
+        <p className="text-[12px] text-[#0c0a08]">Checking patient…</p>
       )}
 
       {matches.length > 0 && (
@@ -213,15 +214,15 @@ export function PhoneInput({
                   onClick={() => pick(p)}
                   aria-pressed={active}
                   className={cn(
-                    'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold',
+                    'inline-flex min-h-9 items-center gap-1.5 rounded-[6px] border px-3 py-1.5 text-[13px] font-normal transition-colors cursor-pointer',
                     active
-                      ? 'border-[#005bab] bg-[#005bab] text-white'
-                      : 'border-black/[0.14] bg-white text-[#111111]'
+                      ? 'border-[#0c0a08] bg-[#e4f222] text-[#0c0a08]'
+                      : 'border-[#e5e7eb] bg-white text-[#0c0a08] hover:bg-[#f4f2f0]'
                   )}
                 >
                   {p.name}
-                  {p.age != null && <span className={active ? 'text-white/80' : 'text-[#757575]'}>· {p.age}</span>}
-                  {p.mrn && <span className={cn('text-[11px] font-medium', active ? 'text-white/70' : 'text-[#757575]')}>{p.mrn}</span>}
+                  {p.age != null && <span className={active ? 'text-white/80' : 'text-[#6b7280]'}>· {p.age}</span>}
+                  {p.mrn && <span className={cn('font-mono text-[11px] font-medium', active ? 'text-white/75' : 'text-[#6b7280]')}>{p.mrn}</span>}
                 </button>
               );
             })}
@@ -231,24 +232,24 @@ export function PhoneInput({
                 onClick={pickNewPerson}
                 aria-pressed={newPerson}
                 className={cn(
-                  'inline-flex min-h-9 items-center gap-1 rounded-full border border-dashed px-3 py-1.5 text-[13px] font-semibold',
+                  'inline-flex min-h-9 items-center gap-1 rounded-[6px] border border-dashed px-3 py-1.5 text-[13px] font-normal transition-colors cursor-pointer',
                   newPerson
-                    ? 'border-[#005bab] bg-[#005bab] text-white'
-                    : 'border-black/[0.25] bg-white text-[#0066e8]'
+                    ? 'border-[#0c0a08] bg-[#e4f222] text-[#0c0a08]'
+                    : 'border-[#d3d3d3] bg-white text-[#0c0a08] hover:bg-[#f4f2f0]'
                 )}
               >
-                <Plus className="h-3.5 w-3.5" /> New person
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.75} /> New person
               </button>
             )}
           </div>
           {selected && !newPerson && (
-            <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-medium text-[#005bab]" role="status">
+            <p className="flex flex-wrap items-center gap-1.5 text-[12px] font-normal text-[#0c0a08]" role="status">
               {`Selected: ${selected.name}`}
-              <span className="inline-flex items-center rounded-full bg-[#e6f3fe] px-2 py-0.5 text-[11px] font-semibold text-[#0066e8]">Revisit</span>
+              <span className="inline-flex items-center rounded-[6px] bg-[#e4f222] px-2 py-0.5 text-[11px] font-normal text-[#0c0a08]">Revisit</span>
             </p>
           )}
           {newPerson && (
-            <p className="text-[12px] font-medium text-[#005bab]" role="status">
+            <p className="text-[12px] font-normal text-[#0c0a08]" role="status">
               New person selected — type their name.
             </p>
           )}

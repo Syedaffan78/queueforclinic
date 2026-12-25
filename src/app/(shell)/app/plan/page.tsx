@@ -38,8 +38,8 @@ export default function YourPlanPage() {
     <AppShell>
       <div className="mx-auto w-full max-w-3xl space-y-5">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-[-0.02em]">Your Plan</h1>
-          <p className="mt-1 text-[14px] text-[#615d59]">
+          <h1 className="text-[26px] font-normal tracking-[-0.015em]">Your Plan</h1>
+          <p className="mt-1 text-[14px] text-[#3f3d3b]">
             {clinic?.name ?? 'Your clinic'} ({planLabel(current)})
           </p>
         </div>
@@ -51,10 +51,10 @@ export default function YourPlanPage() {
                 <span className="text-[20px] font-semibold">{planLabel(current)} Plan</span>
                 <Badge variant="success">Current</Badge>
               </div>
-              <p className="mt-1 text-[14px] text-[#615d59]">
+              <p className="mt-1 text-[14px] text-[#3f3d3b]">
                 ₹{ent.priceMonthlyInr.toLocaleString('en-IN')}/month · 1 doctor · {ent.dailyTokenCap} patients/day
               </p>
-              <p className="mt-1 text-[14px] text-[#615d59]">Renews on {renews}</p>
+              <p className="mt-1 text-[14px] text-[#3f3d3b]">Renews on {renews}</p>
             </div>
             <Sparkles className="h-6 w-6 shrink-0 text-[#0f766e]" />
           </div>
@@ -74,7 +74,7 @@ export default function YourPlanPage() {
                 </div>
                 <p className="mt-2 text-[22px] font-semibold">
                   ₹{e.priceMonthlyInr.toLocaleString('en-IN')}
-                  <span className="text-[13px] font-normal text-[#615d59]">/month</span>
+                  <span className="text-[13px] font-normal text-[#3f3d3b]">/month</span>
                 </p>
                 <ul className="mt-3 space-y-2 text-[13px] text-[#3f3a36]">
                   {plan.features.map((f) => (
@@ -87,7 +87,7 @@ export default function YourPlanPage() {
                 {plan.key === 'PRO' && current === 'BASIC' ? (
                   <a
                     href={upgradeHref}
-                    className="mt-4 flex min-h-[44px] w-full items-center justify-center rounded-full bg-[#0066e8] px-4 text-[15px] font-semibold text-white"
+                    className="mt-4 flex min-h-[44px] w-full items-center justify-center rounded-[6px] bg-[#e4f222] px-4 text-[14px] font-normal text-[#0c0a08] hover:bg-[#d8e61e]"
                   >
                     Upgrade to Pro
                   </a>
@@ -105,7 +105,7 @@ export default function YourPlanPage() {
           })}
         </div>
 
-        <p className="text-[13px] leading-relaxed text-[#615d59]">
+        <p className="text-[13px] leading-relaxed text-[#3f3d3b]">
           Upgrade is manual: tap Upgrade and we will activate Pro for your clinic after payment. Your queue, patients and
           login stay the same — only the daily limit and reports change.
         </p>

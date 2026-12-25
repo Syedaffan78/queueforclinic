@@ -1,13 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowLeft, Bell, CheckCircle2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Bell, CheckCircle2, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { AppShell } from '@/components/layout/AppShell';
 import { Badge } from '@/components/ui/badge';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -72,6 +71,17 @@ export default function SuperAdminActionRequiredPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const testAlertMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch('/api/superadmin/action-required', { method: 'POST' });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || 'Could not send test alert');
+      return body;
+    },
+    onSuccess: () => toast.success('Test alert sent to Google Chat'),
+    onError: (err: Error) => toast.error(err.message),
+  });
+
   const clinicNames = Array.from(
     new Set([
       ...(data?.clinicIssues.map((i) => i.name) ?? []),
@@ -89,43 +99,29 @@ export default function SuperAdminActionRequiredPage() {
       ? (data?.systemAlerts ?? [])
       : (data?.systemAlerts ?? []).filter((a) => a.clinicName === selectedClinic);
 
-  const testAlertMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch('/api/superadmin/action-required', { method: 'POST' });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || 'Could not send test alert');
-      return body;
-    },
-    onSuccess: () => toast.success('Test alert sent to Google Chat'),
-    onError: (err: Error) => toast.error(err.message),
-  });
-
   return (
     <AppShell>
-      <div className="space-y-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="space-y-6">
+        {/* Clean single header — sidebar handles navigation to Hospitals */}
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <Link
-              href="/superadmin"
-              className="mb-2 inline-flex items-center gap-1.5 text-[13px] font-medium text-[#615d59] hover:text-[#111111]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Super Admin
-            </Link>
-            <h1 className="text-[32px] font-bold leading-tight tracking-[-0.02em] text-[#111111]">
+            <h1 className="text-[32px] font-normal leading-[1.08] tracking-[-0.02em] text-[#0c0a08]">
               Action Required
             </h1>
-            <p className="mt-1 text-[14px] text-[#615d59]">
-              Every hospital’s renewal issues, suspensions, and system error alerts connected to Google Chat.
+            <p className="mt-1 text-[14px] text-[#6d6c6b]">
+              Renewal issues, suspensions, and system alerts across all hospitals
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={data?.webhookConfigured ? 'success' : 'neutral'}>
-              <Bell className="mr-1.5 h-3.5 w-3.5" />
-              {data?.webhookConfigured ? 'Google Chat Connected' : 'Webhook Not Set'}
+            <Badge variant={data?.webhookConfigured ? 'success' : 'neutral'} dot>
+              <Bell className="h-3 w-3" strokeWidth={1.6} />
+              {data?.webhookConfigured ? 'Google Chat connected' : 'Webhook not set'}
             </Badge>
-            <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>
-              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} />
+            <Button variant="subtle" size="sm" onClick={() => refetch()} disabled={isFetching}>
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`}
+                strokeWidth={1.6}
+              />
               Refresh
             </Button>
             <Button
@@ -133,35 +129,45 @@ export default function SuperAdminActionRequiredPage() {
               onClick={() => testAlertMutation.mutate()}
               disabled={testAlertMutation.isPending || !data?.webhookConfigured}
             >
-              {testAlertMutation.isPending ? 'Sending…' : 'Send Test Alert'}
+              {testAlertMutation.isPending ? 'Sending…' : 'Send test alert'}
             </Button>
           </div>
         </div>
 
+        {/* Summary KPIs */}
         <div className="grid gap-4 sm:grid-cols-3">
           {isLoading ? (
             <>
-              <Skeleton className="h-28 rounded-[12px]" />
-              <Skeleton className="h-28 rounded-[12px]" />
-              <Skeleton className="h-28 rounded-[12px]" />
+              <Skeleton className="h-24 rounded-[16px]" />
+              <Skeleton className="h-24 rounded-[16px]" />
+              <Skeleton className="h-24 rounded-[16px]" />
             </>
           ) : (
             <>
-              <Card surface="white">
-                <span className="text-[13px] font-medium text-[#615d59]">Suspended / Overdue</span>
-                <div className="mt-3 text-[34px] font-bold leading-none text-[#111111] tabular-nums">
+              <Card className="p-5">
+                <div className="flex items-center gap-2 text-[13px] font-medium text-[#6d6c6b]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#f26052]" />
+                  Suspended / overdue
+                </div>
+                <div className="mt-3 font-mono text-[28px] font-normal leading-none text-[#0c0a08] tabular-nums">
                   {data?.summary.criticalClinics ?? 0}
                 </div>
               </Card>
-              <Card surface="white">
-                <span className="text-[13px] font-medium text-[#615d59]">Expiring Soon</span>
-                <div className="mt-3 text-[34px] font-bold leading-none text-[#111111] tabular-nums">
+              <Card className="p-5">
+                <div className="flex items-center gap-2 text-[13px] font-medium text-[#6d6c6b]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#ffa64d]" />
+                  Expiring soon
+                </div>
+                <div className="mt-3 font-mono text-[28px] font-normal leading-none text-[#0c0a08] tabular-nums">
                   {data?.summary.expiringClinics ?? 0}
                 </div>
               </Card>
-              <Card surface="white">
-                <span className="text-[13px] font-medium text-[#615d59]">Recent System Alerts</span>
-                <div className="mt-3 text-[34px] font-bold leading-none text-[#111111] tabular-nums">
+              <Card className="p-5">
+                <div className="flex items-center gap-2 text-[13px] font-medium text-[#6d6c6b]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#3b82f6]" />
+                  System alerts
+                </div>
+                <div className="mt-3 font-mono text-[28px] font-normal leading-none text-[#0c0a08] tabular-nums">
                   {data?.summary.systemAlerts ?? 0}
                 </div>
               </Card>
@@ -169,6 +175,7 @@ export default function SuperAdminActionRequiredPage() {
           )}
         </div>
 
+        {/* Clinic filter chips */}
         {clinicNames.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             {['ALL', ...clinicNames].map((name) => {
@@ -183,29 +190,34 @@ export default function SuperAdminActionRequiredPage() {
                   key={name}
                   type="button"
                   onClick={() => setSelectedClinic(name)}
-                  className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium transition-colors ${
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors cursor-pointer ${
                     active
-                      ? 'border-[#0066e8] bg-[#0066e8] text-white'
-                      : 'border-black/[0.08] bg-white text-[#111111] hover:border-black/20'
+                      ? 'border-[#0c0a08] bg-[#e4f222] text-[#0c0a08]'
+                      : 'border-[#e5e7eb] bg-white text-[#3f3d3b] hover:bg-[#f4f2f0]'
                   }`}
                 >
-                  <span>{name === 'ALL' ? 'All Hospitals' : name}</span>
-                  <span className={`tabular-nums ${active ? 'text-white/85' : 'text-[#757575]'}`}>{count}</span>
+                  <span>{name === 'ALL' ? 'All hospitals' : name}</span>
+                  <span
+                    className={`font-mono tabular-nums ${
+                      active ? 'text-white/80' : 'text-[#6d6c6b]'
+                    }`}
+                  >
+                    {count}
+                  </span>
                 </button>
               );
             })}
           </div>
         )}
 
-        <Card surface="white" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[18px] font-semibold text-[#111111]">
-              Hospital Alerts ({data?.totalClinics ?? 0} clinics monitored)
-            </h2>
-            <Link href="/superadmin" className={buttonVariants({ variant: 'subtle', size: 'sm' })}>
-              Manage Clinics
-            </Link>
-          </div>
+        {/* Hospital Alerts */}
+        <Card className="space-y-4">
+          <h2 className="text-[16px] font-semibold text-[#0c0a08]">
+            Hospital alerts{' '}
+            <span className="font-normal text-[#6d6c6b] tabular-nums">
+              ({data?.totalClinics ?? 0} monitored)
+            </span>
+          </h2>
           {!isLoading && filteredIssues.length === 0 ? (
             <EmptyState
               mood="calm"
@@ -213,59 +225,72 @@ export default function SuperAdminActionRequiredPage() {
               description="No clinics are suspended, overdue, or expiring within the next 7 days."
             />
           ) : (
-            <div className="divide-y divide-black/[0.06]">
+            <div className="divide-y divide-[#e5e7eb]/80">
               {filteredIssues.map((item) => (
-                <div key={item.clinicId} className="flex flex-wrap items-center justify-between gap-3 py-3 text-[14px]">
+                <div
+                  key={item.clinicId}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-[14px]"
+                >
                   <div className="space-y-0.5">
-                    <div className="flex items-center gap-2 font-medium text-[#111111]">
+                    <div className="flex flex-wrap items-center gap-2 font-medium text-[#0c0a08]">
                       {item.severity === 'CRITICAL' ? (
-                        <AlertTriangle className="h-4 w-4 text-[#e32d14]" />
+                        <AlertTriangle className="h-4 w-4 text-[#f26052]" strokeWidth={1.6} />
                       ) : (
-                        <CheckCircle2 className="h-4 w-4 text-[#e89d01]" />
+                        <CheckCircle2 className="h-4 w-4 text-[#ffa64d]" strokeWidth={1.6} />
                       )}
-                      {item.name}
-                      <Badge variant={item.severity === 'CRITICAL' ? 'dark' : 'neutral'}>{item.reason}</Badge>
+                      <span>{item.name}</span>
+                      <Badge variant={item.severity === 'CRITICAL' ? 'ember' : 'marigold'}>
+                        {item.reason}
+                      </Badge>
                     </div>
-                    <p className="text-[13px] text-[#615d59]">{item.message}</p>
+                    <p className="text-[13px] text-[#6d6c6b]">{item.message}</p>
                   </div>
-                  <span className="text-[12px] text-[#757575] tabular-nums">{item.plan}</span>
+                  <Badge variant="neutral">{item.plan}</Badge>
                 </div>
               ))}
             </div>
           )}
         </Card>
 
-        <Card surface="white" className="space-y-4">
-          <h2 className="text-[18px] font-semibold text-[#111111]">System Error & Anomaly Feed</h2>
+        {/* System Error Feed */}
+        <Card className="space-y-4">
+          <h2 className="text-[16px] font-semibold text-[#0c0a08]">System error feed</h2>
           {!isLoading && filteredAlerts.length === 0 ? (
             <EmptyState
               mood="calm"
               title="No system errors logged"
-              description="Unhandled API errors and critical anomalies across all clinics will appear here and trigger Google Chat alerts."
+              description="Unhandled API errors and critical anomalies across all clinics will appear here."
             />
           ) : (
-            <div className="divide-y divide-black/[0.06]">
+            <div className="divide-y divide-[#e5e7eb]/80">
               {filteredAlerts.map((alert) => (
-                <div key={alert.id} className="flex flex-wrap items-start justify-between gap-3 py-3 text-[14px]">
+                <div
+                  key={alert.id}
+                  className="flex flex-wrap items-start justify-between gap-3 py-3.5 text-[14px]"
+                >
                   <div className="space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2 font-medium text-[#111111]">
-                      <Badge variant={alert.severity === 'CRITICAL' ? 'dark' : 'neutral'}>{alert.severity}</Badge>
+                    <div className="flex flex-wrap items-center gap-2 font-medium text-[#0c0a08]">
+                      <Badge variant={alert.severity === 'CRITICAL' ? 'ember' : 'neutral'}>
+                        {alert.severity}
+                      </Badge>
                       <span>{alert.context}</span>
-                      <span className="text-[12px] font-normal text-[#757575]">· {alert.clinicName}</span>
+                      <span className="text-[12px] font-normal text-[#6d6c6b]">
+                        · {alert.clinicName}
+                      </span>
                     </div>
-                    <p className="text-[13px] text-[#615d59]">{alert.message}</p>
+                    <p className="text-[13px] text-[#6d6c6b]">{alert.message}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-[12px] text-[#757575] tabular-nums">
+                    <span className="font-mono text-[12px] text-[#6d6c6b] tabular-nums">
                       {new Date(alert.createdAt).toLocaleString()}
                     </span>
                     <Button
-                      variant="outline"
+                      variant="subtle"
                       size="sm"
                       disabled={resolveAlertMutation.isPending}
                       onClick={() => resolveAlertMutation.mutate(alert.id)}
                     >
-                      Mark Resolved
+                      Mark resolved
                     </Button>
                   </div>
                 </div>

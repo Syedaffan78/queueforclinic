@@ -21,7 +21,7 @@ export function EmptyState({
   onAction,
 }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-black/[0.08] bg-[var(--color-paper-warmth)] px-6 py-12 text-center">
+    <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-[#d3d3d3] bg-[#f4f2f0] px-6 py-12 text-center">
       {illustration === 'reception' ? (
         <div className="mb-4 overflow-hidden rounded-[16px] border border-black/[0.08] bg-white p-2 shadow-sm animate-mascot-float">
           <img
@@ -42,8 +42,8 @@ export function EmptyState({
         <ClinicMascot mood={mood} size="md" className="mb-2" />
       )}
 
-      <h3 className="text-[17px] font-semibold text-[var(--color-ink-black)]">{title}</h3>
-      <p className="mt-1.5 max-w-md text-[14px] leading-[1.45] text-[var(--color-graphite)]">
+      <h3 className="text-[16px] font-normal text-[#0c0a08]">{title}</h3>
+      <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[#6d6c6b]">
         {description}
       </p>
       {actionLabel && onAction && (

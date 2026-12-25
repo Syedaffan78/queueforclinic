@@ -345,6 +345,15 @@ export function capPhoneInput(raw: string): string {
   return local.slice(0, 10);
 }
 
+/** Formats a 10-digit mobile number in 5+5 chunks for readability (Miller's Law). */
+export function formatPhoneDisplay(raw: string): string {
+  const digits = normalizePhone10(raw);
+  if (digits.length === 10) {
+    return `${digits.slice(0, 5)} ${digits.slice(5)}`;
+  }
+  return digits;
+}
+
 export function isValidPhone10(raw: string): boolean {
   const digits = normalizePhone10(raw);
   return /^[6-9][0-9]{9}$/.test(digits) && !/^(\d)\1{9}$/.test(digits);

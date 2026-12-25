@@ -165,10 +165,10 @@ export default function DoctorOpdConsolePage() {
       <div className="space-y-6 py-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[14px] text-[#707070]">
+            <p className="text-[14px] text-[#6d6c6b]">
               {data?.dateKey ?? 'Today'} · {shift} Shift · Doctor OPD Queue
             </p>
-            <h1 className="text-[32px] font-semibold tracking-[-0.02em] text-[#1d1d1f]">
+            <h1 className="text-[32px] font-normal tracking-[-0.015em] text-[#0c0a08]">
               {doctor ? doctor.name : 'Doctor OPD'}
             </h1>
           </div>
@@ -179,7 +179,7 @@ export default function DoctorOpdConsolePage() {
                 aria-label="Select doctor"
                 value={doctor?.id ?? ''}
                 onChange={(e) => setSelectedDoctorId(e.target.value)}
-                className="min-h-[44px] rounded-[10px] border border-black/[0.08] bg-white px-3 text-[16px] md:text-[13px] font-medium text-[#1d1d1f]"
+                className="min-h-[44px] rounded-[10px] border border-black/[0.08] bg-white px-3 text-[16px] md:text-[13px] font-medium text-[#0c0a08]"
               >
                 {data.doctors.map((d) => (
                   <option key={d.id} value={d.id}>
@@ -194,7 +194,7 @@ export default function DoctorOpdConsolePage() {
                   key={s}
                   onClick={() => setShift(s)}
                   className={`rounded-[7px] px-3 py-1.5 text-[13px] font-medium transition ${
-                    shift === s ? 'bg-[#0066e8] text-white' : 'text-[#615d59]'
+                    shift === s ? 'bg-[#e4f222] text-[#0c0a08]' : 'text-[#3f3d3b]'
                   }`}
                 >
                   {s}
@@ -213,8 +213,8 @@ export default function DoctorOpdConsolePage() {
                     onClick={() => doctorStateTap.setDoctorState(doctor.id, st.value)}
                     className={`rounded-[6px] px-2.5 py-1 text-[12px] font-medium transition-colors ${
                       doctorStateTap.stateFor(doctor) === st.value
-                        ? 'bg-[#111111] text-white'
-                        : 'text-[#615d59] hover:bg-[#f7f8f7]'
+                        ? 'bg-[#0c0a08] text-white'
+                        : 'text-[#3f3d3b] hover:bg-[#f4f2f0]'
                     }`}
                   >
                     {st.label}
@@ -245,26 +245,26 @@ export default function DoctorOpdConsolePage() {
         <Card surface="white" className="flex flex-wrap items-center justify-between gap-4">
           {serving ? (
             <div>
-              <span className="text-[12px] font-semibold uppercase tracking-wider text-[#0066e8]">
+              <span className="text-[12px] font-semibold text-[#0c0a08]">
                 Inside now
               </span>
               <div className="mt-1 flex items-baseline gap-3">
-                <span className="text-[64px] leading-none font-bold tabular-nums text-[#111111]">
+                <span className="text-[64px] leading-none font-normal tabular-nums text-[#0c0a08]">
                   #{padToken(serving.tokenNumber)}
                 </span>
                 <span className="text-[18px] font-semibold">{serving.patient.name}</span>
-                <span className="text-[13px] text-[#707070]">
+                <span className="text-[13px] text-[#6d6c6b]">
                   {serving.patient.mrn}
                   {serving.patient.age ? ` · ${serving.patient.age}y` : ''}
                   {serving.patient.gender ? ` · ${serving.patient.gender}` : ''}
                 </span>
               </div>
               {serving.notes ? (
-                <p className="mt-1 text-[13px] text-[#615d59]">Note: {serving.notes}</p>
+                <p className="mt-1 text-[13px] text-[#3f3d3b]">Note: {serving.notes}</p>
               ) : null}
             </div>
           ) : (
-            <div className="flex items-center gap-3 text-[#707070]">
+            <div className="flex items-center gap-3 text-[#6d6c6b]">
               <AnimatedIcon icon={Stethoscope} className="h-5 w-5" />
               <span>No patient currently inside. {waiting.length} waiting in queue.</span>
             </div>
@@ -345,7 +345,7 @@ export default function DoctorOpdConsolePage() {
                       #{padToken(t.tokenNumber)}
                     </TableCell>
                     <TableCell className="font-medium">{t.patient.name}</TableCell>
-                    <TableCell className="text-[12px] text-[#707070]">
+                    <TableCell className="text-[12px] text-[#6d6c6b]">
                       {t.patient.mrn} · {t.patient.phone}
                       {t.notes ? ` · ${t.notes}` : ''}
                     </TableCell>

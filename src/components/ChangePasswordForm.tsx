@@ -70,7 +70,7 @@ export function ChangePasswordForm({ mode, onDone }: { mode: 'logged-in' | 'forg
         <>
           <div className="space-y-1.5">
             <label className="block text-[13px] font-medium">6-digit code from email</label>
-            <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="123456" className="h-11 bg-[var(--color-pure-white)] text-center text-[18px] tracking-[6px]" />
+            <Input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="123456" className="h-11 bg-white text-center font-mono text-[18px] tracking-[6px] tabular-nums" />
           </div>
           <div className="space-y-1.5">
             <label className="block text-[13px] font-medium">New password (min 8 characters)</label>
@@ -81,8 +81,8 @@ export function ChangePasswordForm({ mode, onDone }: { mode: 'logged-in' | 'forg
           </Button>
         </>
       )}
-      {message && <p role="status" className="rounded-[8px] bg-emerald-500/10 px-3 py-2 text-[13px] font-medium text-emerald-700">{message}</p>}
-      {error && <p role="alert" className="rounded-[8px] bg-[#e32d14]/10 px-3 py-2 text-[13px] font-medium text-[var(--color-vermillion)]">{error}</p>}
+      {message && <p role="status" className="rounded-[12px] border border-[#16ca2e]/25 bg-[#16ca2e]/10 px-3.5 py-2.5 text-[13px] font-medium text-[#0e6b1b]">{message}</p>}
+      {error && <p role="alert" className="rounded-[12px] border border-[#f26052]/25 bg-[#f26052]/8 px-3.5 py-2.5 text-[13px] font-medium text-[#b93225]">{error}</p>}
     </div>
   );
 }

@@ -572,11 +572,11 @@ export default function ReceptionDeskPage() {
         )}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[13px] text-[#757575] tabular-nums">
+            <p className="text-[13px] text-[#6d6c6b] tabular-nums">
               {data?.dateKey ?? 'Today'} · {shift} Shift · Avg {data?.avgMins ?? 10}m
               {data?.clinic?.opdHours ? ` · ${data.clinic.opdHours}` : ''}
             </p>
-            <h1 className="text-[30px] font-semibold tracking-[-0.02em] text-[#111111]">
+            <h1 className="text-[30px] font-normal tracking-[-0.015em] text-[#0c0a08]">
               Reception
             </h1>
           </div>
@@ -587,7 +587,7 @@ export default function ReceptionDeskPage() {
                 href={`/track/${data.clinic.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-black/[0.1] bg-white px-3 text-[13px] font-medium text-[#111111] hover:bg-[#f7f8f7]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[12px] border border-[#e5e7eb] bg-white px-3 text-[13px] font-medium text-[#0c0a08] hover:bg-[#f4f2f0]"
               >
                 Patient Track
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -609,7 +609,7 @@ export default function ReceptionDeskPage() {
                 key={s}
                 onClick={() => setShift(s)}
                 className={`rounded-[7px] px-3 py-1 text-[13px] font-medium transition ${
-                  shift === s ? 'bg-[#0066e8] text-white' : 'text-[#615d59] hover:text-[#111111]'
+                  shift === s ? 'bg-[#e4f222] text-[#0c0a08]' : 'text-[#3f3d3b] hover:text-[#0c0a08]'
                 }`}
               >
                 {s}
@@ -619,7 +619,7 @@ export default function ReceptionDeskPage() {
 
           {canSwitchDoctor && (
             <select
-              className="h-9 max-w-full min-w-0 rounded-[10px] border border-black/[0.1] bg-white px-3 text-[13px] font-medium"
+              className="h-9 max-w-full min-w-0 rounded-[12px] border border-[#e5e7eb] bg-white px-3 text-[13px] font-medium"
               value={activeDocId}
               onChange={(e) => setDoctorId(e.target.value)}
             >
@@ -633,7 +633,7 @@ export default function ReceptionDeskPage() {
 
           {activeDoc && canManageActiveDoc && (
             <div className="flex max-w-full flex-wrap items-center gap-1 rounded-[10px] border border-black/[0.08] bg-white p-1">
-              <span className="min-w-0 truncate px-2 text-[11px] font-medium text-[#707070]">{activeDoc.name}:</span>
+              <span className="min-w-0 truncate px-2 text-[11px] font-medium text-[#6d6c6b]">{activeDoc.name}:</span>
               {docStates.map((st) => (
                 <button
                   key={st.value}
@@ -643,8 +643,8 @@ export default function ReceptionDeskPage() {
                   onClick={() => doctorStateTap.setDoctorState(activeDoc.id, st.value)}
                   className={`rounded-[6px] px-2.5 py-1 text-[12px] font-medium transition-colors ${
                     doctorStateTap.stateFor(activeDoc) === st.value
-                      ? 'bg-[#111111] text-white'
-                      : 'text-[#615d59] hover:bg-[#f7f8f7]'
+                      ? 'bg-[#0c0a08] text-white'
+                      : 'text-[#3f3d3b] hover:bg-[#f4f2f0]'
                   }`}
                 >
                   {st.label}
@@ -656,7 +656,7 @@ export default function ReceptionDeskPage() {
 
         {/* 1-Click Inline Walk-in + Cash/UPI Invoice Bar */}
         {canCreateQueue && (
-        <Card surface="white" className="space-y-3 bg-[#0066e8] text-white">
+        <Card surface="white" className="space-y-3 bg-[#e4f222] text-[#0c0a08]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Zap className="h-4 w-4 text-white" />
@@ -690,7 +690,7 @@ export default function ReceptionDeskPage() {
                   required
                 />
               </div>
-              <div className="sm:col-span-4 flex rounded-[10px] border border-black/[0.1] bg-[#f7f8f7] p-1">
+              <div className="sm:col-span-4 flex rounded-[12px] border border-[#e5e7eb] bg-[#f4f2f0] p-1">
                 {([
                   { label: 'Unpaid', method: null },
                   { label: 'Cash', method: 'CASH' },
@@ -708,8 +708,8 @@ export default function ReceptionDeskPage() {
                     }}
                     className={`flex-1 rounded-[7px] py-1.5 text-[12px] font-semibold transition ${
                       paymentMethod === chip.method
-                        ? 'bg-white text-[#111111] shadow-sm'
-                        : 'text-[#615d59]'
+                        ? 'bg-white text-[#0c0a08] shadow-sm'
+                        : 'text-[#3f3d3b]'
                     }`}
                   >
                     {chip.label}
@@ -735,7 +735,7 @@ export default function ReceptionDeskPage() {
               <div className="grid gap-2 sm:grid-cols-5 pt-1 border-t border-black/[0.06]">
                 <Input type="number" placeholder="Age" value={age} onChange={(e) => setAge(e.target.value)} />
                 <select
-                  className="h-10 rounded-[8px] border border-black/[0.12] bg-white px-2 text-[13px]"
+                  className="h-10 rounded-[12px] border border-[#e5e7eb] bg-white px-2 text-[13px]"
                   value={gender}
                   onChange={(e) => setGender(e.target.value)}
                 >
@@ -755,7 +755,7 @@ export default function ReceptionDeskPage() {
             {bookingQueue.jobs.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-2.5 text-[12px]">
                 {bookingQueue.pendingCount > 0 && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0066e8]/10 px-2.5 py-1 font-medium text-[#0066e8]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e4f222]/10 px-2.5 py-1 font-medium text-[#0c0a08]">
                     <Loader2 className="h-3 w-3 animate-spin" />
                     Syncing {bookingQueue.pendingCount} {bookingQueue.pendingCount === 1 ? 'patient' : 'patients'} in background — keep adding
                   </span>
@@ -769,7 +769,7 @@ export default function ReceptionDeskPage() {
                     >
                       {j.payload.patientName}: {j.error}
                       {j.errorCode === 'DAILY_LIMIT_EXCEEDED' && (
-                        <a href="/app/plan" className="rounded-full bg-[#0066e8] px-2.5 py-0.5 font-semibold text-white">Upgrade</a>
+                        <a href="/app/plan" className="rounded-[6px] bg-[#e4f222] px-2.5 py-0.5 font-normal text-[#0c0a08]">Upgrade</a>
                       )}
                       <button
                         type="button"
@@ -798,11 +798,11 @@ export default function ReceptionDeskPage() {
           <Card surface="white" className="border-l-4 border-l-[#0f766e] bg-[#f0fdf4]/60">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-[14px] font-semibold text-[#111111]">
+                <p className="text-[14px] font-semibold text-[#0c0a08]">
                   Token #{padToken(lastIssued.tokenNumber)} issued for {lastIssued.patientName}
                   {showBilling && lastIssued.invoiceNo ? ` · Invoice ${lastIssued.invoiceNo}` : ''}
                 </p>
-                <p className="text-[12px] text-[#615d59]">
+                <p className="text-[12px] text-[#3f3d3b]">
                   {lastIssued.autoSent
                     ? 'WhatsApp welcome sent automatically.'
                     : 'Press send in WhatsApp. If it did not open, use Send WhatsApp in the patient list below.'}
@@ -814,7 +814,7 @@ export default function ReceptionDeskPage() {
                     href={`/api/billing/${lastIssued.invoiceId}/pdf`}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-black/[0.12] bg-white px-3 text-[12px] font-medium hover:bg-[#f7f8f7]"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-[12px] border border-[#e5e7eb] bg-white px-3 text-[12px] font-medium hover:bg-[#f4f2f0]"
                   >
                     <FileText className="h-3.5 w-3.5" />
                     Invoice PDF
@@ -828,7 +828,7 @@ export default function ReceptionDeskPage() {
         <div className="grid gap-4 lg:grid-cols-12">
           <Card surface="white" className="lg:col-span-4 flex flex-col justify-between gap-4">
             <div className="flex items-center justify-between">
-              <span className="text-[12px] font-semibold uppercase tracking-wider text-[#707070]">
+              <span className="text-[12px] font-semibold text-[#6d6c6b]">
                 Inside now
               </span>
               <Badge variant={serving ? 'success' : 'neutral'}>
@@ -837,16 +837,16 @@ export default function ReceptionDeskPage() {
             </div>
             {serving ? (
               <div>
-                <div className="text-[76px] leading-none font-bold tracking-tight tabular-nums text-[#047857]">
+                <div className="text-[76px] leading-none font-normal tracking-tight tabular-nums text-[#047857]">
                   #{padToken(serving.tokenNumber)}
                 </div>
-                <div className="text-[18px] font-semibold text-[#111111]">{serving.patient.name}</div>
-                <div className="text-[13px] text-[#707070]">
+                <div className="text-[18px] font-semibold text-[#0c0a08]">{serving.patient.name}</div>
+                <div className="text-[13px] text-[#6d6c6b]">
                   {serving.patient.mrn} · {serving.patient.phone}
                 </div>
               </div>
             ) : (
-              <div className="py-4 text-[14px] text-[#707070]">
+              <div className="py-4 text-[14px] text-[#6d6c6b]">
                 No patient inside. Click Call Next to start.
               </div>
             )}
@@ -915,11 +915,11 @@ export default function ReceptionDeskPage() {
                   ? `On Hold (${onHold.length})`
                   : 'Completed Today'}
               </h2>
-              <div className="flex rounded-[8px] border border-black/[0.08] bg-[#f7f8f7] p-0.5 text-[12px]">
+              <div className="flex rounded-[8px] border border-black/[0.08] bg-[#f4f2f0] p-0.5 text-[12px]">
                 <button
                   onClick={() => setQueueFilter('ACTIVE')}
                   className={`rounded-[6px] px-2.5 py-1 font-medium ${
-                    queueFilter === 'ACTIVE' ? 'bg-white text-[#111111] shadow-sm' : 'text-[#615d59]'
+                    queueFilter === 'ACTIVE' ? 'bg-white text-[#0c0a08] shadow-sm' : 'text-[#3f3d3b]'
                   }`}
                 >
                   Active
@@ -927,7 +927,7 @@ export default function ReceptionDeskPage() {
                 <button
                   onClick={() => setQueueFilter('ON_HOLD')}
                   className={`rounded-[6px] px-2.5 py-1 font-medium ${
-                    queueFilter === 'ON_HOLD' ? 'bg-white text-[#111111] shadow-sm' : 'text-[#615d59]'
+                    queueFilter === 'ON_HOLD' ? 'bg-white text-[#0c0a08] shadow-sm' : 'text-[#3f3d3b]'
                   }`}
                 >
                   On Hold{onHold.length > 0 ? ` (${onHold.length})` : ''}
@@ -935,7 +935,7 @@ export default function ReceptionDeskPage() {
                 <button
                   onClick={() => setQueueFilter('DONE')}
                   className={`rounded-[6px] px-2.5 py-1 font-medium ${
-                    queueFilter === 'DONE' ? 'bg-white text-[#111111] shadow-sm' : 'text-[#615d59]'
+                    queueFilter === 'DONE' ? 'bg-white text-[#0c0a08] shadow-sm' : 'text-[#3f3d3b]'
                   }`}
                 >
                   Done
@@ -990,13 +990,13 @@ export default function ReceptionDeskPage() {
                         </TableCell>
                         <TableCell>
                           <div className="font-medium">{t.patient.name}</div>
-                          <div className="text-[11px] text-[#707070]">
+                          <div className="text-[11px] text-[#6d6c6b]">
                             {t.patient.phone} · {t.source === 'QR' ? 'Online' : 'Desk'}
                           </div>
                           {t.patient.isRevisit && (
-                            <span className="mt-0.5 inline-flex items-center rounded-full bg-[#e6f3fe] px-2 py-0.5 text-[11px] font-semibold text-[#0066e8]">Revisit</span>
+                            <span className="mt-0.5 inline-flex items-center rounded-full bg-[#f4f2f0] px-2 py-0.5 text-[11px] font-semibold text-[#0c0a08]">Revisit</span>
                           )}
-                          {t.createdAt && <div className="break-words text-[11px] leading-snug text-[#707070]">{formatBookedAt(t.createdAt, data?.clinic?.timezone)}</div>}
+                          {t.createdAt && <div className="break-words text-[11px] leading-snug text-[#6d6c6b]">{formatBookedAt(t.createdAt, data?.clinic?.timezone)}</div>}
                           <div className="mt-1 sm:hidden"><Badge variant={t.status === 'SERVING' ? 'blue' : t.status === 'DONE' ? 'success' : t.status === 'SKIPPED' ? 'marigold' : 'neutral'}>{t.status === 'SKIPPED' ? 'ON HOLD' : t.status}</Badge></div>
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
@@ -1021,13 +1021,13 @@ export default function ReceptionDeskPage() {
                                 href={`/api/billing/${t.invoice.id}/pdf`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0066e8] hover:underline"
+                                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0c0a08] hover:underline"
                               >
                                 <FileText className="h-3.5 w-3.5" />
                                 ₹{t.invoice.total} ({t.invoice.status === 'PAID' ? t.invoice.paymentMethod ?? 'PAID' : t.invoice.status})
                               </a>
                             ) : (
-                              <span className="text-[12px] font-medium text-[#615d59]">
+                              <span className="text-[12px] font-medium text-[#3f3d3b]">
                                 {t.invoice.status === 'PAID'
                                   ? `Paid${t.invoice.paymentMethod ? ` · ${t.invoice.paymentMethod}` : ''}`
                                   : t.invoice.status === 'VOID'
@@ -1036,7 +1036,7 @@ export default function ReceptionDeskPage() {
                               </span>
                             )
                           ) : (
-                            <span className="text-[12px] text-[#707070]">—</span>
+                            <span className="text-[12px] text-[#6d6c6b]">—</span>
                           )}
                         </TableCell>
                         <TableCell className="text-right"><div className="ml-auto flex w-[124px] max-w-full flex-col items-stretch gap-1.5">
@@ -1167,7 +1167,7 @@ export default function ReceptionDeskPage() {
                               </div>
                             ) : (
                               <div className="space-y-1">
-                                <span className="block text-center text-[11px] font-medium text-[#707070]">Mark paid</span>
+                                <span className="block text-center text-[11px] font-medium text-[#6d6c6b]">Mark paid</span>
                                 <div className="flex gap-1">
                                   {([
                                     { label: 'Cash', method: 'CASH' },
@@ -1186,7 +1186,7 @@ export default function ReceptionDeskPage() {
                                           setMarkPaidRef('');
                                         }
                                       }}
-                                      className="flex-1 rounded-full border border-black/[0.12] bg-white px-1 py-1 text-[11px] font-semibold text-[#111111] hover:bg-[#f7f8f7] disabled:opacity-50"
+                                      className="flex-1 rounded-full border border-black/[0.12] bg-white px-1 py-1 text-[11px] font-semibold text-[#0c0a08] hover:bg-[#f4f2f0] disabled:opacity-50"
                                     >
                                       {chip.label}
                                     </button>
@@ -1211,8 +1211,8 @@ export default function ReceptionDeskPage() {
                   })}
                   {queueFilter === 'ACTIVE' &&
                     activePendingJobs.map((job) => (
-                      <TableRow key={job.id} className="bg-[#0066e8]/[0.03] opacity-80">
-                        <TableCell className="font-mono text-[12px] text-[#0066e8]">
+                      <TableRow key={job.id} className="bg-[#e4f222]/[0.03] opacity-80">
+                        <TableCell className="font-mono text-[12px] text-[#0c0a08]">
                           <span className="inline-flex items-center gap-1">
                             <Loader2 className="h-3 w-3 animate-spin" />
                             Queueing
@@ -1220,7 +1220,7 @@ export default function ReceptionDeskPage() {
                         </TableCell>
                         <TableCell>
                           <div className="font-medium">{job.payload.patientName}</div>
-                          <div className="text-[11px] text-[#707070]">
+                          <div className="text-[11px] text-[#6d6c6b]">
                             {job.payload.patientPhone} · Desk
                           </div>
                         </TableCell>
@@ -1228,9 +1228,9 @@ export default function ReceptionDeskPage() {
                           <Badge variant="neutral">SYNCING</Badge>
                         </TableCell>
                         <TableCell>
-                          <span className="text-[12px] text-[#707070]">{job.payload.paymentStatus === 'PAID' ? job.payload.paymentMethod : 'Unpaid'}</span>
+                          <span className="text-[12px] text-[#6d6c6b]">{job.payload.paymentStatus === 'PAID' ? job.payload.paymentMethod : 'Unpaid'}</span>
                         </TableCell>
-                        <TableCell className="text-right text-[11px] text-[#707070]">Issuing…</TableCell>
+                        <TableCell className="text-right text-[11px] text-[#6d6c6b]">Issuing…</TableCell>
                       </TableRow>
                     ))}
                 </TableBody>
@@ -1269,7 +1269,7 @@ export default function ReceptionDeskPage() {
                 </div>
                 <div className="grid min-w-0 grid-cols-2 gap-2">
                   <div className="min-w-0">
-                    <label className="text-[11px] text-[#615d59] block mb-1">Start</label>
+                    <label className="text-[11px] text-[#3f3d3b] block mb-1">Start</label>
                     <Input
                       className="min-w-0 max-w-full px-2 text-[15px]"
                       type="time"
@@ -1283,7 +1283,7 @@ export default function ReceptionDeskPage() {
                     />
                   </div>
                   <div className="min-w-0">
-                    <label className="text-[11px] text-[#615d59] block mb-1">End</label>
+                    <label className="text-[11px] text-[#3f3d3b] block mb-1">End</label>
                     <Input
                       className="min-w-0 max-w-full px-2 text-[15px]"
                       type="time"

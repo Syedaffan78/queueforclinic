@@ -36,17 +36,17 @@ export default function HomePage() {
         <div className="grid w-full items-center gap-10 lg:grid-cols-12 lg:gap-14">
           {/* Left: Calm Editorial Copy & Primary CTA */}
           <div className="animate-reveal-mask space-y-6 text-center lg:col-span-6 lg:text-left">
-            <div className="inline-flex items-center gap-2 rounded-full border border-black/[0.08] bg-[var(--color-pure-white)] px-3.5 py-1 text-[12px] font-medium text-[var(--color-graphite)]">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse-soft" />
-              Clinic Care Platform
+            <div className="inline-flex items-center gap-2 rounded-[6px] border border-[#e5e7eb] bg-white px-3.5 py-1 text-[12px] font-medium text-[#3f3d3b]">
+              <span className="h-2 w-2 rounded-full bg-[#16ca2e]" />
+              Clinic queue platform
             </div>
 
-            <h1 className="text-[42px] font-semibold leading-[1.05] tracking-[-0.035em] text-[var(--color-ink-black)] sm:text-[58px]">
-              Seamless care, from arrival to consultation.
+            <h1 className="text-[40px] font-normal leading-[1.0] tracking-[-0.02em] text-[#0c0a08] sm:text-[56px]">
+              Live OPD queues, from arrival to consultation.
             </h1>
 
-            <p className="mx-auto max-w-[440px] text-[17px] leading-[1.6] text-[var(--color-graphite)] lg:mx-0">
-              A calm, unified workspace built for modern clinics, doctors, and patients.
+            <p className="mx-auto max-w-[440px] text-[16px] leading-[1.6] text-[#3f3d3b] lg:mx-0">
+              A calm, unified workspace built for clinics, doctors, and patients.
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2 lg:justify-start">
@@ -68,21 +68,17 @@ export default function HomePage() {
             className="animate-reveal-mask lg:col-span-6"
             style={{ animationDelay: '90ms' }}
           >
-            <div className="relative overflow-hidden rounded-[28px] border border-black/[0.08] bg-[var(--color-pure-white)] p-6 sm:p-8">
-              <div className="pointer-events-none absolute inset-x-8 top-0 h-28 rounded-b-full bg-[var(--color-sky-tint)]/55 blur-2xl" />
+            <div className="relative overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-white p-5 sm:p-6">
               <div className="relative grid grid-cols-2 items-center gap-4">
-                <div className="overflow-hidden rounded-[18px] border border-black/[0.06] bg-[var(--color-paper-warmth)]/60 p-3 animate-mascot-float">
+                <div className="overflow-hidden rounded-[12px] border border-[#e5e7eb] bg-[#f4f2f0] p-3">
                   <img
                     src="/illustrations/reception-empty.jpg"
                     alt="Clinic Reception"
                     className="h-44 w-full object-contain sm:h-52"
                   />
                 </div>
-                <div
-                  className="overflow-hidden rounded-[18px] border border-black/[0.06] bg-[var(--color-paper-warmth)]/60 p-3 animate-mascot-float"
-                  style={{ animationDelay: '0.7s' }}
-                >
-                  <div className="h-44 w-full overflow-hidden rounded-[12px] sm:h-52">
+                <div className="overflow-hidden rounded-[12px] border border-[#e5e7eb] bg-[#f4f2f0] p-3">
+                  <div className="h-44 w-full overflow-hidden rounded-[8px] sm:h-52">
                     <img
                       src="/illustrations/doctors-empty.png"
                       alt="Medical Team"

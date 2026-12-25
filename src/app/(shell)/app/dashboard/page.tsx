@@ -56,10 +56,10 @@ export default function RoleDashboardPage() {
       <div className="space-y-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[13px] text-[#757575] tabular-nums">
+            <p className="text-[13px] text-[#6d6c6b] tabular-nums">
               {data?.clinic.name ?? 'Workspace'} · {data?.dateKey ?? ''}
             </p>
-            <h1 className="mt-1 text-[36px] font-bold leading-[1.1] tracking-[-0.025em] text-[#000000]">
+            <h1 className="mt-1 text-[36px] font-normal leading-[1.08] tracking-[-0.02em] text-[#0c0a08]">
               {data ? `Welcome, ${data.user.name.split(' ')[0]}.` : 'Workspace'}
             </h1>
           </div>
@@ -79,21 +79,21 @@ export default function RoleDashboardPage() {
                   <Card
                     surface={idx === 0 ? 'sky' : 'white'}
                     style={{ animationDelay: `${idx * 45}ms` }}
-                    className="animate-reveal-mask flex h-full flex-col justify-between transition-colors hover:border-[#0066e8]/40"
+                    className="animate-reveal-mask flex h-full flex-col justify-between transition-colors hover:border-[#0c0a08]/40"
                   >
-                    <span className="text-[13px] font-medium text-[#615d59]">{m.label}</span>
+                    <span className="text-[13px] font-medium text-[#3f3d3b]">{m.label}</span>
                     <div className="mt-5 flex items-baseline justify-between">
-                      <span className="text-[36px] font-bold leading-none tracking-[-0.02em] text-[#000000] tabular-nums">
+                      <span className="text-[36px] font-normal leading-none tracking-[-0.02em] text-[#000000] tabular-nums">
                         {m.value}
                       </span>
                       <AnimatedIcon
                         icon={ArrowRight}
                         motion="hover-nudge"
-                        className="h-4 w-4 text-[#0066e8]"
+                        className="h-4 w-4 text-[#0c0a08]"
                       />
                     </div>
                     {m.sublabel && (
-                      <span className="mt-2 text-[13px] font-medium text-[#615d59] tabular-nums">{m.sublabel}</span>
+                      <span className="mt-2 text-[13px] font-medium text-[#3f3d3b] tabular-nums">{m.sublabel}</span>
                     )}
                   </Card>
                 </Link>
@@ -111,11 +111,11 @@ export default function RoleDashboardPage() {
                 <Card surface="white" className="flex h-full flex-col justify-between transition-colors hover:border-black/20">
                   <div>
                     <h3 className="text-[18px] font-semibold text-[#000000]">{mod.label}</h3>
-                    <p className="mt-1.5 text-[14px] leading-[1.45] text-[#615d59]">
+                    <p className="mt-1.5 text-[14px] leading-[1.45] text-[#3f3d3b]">
                       {mod.description}
                     </p>
                   </div>
-                  <span className="mt-4 inline-flex items-center gap-1 text-[14px] font-medium text-[#0066e8] group-hover:underline">
+                  <span className="mt-4 inline-flex items-center gap-1 text-[14px] font-medium text-[#0c0a08] group-hover:underline">
                     Open module
                     <AnimatedIcon icon={ArrowRight} motion="hover-nudge" className="h-3.5 w-3.5" />
                   </span>
@@ -127,13 +127,13 @@ export default function RoleDashboardPage() {
 
         {/* Clinic Admin Activity */}
         <Card surface="white">
-          <h2 className="mb-3 text-[16px] font-semibold text-[#111111]">Recent Activity</h2>
+          <h2 className="mb-3 text-[16px] font-semibold text-[#0c0a08]">Recent Activity</h2>
           {data && data.recentLogs.length > 0 ? (
             <div className="divide-y divide-black/[0.06]">
               {data.recentLogs.map((log) => (
                 <div key={log.id} className="flex items-center justify-between py-2.5 text-[14px]">
-                  <span className="font-medium text-[#111111]">{log.action.replaceAll('_', ' ')}</span>
-                  <span className="text-[#757575] tabular-nums">
+                  <span className="font-medium text-[#0c0a08]">{log.action.replaceAll('_', ' ')}</span>
+                  <span className="text-[#6d6c6b] tabular-nums">
                     {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>

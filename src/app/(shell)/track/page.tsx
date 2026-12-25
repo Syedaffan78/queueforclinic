@@ -91,6 +91,8 @@ export default function SelectHospitalTrackPage() {
                 ? `No hospital matched "${q}". Try another name or clear your search.`
                 : 'Hospitals will appear here automatically.'
             }
+            actionLabel={q ? 'Clear search' : undefined}
+            onAction={q ? () => setQ('') : undefined}
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -98,9 +100,9 @@ export default function SelectHospitalTrackPage() {
               <Card
                 key={c.slug}
                 surface="white"
-                className="animate-reveal-mask flex flex-col justify-between p-5 transition-colors hover:border-black/[0.18]"
+                className="animate-reveal-mask flex h-full flex-col justify-between p-5 transition-colors hover:border-black/[0.18]"
               >
-                <div className="flex items-start gap-3.5">
+                <div className="flex min-w-0 items-start gap-3.5">
                   {c.logoUrl ? (
                     <img
                       src={c.logoUrl}
@@ -112,24 +114,24 @@ export default function SelectHospitalTrackPage() {
                       {c.name.slice(0, 2).toUpperCase()}
                     </span>
                   )}
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <h2 className="truncate text-[17px] font-semibold text-[var(--color-ink-black)]">
                       {c.name}
                     </h2>
                     {c.address && (
-                      <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-[var(--color-stone)]">
-                        <MapPin className="h-3 w-3 shrink-0" />
-                        {c.address}
+                      <p className="mt-0.5 flex items-start gap-1 text-[12px] leading-snug text-[var(--color-stone)]">
+                        <MapPin className="mt-0.5 h-3 w-3 shrink-0" />
+                        <span className="min-w-0 break-words">{c.address}</span>
                       </p>
                     )}
-                    <p className="mt-0.5 flex items-center gap-1 truncate text-[12px] text-[var(--color-stone)]">
-                      <Clock className="h-3 w-3 shrink-0" />
-                      {c.opdHours}
+                    <p className="mt-0.5 flex items-start gap-1 text-[12px] leading-snug text-[var(--color-stone)]">
+                      <Clock className="mt-0.5 h-3 w-3 shrink-0" />
+                      <span className="min-w-0 break-words">{c.opdHours}</span>
                     </p>
                   </div>
                 </div>
 
-                <div className="mt-5 flex items-center gap-2.5">
+                <div className="mt-auto flex items-center gap-2.5 pt-5">
                   <Link
                     href={`/track/${c.slug}`}
                     className={buttonVariants({ size: 'sm', className: 'flex-1' })}

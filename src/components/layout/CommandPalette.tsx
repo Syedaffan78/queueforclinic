@@ -5,12 +5,13 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   BarChart3,
+  Building2,
   CreditCard,
   LayoutGrid,
   Search,
   Settings,
-  Shield,
   Sparkles,
   Stethoscope,
   Users,
@@ -25,14 +26,19 @@ interface PaletteItem {
 }
 
 const ITEMS: Array<PaletteItem & { icon: typeof Activity }> = [
-  { label: 'Role Workspace Dashboard', href: '/app/dashboard', icon: LayoutGrid },
-  { label: 'OPD Queue & Reception Desk', href: '/app/desk', moduleKey: 'OPD_QUEUE', icon: Activity },
+  { label: 'Workspace Dashboard', href: '/app/dashboard', icon: LayoutGrid },
+  { label: 'OPD Queue Desk', href: '/app/desk', moduleKey: 'OPD_QUEUE', icon: Activity },
   { label: 'Doctor OPD Queue', href: '/app/doctor', moduleKey: 'OPD_QUEUE', icon: Stethoscope },
-  { label: 'Patient Master Registry', href: '/app/patients', moduleKey: 'PATIENT_MASTER', icon: Users },
-  { label: 'OPD Billing & Invoices', href: '/app/billing', moduleKey: 'OPD_BILLING', icon: CreditCard },
-  { label: 'Queue & Revenue Analytics', href: '/app/analytics', moduleKey: 'OPD_QUEUE', icon: BarChart3 },
+  { label: 'Patients', href: '/app/patients', moduleKey: 'PATIENT_MASTER', icon: Users },
+  { label: 'Billing & Invoices', href: '/app/billing', moduleKey: 'OPD_BILLING', icon: CreditCard },
+  { label: 'Analytics', href: '/app/analytics', moduleKey: 'OPD_QUEUE', icon: BarChart3 },
   { label: 'Your Plan', href: '/app/plan', icon: Sparkles },
-  { label: 'Hospital Branding & Shifts', href: '/app/settings', moduleKey: 'SETTINGS', icon: Settings },
+  { label: 'Settings', href: '/app/settings', moduleKey: 'SETTINGS', icon: Settings },
+];
+
+const SUPERADMIN_ITEMS: Array<PaletteItem & { icon: typeof Activity }> = [
+  { label: 'Hospitals', href: '/superadmin', icon: Building2 },
+  { label: 'Action Required', href: '/superadmin/action-required', icon: AlertTriangle },
 ];
 
 export function CommandPalette() {
@@ -61,30 +67,30 @@ export function CommandPalette() {
   if (!open) return null;
 
   const visible = isSuperAdmin
-    ? [{ label: 'Super Admin Console', href: '/superadmin', icon: Shield }]
+    ? SUPERADMIN_ITEMS
     : ITEMS.filter((i) => canAccessPage(i.href));
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[#1d1d1f]/25 pt-24 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-[#0c0a08]/40 px-4 pt-24 backdrop-blur-[8px]"
       onClick={() => setOpen(false)}
     >
       <div
-        className="w-full max-w-lg overflow-hidden rounded-[28px] bg-[#ffffff] p-4"
+        className="w-full max-w-lg overflow-hidden rounded-[16px] border border-[#e5e7eb] bg-white p-3"
         onClick={(e) => e.stopPropagation()}
       >
         <Command label="Quick Jump">
-          <div className="flex items-center gap-3 border-b border-[#d6d6d6]/60 px-3 pb-3">
-            <AnimatedIcon icon={Search} className="h-4 w-4 text-[#707070]" motion="none" />
+          <div className="flex items-center gap-2.5 border-b border-[#e5e7eb] px-2.5 pb-2.5">
+            <AnimatedIcon icon={Search} className="h-4 w-4 text-[#6d6c6b]" motion="none" />
             <Command.Input
               autoFocus
-              placeholder="Jump to module or workflow..."
-              className="w-full bg-transparent text-[17px] text-[#1d1d1f] placeholder:text-[#707070] focus:outline-none"
+              placeholder="Jump to page…"
+              className="w-full bg-transparent text-[14px] text-[#0c0a08] placeholder:text-[#6d6c6b] focus-visible:outline-2 focus-visible:outline-[#0c0a08]/40 rounded-[6px] px-1"
             />
           </div>
           <Command.List className="mt-2 max-h-72 overflow-y-auto">
-            <Command.Empty className="px-3 py-6 text-center text-[14px] text-[#707070]">
-              No matching module.
+            <Command.Empty className="px-3 py-6 text-center text-[13px] text-[#6d6c6b]">
+              No matching page.
             </Command.Empty>
             {visible.map((item) => (
               <Command.Item
@@ -93,9 +99,9 @@ export function CommandPalette() {
                   setOpen(false);
                   router.push(item.href);
                 }}
-                className="group flex cursor-pointer items-center gap-3 rounded-[16px] px-3 py-3 text-[15px] text-[#1d1d1f] aria-selected:bg-[#f5f5f7]"
+                className="group flex cursor-pointer items-center gap-2.5 rounded-[6px] px-3 py-2.5 text-[14px] font-normal text-[#0c0a08] aria-selected:bg-[#e4f222] aria-selected:text-[#0c0a08]"
               >
-                <AnimatedIcon icon={item.icon} className="h-4 w-4 text-[#0071e3]" />
+                <AnimatedIcon icon={item.icon} className="h-4 w-4 text-[#6d6c6b] group-aria-selected:text-[#0c0a08]" />
                 <span>{item.label}</span>
               </Command.Item>
             ))}

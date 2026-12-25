@@ -8,7 +8,7 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      'min-h-[44px] w-full min-w-0 max-w-full rounded-[8px] border border-black/15 bg-[#ffffff] px-3.5 text-[16px] text-[#111111] placeholder:text-[#757575] transition-colors focus:border-[#0066e8] focus:outline-none disabled:bg-[#f7f8f7] disabled:opacity-60',
+      'h-11 w-full min-w-0 max-w-full rounded-[10px] border border-[#d3d3d3] bg-white px-3.5 text-[16px] sm:text-[14px] font-normal text-[#0c0a08] placeholder:text-[#6d6c6b] transition-colors focus:border-[#0c0a08] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[#0c0a08]/40 aria-[invalid=true]:border-[#b91c1c] aria-[invalid=true]:focus:border-[#b91c1c] disabled:bg-[#f4f2f0] disabled:text-[#6d6c6b] disabled:opacity-80',
       className
     )}
     {...props}
@@ -23,7 +23,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      'w-full rounded-[8px] border border-black/15 bg-[#ffffff] p-3.5 text-[16px] text-[#111111] placeholder:text-[#757575] transition-colors focus:border-[#0066e8] focus:outline-none disabled:bg-[#f7f8f7] disabled:opacity-60',
+      'w-full rounded-[10px] border border-[#d3d3d3] bg-white p-3.5 text-[16px] sm:text-[14px] font-normal text-[#0c0a08] placeholder:text-[#6d6c6b] transition-colors focus:border-[#0c0a08] focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[#0c0a08]/40 aria-[invalid=true]:border-[#b91c1c] disabled:bg-[#f4f2f0] disabled:text-[#6d6c6b] disabled:opacity-80',
       className
     )}
     {...props}
