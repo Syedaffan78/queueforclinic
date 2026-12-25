@@ -352,7 +352,7 @@ model SubscriptionInvoice {
   issuedByEmail String
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
 
-  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+  clinic Clinic @relation(fields: [clinicId], references: [id], onDelete: Restrict)
 
   @@index([clinicId, createdAt])
   @@index([createdAt])

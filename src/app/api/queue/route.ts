@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
 import { computeAvgMins, doctorStatusOption, effectiveDoctorState, hasReportsPlan, isCloudApiEnabled, isDoctorStatusEnabled, isPaymentEnabled, isValidPaymentRef, normalizeDoctorStatusOptions, planEntitlements, todayKey } from '@/lib/domain';
-import { requireTenantSession } from '@/lib/guard';
+import { requireReportsPlan, requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { allocateTokenTx } from '@/lib/queue';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
@@ -167,7 +167,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const { clinicId } = await requireTenantSession('OPD_QUEUE', 'canCreate');
-    const parsed = createTokenSchema.safeParse(await req.json());
+    const parsed = createTokenSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
@@ -247,7 +247,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const { clinicId, user } = await requireTenantSession('OPD_QUEUE', 'canUpdate');
-    const parsed = patchQueueSchema.safeParse(await req.json());
+    const parsed = patchQueueSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
@@ -480,6 +480,8 @@ export async function PATCH(req: NextRequest) {
         : {};
 
     if ((d.action === 'MARK_PAID' || d.action === 'UNDO_PAID') && d.tokenId) {
+      await requireTenantSession('OPD_BILLING', 'canUpdate');
+      await requireReportsPlan(clinicId);
       if (!doctorScopeWhere) {
         return NextResponse.json({ error: 'Doctors can only update tokens in their own queue.' }, { status: 403 });
       }

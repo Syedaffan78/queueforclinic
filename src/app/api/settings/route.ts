@@ -115,14 +115,15 @@ export async function GET(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const parsed = patchSettingsSchema.safeParse(await req.json());
+    const { clinicId, user } = await requireTenantSession('SETTINGS', 'canUpdate'); requireDoctor(user);
+    const parsed = patchSettingsSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
     const d = parsed.data;
 
     if (d.kind === 'SHIFT_TIMINGS') {
-      const { clinicId, user } = await requireTenantSession('SETTINGS', 'canUpdate'); requireDoctor(user);
+      requireDoctor(user);
       const opdHours = formatOpdHoursFromShifts(d.shiftTimings);
       const clinic = await db.clinic.update({
         where: { id: clinicId },
@@ -132,11 +133,6 @@ export async function PATCH(req: NextRequest) {
         },
       });
       return NextResponse.json({ clinic });
-    }
-
-    const { clinicId, user } = await requireTenantSession('SETTINGS', 'canUpdate'); requireDoctor(user);
-    if (false) {
-      return NextResponse.json({ error: 'Clinic Admin access required' }, { status: 403 });
     }
 
     if (d.kind === 'CLINIC') {
@@ -153,6 +149,19 @@ export async function PATCH(req: NextRequest) {
           ...(d.opdHours !== undefined ? { opdHours: d.opdHours } : {}),
         },
       });
+      await db.auditLog.create({
+        data: {
+          clinicId,
+          userId: user.id,
+          action: 'CLINIC_SETTINGS_UPDATED',
+          entityType: 'Clinic',
+          entityId: clinicId,
+          metadata: {
+            fields: Object.keys(d).filter((k) => k !== 'kind'),
+            upiIdChanged: d.upiId !== undefined,
+          },
+        },
+      }).catch(() => undefined);
       return NextResponse.json({ clinic });
     }
 
@@ -193,6 +202,16 @@ export async function PATCH(req: NextRequest) {
         data: { consultationFee: d.consultationFee },
       });
       if (updated.count === 0) return NextResponse.json({ error: 'Doctor not found' }, { status: 404 });
+      await db.auditLog.create({
+        data: {
+          clinicId,
+          userId: user.id,
+          action: 'DOCTOR_FEE_UPDATED',
+          entityType: 'Doctor',
+          entityId: d.doctorId,
+          metadata: { consultationFee: d.consultationFee },
+        },
+      }).catch(() => undefined);
       return NextResponse.json({ ok: true, consultationFee: d.consultationFee });
     }
 
@@ -204,11 +223,21 @@ export async function PATCH(req: NextRequest) {
       const conflict = await db.user.findUnique({ where: { email }, select: { id: true, clinicId: true, role: true } });
       const reception = await db.user.findFirst({ where: { clinicId, role: 'RECEPTIONIST' }, orderBy: { createdAt: 'asc' } });
       if (conflict && conflict.id !== reception?.id) return NextResponse.json({ error: 'This Gmail is already used by another login.' }, { status: 409 });
-      const temporaryPassword = `Qfc-${crypto.randomBytes(6).toString('base64url')}`;
+      const temporaryPassword = `Qfc-${crypto.randomBytes(12).toString('base64url')}`;
       const passwordHash = await bcrypt.hash(temporaryPassword, 10);
       const updated = reception
         ? await db.user.update({ where: { id: reception.id }, data: { name: d.name, email, passwordHash, isActive: true }, select: { id: true, name: true, email: true, role: true } })
         : await db.user.create({ data: { name: d.name, email, passwordHash, role: 'RECEPTIONIST', clinicId }, select: { id: true, name: true, email: true, role: true } });
+      await db.auditLog.create({
+        data: {
+          clinicId,
+          userId: user.id,
+          action: 'RECEPTION_EMAIL_CHANGED',
+          entityType: 'User',
+          entityId: updated.id,
+          metadata: { replacedExisting: Boolean(reception) },
+        },
+      }).catch(() => undefined);
       const clinic = await db.clinic.findUniqueOrThrow({ where: { id: clinicId }, select: { name: true, slug: true } });
       const origin = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin;
       const emailResult = await sendWelcomeEmail({ to: email, recipientName: d.name, role: 'RECEPTIONIST', hospitalName: clinic.name, hospitalSlug: clinic.slug, temporaryPassword, loginUrl: `${origin.replace(/\/+$/, '')}/login/${clinic.slug}` });
@@ -261,6 +290,16 @@ export async function PATCH(req: NextRequest) {
         }
         return { permission: updated, syncedUsers: userIds.length };
       });
+      await db.auditLog.create({
+        data: {
+          clinicId,
+          userId: user.id,
+          action: 'ROLE_PERMISSION_UPDATED',
+          entityType: 'RolePermission',
+          entityId: `${d.role}:${d.moduleKey}`,
+          metadata: values,
+        },
+      }).catch(() => undefined);
       return NextResponse.json(result);
     }
 

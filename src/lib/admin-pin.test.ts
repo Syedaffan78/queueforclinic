@@ -34,9 +34,11 @@ describe('Doctor PIN unlock expiry and reset', () => {
   });
 });
 describe('Doctor login private data locks', () => {
-  it('patient history UI/API and revenue dashboard are Doctor-login locked', () => {
+  it('patient delete, lookup history, and revenue dashboard are Doctor-login locked', () => {
     expect(read('../components/layout/AppShell.tsx')).toContain("'/app/patients'");
-    expect(read('../app/api/patients/route.ts').match(/requireDoctor/g)?.length).toBeGreaterThanOrEqual(3);
+    const patientsRoute = read('../app/api/patients/route.ts');
+    // DELETE remains strictly Doctor-only; GET/POST are allowed for Receptionist.
+    expect(patientsRoute.slice(patientsRoute.indexOf('export async function DELETE'))).toContain('requireDoctor');
     expect(read('../app/api/patients/lookup/route.ts')).toContain('isDoctorRole');
     expect(read('../app/api/dashboard/route.ts')).toContain('Doctor login only');
     const dashboard = read('../app/api/dashboard/route.ts');

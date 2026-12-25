@@ -11,7 +11,7 @@ import { writeFileSync, chmodSync } from 'fs';
 import { createHash, randomBytes, scryptSync, createCipheriv } from 'crypto';
 
 // FK-safe order (parents first); restore inserts in this same order.
-const models = ['clinic','clinicModule','user','rolePermission','userPermission','doctor','patient','queueToken','invoice','auditLog','paymentIntent','webhookEvent','rateLimitBucket','passwordResetCode','ultraVote'];
+const models = ['clinic','clinicModule','user','rolePermission','userPermission','doctor','patient','queueToken','invoice','invoiceSequence','subscriptionInvoice','auditLog','paymentIntent','webhookEvent','rateLimitBucket','passwordResetCode','ultraVote'];
 const rawTables = ['ClinicAdminPin','ClinicAdminPinCode']; // created outside Prisma (src/lib/admin-pin.ts)
 
 const db = new PrismaClient();

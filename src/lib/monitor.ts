@@ -12,6 +12,13 @@ function getWebhookUrl(): string | undefined {
   return process.env.GOOGLE_CHAT_WEBHOOK_URL || process.env.ERROR_WEBHOOK_URL;
 }
 
+function redactSensitiveText(input: string): string {
+  return input
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
+    .replace(/(?:\+?\d[\s-]?){10,14}/g, '[phone]')
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [redacted]');
+}
+
 export async function sendGoogleChatAlert(text: string): Promise<{ sent: boolean; configured: boolean }> {
   const url = getWebhookUrl();
   if (!url) return { sent: false, configured: false };
@@ -19,7 +26,8 @@ export async function sendGoogleChatAlert(text: string): Promise<{ sent: boolean
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      signal: AbortSignal.timeout(5_000),
+      body: JSON.stringify({ text: redactSensitiveText(text) }),
     });
     return { sent: res.ok, configured: true };
   } catch {
@@ -37,9 +45,10 @@ export function reportError(err: unknown, contextOrOpts?: string | AlertOptions)
     typeof contextOrOpts === 'string' ? { context: contextOrOpts } : (contextOrOpts ?? {});
   const context = opts.context ?? 'error';
   const severity: AlertSeverity = opts.severity ?? 'CRITICAL';
-  const message = err instanceof Error ? err.message : String(err);
+  const rawMessage = err instanceof Error ? err.message : String(err);
+  const message = redactSensitiveText(rawMessage).slice(0, 500);
 
-  console.error(`[${severity}] ${context}`, err);
+  console.error(`[${severity}] ${context}`, message);
 
   // Persist to AuditLog without blocking or throwing
   void db.auditLog
@@ -52,13 +61,13 @@ export function reportError(err: unknown, contextOrOpts?: string | AlertOptions)
         metadata: {
           severity,
           context,
-          message: message.slice(0, 500),
+          message,
         },
       },
     })
     .catch(() => undefined);
 
   const label = severity === 'CRITICAL' ? 'CRITICAL' : severity === 'WARN' ? 'WARN' : 'INFO';
-  const text = `[${label}] QueueForClinic (${context}): ${message.slice(0, 500)}`;
+  const text = `[${label}] QueueForClinic (${context}): ${message}`;
   void sendGoogleChatAlert(text);
 }

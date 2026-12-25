@@ -32,8 +32,7 @@ export async function GET(req: NextRequest) {
     'Content-Security-Policy': "default-src 'none'; sandbox",
   };
   if (req.headers.get('if-none-match') === etag) return new NextResponse(null, { status: 304, headers });
-  const m = logo.match(/^data:(image\/(?:png|jpeg|jpg|webp|gif|svg\+xml));base64,(.+)$/);
+  const m = logo.match(/^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,(.+)$/);
   if (m) return new NextResponse(Buffer.from(m[2], 'base64'), { headers: { ...headers, 'Content-Type': m[1] } });
-  if (/^https:\/\//.test(logo)) return NextResponse.redirect(logo, { headers });
   return new NextResponse(null, { status: 404 });
 }

@@ -30,8 +30,12 @@ const PLANS = [
 export default function YourPlanPage() {
   const { data, isLoading } = usePermissions();
   const clinic = data?.clinic;
-  const current = clinic?.plan === 'PRO' || clinic?.plan === 'ULTRA' ? clinic.plan : 'BASIC';
-  const ent = PLAN_ENTITLEMENTS[current];
+  const current = !clinic
+    ? null
+    : clinic.plan === 'PRO' || clinic.plan === 'ULTRA'
+      ? clinic.plan
+      : 'BASIC';
+  const ent = PLAN_ENTITLEMENTS[current ?? 'BASIC'];
   const renews = clinic?.renewsAt
     ? new Date(clinic.renewsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
     : '—';
@@ -54,7 +58,7 @@ export default function YourPlanPage() {
           </div>
           <Badge variant="dark" className="gap-1.5 px-3 py-1">
             <Layers className="h-3.5 w-3.5" strokeWidth={1.6} />
-            {planLabel(current)}
+            {current ? planLabel(current) : '…'}
           </Badge>
         </div>
 
@@ -67,7 +71,7 @@ export default function YourPlanPage() {
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="text-[24px] font-normal leading-[1.15] tracking-[-0.015em] text-white">
-                  {planLabel(current)} Plan
+                  {planLabel(current ?? 'BASIC')} Plan
                 </span>
                 <span className="inline-flex items-center rounded-[6px] bg-[#e4f222] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.05em] text-[#0c0a08]">
                   Current
@@ -109,7 +113,7 @@ export default function YourPlanPage() {
           <div className="grid gap-3 sm:grid-cols-3">
             {PLANS.map((plan) => {
               const e = PLAN_ENTITLEMENTS[plan.key];
-              const isCurrent = plan.key === current;
+              const isCurrent = Boolean(current && plan.key === current);
               const isUltra = plan.key === 'ULTRA';
               const isUpgrade = plan.key === 'PRO' && current === 'BASIC';
               return (
@@ -118,7 +122,7 @@ export default function YourPlanPage() {
                   surface="white"
                   className={cn(
                     'flex h-full flex-col justify-between p-5',
-                    isCurrent ? 'border-[#0c0a08]' : 'border-[#e5e7eb]'
+                    isCurrent ? 'border-beam-card' : 'border-[#e5e7eb]'
                   )}
                 >
                   <div>

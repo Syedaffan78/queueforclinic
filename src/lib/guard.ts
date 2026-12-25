@@ -60,11 +60,12 @@ export async function requireSuperAdmin(): Promise<SessionUser> {
   return user;
 }
 
-/** Billing/Settings (and Analytics, which has no module flag and is
- * doctor-gated in its route) are Doctor login only: stale reception
- * permission rows must never grant them. */
+/** Settings (and Analytics, which has no module flag and is doctor-gated
+ * in its route) are Doctor login only: stale reception permission rows must
+ * never grant them. Patients & scoped counter Billing are allowed for
+ * Receptionist (delete/void and revenue summaries remain Doctor-only). */
 export function isReceptionDoctorOnlyModule(role: string, moduleKey?: string): boolean {
-  return role === 'RECEPTIONIST' && (moduleKey === 'OPD_BILLING' || moduleKey === 'SETTINGS');
+  return role === 'RECEPTIONIST' && moduleKey === 'SETTINGS';
 }
 
 export async function requireTenantSession(

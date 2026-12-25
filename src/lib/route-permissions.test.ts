@@ -8,8 +8,8 @@ describe('route-permissions.json RBAC alignment', () => {
     expect(byPath.get('/superadmin')?.roles).toEqual(['SUPER_ADMIN']);
   });
 
-  it('lets both Doctor and Receptionist access shared desk and account pages', () => {
-    for (const p of ['/app/dashboard', '/app/desk', '/app/plan', '/app/change-password']) {
+  it('lets both Doctor and Receptionist access shared desk, patients, counter billing, and account pages', () => {
+    for (const p of ['/app/dashboard', '/app/desk', '/app/patients', '/app/billing', '/app/plan', '/app/change-password']) {
       const roles = byPath.get(p)?.roles ?? [];
       expect(roles).toContain('DOCTOR');
       expect(roles).toContain('RECEPTIONIST');
@@ -18,7 +18,7 @@ describe('route-permissions.json RBAC alignment', () => {
   });
 
   it('blocks Receptionist from all Doctor-only pages', () => {
-    for (const p of ['/app/doctor', '/app/patients', '/app/billing', '/app/analytics', '/app/settings']) {
+    for (const p of ['/app/doctor', '/app/analytics', '/app/settings']) {
       const roles = byPath.get(p)?.roles ?? [];
       expect(roles).toContain('DOCTOR');
       expect(roles).not.toContain('RECEPTIONIST');

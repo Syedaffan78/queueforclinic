@@ -95,15 +95,15 @@ describe('verdict fix2 desk', () => {
     expect(sql).not.toContain("'OPD_QUEUE'");
   });
 
-  it('6 server refuses reception Billing/Settings even with stale true flags', async () => {
-    expect(isReceptionDoctorOnlyModule('RECEPTIONIST', 'OPD_BILLING')).toBe(true);
+  it('6 server refuses reception Settings even with stale true flags; allows scoped Billing', async () => {
+    expect(isReceptionDoctorOnlyModule('RECEPTIONIST', 'OPD_BILLING')).toBe(false);
     expect(isReceptionDoctorOnlyModule('RECEPTIONIST', 'SETTINGS')).toBe(true);
     expect(isReceptionDoctorOnlyModule('RECEPTIONIST', 'OPD_QUEUE')).toBe(false);
     expect(isReceptionDoctorOnlyModule('DOCTOR', 'OPD_BILLING')).toBe(false);
 
     findUniqueMock.mockResolvedValue(dbUser('RECEPTIONIST'));
-    await expect(requireTenantSession('OPD_BILLING', 'canRead')).rejects.toMatchObject({
-      status: 403,
+    await expect(requireTenantSession('OPD_BILLING', 'canRead')).resolves.toMatchObject({
+      clinicId: 'clinic-a',
     });
     await expect(requireTenantSession('SETTINGS', 'canUpdate')).rejects.toMatchObject({
       status: 403,
@@ -113,7 +113,7 @@ describe('verdict fix2 desk', () => {
       clinicId: 'clinic-a',
     });
 
-    // Effective permissions never advertise the doctor-only modules.
+    // Effective permissions never advertise Settings; Billing/Queue reflect role flags.
     clinicFindUniqueMock.mockResolvedValue({ plan: 'PRO' });
     clinicModuleFindManyMock.mockResolvedValue([
       { moduleKey: 'OPD_QUEUE', enabled: true },
@@ -128,14 +128,13 @@ describe('verdict fix2 desk', () => {
     ]);
     userPermissionFindManyMock.mockResolvedValue([]);
     const perms = await getEffectivePermissions('clinic-a', 'RECEPTIONIST', 'user-a');
-    for (const key of ['OPD_BILLING', 'SETTINGS']) {
-      expect(perms.find((p) => p.moduleKey === key)).toMatchObject({
-        canRead: false,
-        canCreate: false,
-        canUpdate: false,
-        canDelete: false,
-      });
-    }
+    expect(perms.find((p) => p.moduleKey === 'SETTINGS')).toMatchObject({
+      canRead: false,
+      canCreate: false,
+      canUpdate: false,
+      canDelete: false,
+    });
+    expect(perms.find((p) => p.moduleKey === 'OPD_BILLING')?.canRead).toBe(true);
     expect(perms.find((p) => p.moduleKey === 'OPD_QUEUE')?.canRead).toBe(true);
   });
 

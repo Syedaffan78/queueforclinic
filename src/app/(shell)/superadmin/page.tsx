@@ -1114,7 +1114,7 @@ export default function SuperAdminPage() {
                     <div className="relative">
                       <select
                         aria-label="Plan"
-                        className="h-11 w-full appearance-none bg-none rounded-[10px] border border-[#e5e7eb] bg-white pl-3.5 pr-9 text-[14px] text-[#0c0a08] focus:border-[#0c0a08] focus-visible:outline-2 focus-visible:outline-[#0c0a08]/60 cursor-pointer"
+                        className="h-11 w-full appearance-none bg-none rounded-[10px] border border-[#e5e7eb] bg-white pl-3.5 pr-9 text-[16px] text-[#0c0a08] focus:border-[#0c0a08] focus-visible:outline-2 focus-visible:outline-[#0c0a08]/60 md:text-[14px] cursor-pointer"
                         style={{ WebkitAppearance: 'none', MozAppearance: 'none' }}
                         value={quick.plan}
                         onChange={(e) =>

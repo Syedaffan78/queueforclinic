@@ -113,8 +113,8 @@ export default function SettingsPage() {
             </Button>
           </Card>
         )}
-        {isLoading && !data && (
-          <Card surface="white" className="space-y-4">
+        {isLoading && !data ? (
+          <Card surface="white" className="space-y-4" role="status" aria-label="Loading clinic settings">
             <div className="flex gap-2">
               <Skeleton className="h-9 w-28 rounded-lg" />
               <Skeleton className="h-9 w-24 rounded-lg" />
@@ -122,7 +122,8 @@ export default function SettingsPage() {
             </div>
             <TableRowsSkeleton rows={5} cols={4} />
           </Card>
-        )}
+        ) : (
+        <>
         {!isClinicAdmin && (
           <Card surface="white" className="border-amber-200 bg-amber-50/60 py-3 text-[13px] text-amber-900">
             Read-only view — only a Clinic Admin can modify permissions, doctors, staff, or clinic profile.
@@ -517,7 +518,7 @@ export default function SettingsPage() {
               <select
                 value={staffForm.role}
                 onChange={(e) => setStaffForm({ ...staffForm, role: e.target.value })}
-                className="h-11 w-full rounded-[14px] border border-[#e5e7eb] bg-white px-4 text-[15px]"
+                className="h-11 w-full rounded-[14px] border border-[#e5e7eb] bg-white px-4 text-[16px] md:text-[15px]"
               >
                 {ROLES.map((r) => (
                   <option key={r} value={r}>{r}</option>
@@ -529,6 +530,8 @@ export default function SettingsPage() {
             </div>
           </DialogContent>
         </Dialog>
+        </>
+        )}
       </div>
     </AppShell>
   );

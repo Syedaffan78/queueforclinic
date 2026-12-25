@@ -10,6 +10,7 @@ import {
   formatOpdHoursFromShifts,
   isSafeLogoUrl,
   isValidPhone10,
+  isValidUpiId,
   normalizePhone10,
   MAX_LOGO_DATA_URI_LEN,
   MODULE_CATALOG,
@@ -120,7 +121,12 @@ const patchClinicSchema = z.object({
   branding: z
     .object({
       name: z.string().min(2).max(80).optional(),
-      phone: z.string().optional(),
+      phone: z
+        .string()
+        .trim()
+        .max(20)
+        .refine((v) => v === '' || isValidPhone10(v), 'Enter a valid Indian mobile number (10 digits starting 6, 7, 8 or 9), or leave it blank.')
+        .optional(),
       address: z.string().optional(),
       tagline: z.string().optional(),
       logoUrl: z
@@ -129,7 +135,12 @@ const patchClinicSchema = z.object({
         .refine((v) => isSafeLogoUrl(v, { allowEmpty: true, allowRelative: true }), 'Invalid or unsafe logo URL')
         .optional(),
       brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
-      upiId: z.string().optional(),
+      upiId: z
+        .string()
+        .trim()
+        .max(80)
+        .refine((v) => isValidUpiId(v), 'Enter a valid UPI ID (like clinic@okaxis), or leave it blank.')
+        .optional(),
     })
     .optional(),
   addReceptionist: receptionistInputSchema.optional(),
@@ -208,13 +219,13 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const admin = await requireSuperAdmin();
-    const parsed = createClinicSchema.safeParse(await req.json());
+    const parsed = createClinicSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ error: formatZodIssue(parsed.error) }, { status: 400 });
     }
 
     const d = parsed.data;
-    const genPassword = () => `Qfc-${crypto.randomBytes(6).toString('base64url')}`;
+    const genPassword = () => `Qfc-${crypto.randomBytes(12).toString('base64url')}`;
     const doctorEmail = (d.doctorEmail || '').toLowerCase().trim();
     const clinicEmail = (d.clinicEmail || d.receptionistEmail || d.receptionists?.[0]?.email || '').toLowerCase().trim();
     const receptionistName = d.receptionistName || d.receptionists?.[0]?.name || '';
@@ -355,7 +366,7 @@ const emailsToCheck=[doctorEmail, clinicEmail];
 export async function PATCH(req: NextRequest) {
   try {
     const admin = await requireSuperAdmin();
-    const parsed = patchClinicSchema.safeParse(await req.json());
+    const parsed = patchClinicSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ error: formatZodIssue(parsed.error) }, { status: 400 });
     }
@@ -577,7 +588,7 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
-    await requireSuperAdmin();
+    const admin = await requireSuperAdmin();
     const email = (req.nextUrl.searchParams.get('email') || '').trim().toLowerCase();
     if (email) {
       const user = await db.user.findFirst({ where: { email: { equals: email, mode: 'insensitive' } }, include: { clinic: { select: { id: true, name: true, slug: true } } } });
@@ -585,10 +596,22 @@ export async function DELETE(req: NextRequest) {
       if (user.role === 'SUPER_ADMIN') return NextResponse.json({ error: 'Cannot delete superadmin' }, { status: 400 });
       const info = { email: user.email, name: user.name, role: user.role, clinic: user.clinic };
       await db.user.delete({ where: { id: user.id } });
+      await db.auditLog.create({
+        data: {
+          clinicId: user.clinic?.id ?? null,
+          userId: admin.id,
+          action: 'USER_DELETED',
+          entityType: 'User',
+          entityId: user.id,
+          metadata: { role: user.role, deletedBy: admin.email },
+        },
+      }).catch(() => undefined);
       return NextResponse.json({ deleted: true, ...info });
     }
     const clinicId = req.nextUrl.searchParams.get('clinicId') || '';
     if (!clinicId) return NextResponse.json({ error: 'clinicId required' }, { status: 400 });
+    const targetClinic = await db.clinic.findUnique({ where: { id: clinicId }, select: { id: true, name: true, slug: true } });
+    if (!targetClinic) return NextResponse.json({ error: 'Clinic not found' }, { status: 404 });
     // Runtime PIN tables may not exist yet. Create them before the transaction:
     // a failed raw DELETE inside Postgres aborts the whole transaction (25P02),
     // and a JS .catch() cannot recover it.
@@ -606,6 +629,16 @@ export async function DELETE(req: NextRequest) {
       await tx.$executeRawUnsafe(`DELETE FROM "ClinicAdminPinCode" WHERE "clinicId"=$1`, clinicId);
       await tx.$executeRawUnsafe(`DELETE FROM "ClinicAdminPin" WHERE "clinicId"=$1`, clinicId);
       await tx.clinic.delete({ where: { id: clinicId } });
+      await tx.auditLog.create({
+        data: {
+          clinicId: null,
+          userId: admin.id,
+          action: 'CLINIC_DELETED',
+          entityType: 'Clinic',
+          entityId: clinicId,
+          metadata: { slug: targetClinic.slug, name: targetClinic.name, deletedBy: admin.email },
+        },
+      });
     });
     return NextResponse.json({ deleted: true });
   } catch (err) {

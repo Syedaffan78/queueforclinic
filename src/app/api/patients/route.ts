@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { acquireTxLock, db } from '@/lib/db';
 import { hasReportsPlan, isValidPhone10, normalizePhone10, pickPatientByName } from '@/lib/domain';
-import { requireTenantSession, requireDoctor } from '@/lib/guard';
+import { isDoctorRole, requireTenantSession, requireDoctor } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { nextClinicMrn } from '@/lib/queue';
 
@@ -18,8 +18,9 @@ const createPatientSchema = z.object({
 
 export async function GET(req: NextRequest) {
   try {
-    const { clinicId, user } = await requireTenantSession('PATIENT_MASTER', 'canRead'); requireDoctor(user);
+    const { clinicId, user } = await requireTenantSession('PATIENT_MASTER', 'canRead');
     const q = (req.nextUrl.searchParams.get('q') || '').trim();
+    const isDoctor = isDoctorRole(user.role);
 
     const clinic = await db.clinic.findUnique({ where: { id: clinicId }, select: { plan: true } });
     const patients = await db.patient.findMany({
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
               OR: [
                 { name: { contains: q, mode: 'insensitive' } },
                 { phone: { contains: q } },
-                { mrn: { contains: q, mode: 'insensitive' } },
+                ...(isDoctor ? [{ mrn: { contains: q, mode: 'insensitive' as const } }] : []),
               ],
             }
           : {}),
@@ -42,7 +43,22 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ patients: hasReportsPlan(clinic?.plan) ? patients : patients.map((p) => ({ ...p, _count: { ...p._count, invoices: 0 } })) });
+    const reports = hasReportsPlan(clinic?.plan);
+    const result = isDoctor
+      ? reports
+        ? patients
+        : patients.map((p) => ({ ...p, _count: { ...p._count, invoices: 0 } }))
+      : patients.map((p) => ({
+          id: p.id,
+          name: p.name,
+          phone: p.phone,
+          preferredLang: p.preferredLang,
+          createdAt: p.createdAt,
+          updatedAt: p.updatedAt,
+          _count: { queueTokens: p._count.queueTokens, invoices: reports ? p._count.invoices : 0 },
+        }));
+
+    return NextResponse.json({ patients: result });
   } catch (err) {
     return apiError(err);
   }
@@ -50,8 +66,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { clinicId, user } = await requireTenantSession('PATIENT_MASTER', 'canCreate'); requireDoctor(user);
-    const parsed = createPatientSchema.safeParse(await req.json());
+    const { clinicId } = await requireTenantSession('PATIENT_MASTER', 'canCreate');
+    const parsed = createPatientSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
@@ -126,6 +142,16 @@ export async function DELETE(req: NextRequest) {
     if (deleted.count === 0) {
       return NextResponse.json({ error: 'Patient not found' }, { status: 404 });
     }
+    await db.auditLog.create({
+      data: {
+        clinicId,
+        userId: user.id,
+        action: 'PATIENT_DELETED',
+        entityType: 'Patient',
+        entityId: id,
+        metadata: {},
+      },
+    }).catch(() => undefined);
     return NextResponse.json({ deleted: true });
   } catch (err) {
     return apiError(err);

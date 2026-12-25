@@ -151,7 +151,12 @@ export default function AnalyticsPage() {
               Retry
             </button>
           </Card>
-        ) : !isLoading && (data?.summary.totalTokens ?? 0) === 0 ? (
+        ) : isLoading ? (
+          <Card surface="white" className="space-y-4" role="status" aria-label="Loading analytics">
+            <Skeleton className="h-5 w-48 rounded-[6px]" />
+            <Skeleton className="h-64 w-full rounded-[12px]" />
+          </Card>
+        ) : (data?.summary.totalTokens ?? 0) === 0 ? (
           <Card surface="white">
             <EmptyState
               icon={BarChart3}

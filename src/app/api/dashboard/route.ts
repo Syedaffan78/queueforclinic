@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { dayBoundsUtc, hasReportsPlan, todayKey } from '@/lib/domain';
+import { dayBoundsUtc, hasReportsPlan, padToken, todayKey } from '@/lib/domain';
 import { getEffectivePermissions, requireTenantSession, isDoctorRole } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 
@@ -49,12 +49,45 @@ export async function GET(req: NextRequest) {
               take: 5,
               select: { id: true, action: true, entityType: true, createdAt: true },
             })
-          : Promise.resolve([]),
+          : db.queueToken
+              .findMany({
+                where: { clinicId, dateKey },
+                orderBy: [{ doneAt: 'desc' }, { calledAt: 'desc' }, { createdAt: 'desc' }],
+                take: 5,
+                select: {
+                  id: true,
+                  tokenNumber: true,
+                  status: true,
+                  createdAt: true,
+                  calledAt: true,
+                  doneAt: true,
+                },
+              })
+              .then((rows) =>
+                rows
+                  .map((t) => ({
+                    id: t.id,
+                    action: `TOKEN_#${padToken(t.tokenNumber)}_${
+                      t.status === 'DONE'
+                        ? 'COMPLETED'
+                        : t.status === 'SERVING'
+                          ? 'CALLED'
+                          : t.status === 'SKIPPED'
+                            ? 'ON_HOLD'
+                            : t.status === 'CANCELLED'
+                              ? 'CANCELLED'
+                              : 'ISSUED'
+                    }`,
+                    entityType: 'QueueToken',
+                    createdAt: t.doneAt ?? t.calledAt ?? t.createdAt,
+                  }))
+                  .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+              ),
       ]);
 
     const roleMetrics: Record<
       string,
-      Array<{ label: string; value: string | number; href: string; sublabel?: string }>
+      Array<{ label: string; value: string | number; href: string | null; sublabel?: string }>
     > = {
       DOCTOR: [
         { label: 'Today Tokens', value: waitingCount + servingCount + doneCount, href: '/app/desk' },
@@ -66,14 +99,14 @@ export async function GET(req: NextRequest) {
               sublabel: `Total collected ₹${totalRevenueAgg._sum.total ?? 0}`,
               href: '/app/billing',
             }
-          : { label: 'Revenue', value: 'Doctor login only', href: '/app/billing' },
-        pinUnlocked ? { label: 'Pending Bills', value: unpaidCount, href: '/app/billing' } : { label: 'Patient History', value: 'Doctor login only', href: '/app/patients' },
+          : { label: 'Revenue', value: 'Doctor login only', href: null },
+        pinUnlocked ? { label: 'Pending Bills', value: unpaidCount, href: '/app/billing' } : { label: 'Patient History', value: 'Doctor login only', href: null },
       ],
       RECEPTIONIST: [
         { label: 'Waiting', value: waitingCount, href: '/app/desk' },
         { label: 'Serving Now', value: servingCount, href: '/app/desk' },
         { label: 'Completed Today', value: doneCount, href: '/app/desk' },
-        pinUnlocked ? { label: 'Unpaid Bills', value: unpaidCount, href: '/app/billing' } : { label: 'Revenue', value: 'Doctor login only', href: '/app/billing' },
+        pinUnlocked ? { label: 'Unpaid Bills', value: unpaidCount, href: '/app/billing' } : { label: 'Revenue', value: 'Doctor login only', href: null },
       ],
     };
 

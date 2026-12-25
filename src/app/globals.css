@@ -206,7 +206,159 @@ textarea:focus {
   will-change: transform;
 }
 
+@property --qfc-beam-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes qfc-border-beam {
+  to {
+    --qfc-beam-angle: 360deg;
+  }
+}
+
+.border-beam-card {
+  position: relative;
+  border-color: transparent !important;
+}
+
+.border-beam-card::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: 17.5px;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--qfc-beam-angle),
+    #e5e7eb 0deg,
+    #e5e7eb 250deg,
+    #0c0a08 295deg,
+    #e4f222 330deg,
+    #d4e419 348deg,
+    #e5e7eb 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: qfc-border-beam 4s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.border-beam-dark {
+  position: relative;
+  border-color: transparent !important;
+}
+
+.border-beam-dark::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 18px;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--qfc-beam-angle),
+    rgba(255, 255, 255, 0.12) 0deg,
+    rgba(255, 255, 255, 0.12) 235deg,
+    rgba(228, 242, 34, 0.35) 285deg,
+    #e4f222 332deg,
+    rgba(255, 255, 255, 0.12) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: qfc-border-beam 3.6s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.border-beam-tile {
+  position: relative;
+  border-color: transparent !important;
+}
+
+.border-beam-tile::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 14px;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--qfc-beam-angle),
+    rgba(12, 10, 8, 0.25) 0deg,
+    rgba(12, 10, 8, 0.25) 220deg,
+    #e4f222 315deg,
+    #0c0a08 355deg,
+    rgba(12, 10, 8, 0.25) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: qfc-border-beam 3s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.border-beam-pill {
+  position: relative;
+  border-color: transparent !important;
+}
+
+.border-beam-pill::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 9px;
+  padding: 1px;
+  background: conic-gradient(
+    from var(--qfc-beam-angle),
+    #e5e7eb 0deg,
+    #e5e7eb 240deg,
+    #0c0a08 290deg,
+    #e4f222 330deg,
+    #e5e7eb 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: qfc-border-beam 4.5s linear infinite;
+  pointer-events: none;
+  z-index: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .border-beam-card::before,
+  .border-beam-dark::before,
+  .border-beam-tile::before,
+  .border-beam-pill::before {
+    animation: none !important;
+    background: #e4f222;
+  }
+  .border-beam-card::before,
+  .border-beam-pill::before {
+    background: #0c0a08;
+  }
   .shimmer-surface::after {
     animation: none !important;
     display: none;

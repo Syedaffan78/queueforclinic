@@ -127,6 +127,8 @@ export default function ReceptionDeskPage() {
   // One pending WhatsApp window per booking job: rapid bookings never
   // close/steal each other's welcome window.
   const pendingWaRef = useRef(new Map<string, Window | null>());
+  const phoneInputRef = useRef<HTMLInputElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const patientNameRef = useRef('');
   const pickedPatientNameRef = useRef<string | null>(null);
   useEffect(() => { patientNameRef.current = patientName; }, [patientName]);
@@ -298,6 +300,7 @@ export default function ReceptionDeskPage() {
     }
 
     const waWin = sendWhatsApp ? window.open('about:blank', '_blank') : null;
+    if (waWin) waWin.opener = null;
     const jobId = bookingQueue.enqueue({
       doctorId: activeDocId,
       patientName: patientName.trim(),
@@ -330,6 +333,8 @@ export default function ReceptionDeskPage() {
     setPaymentRef('');
     setDiscount('0');
     setShowMoreFields(false);
+    // Zero-click flow: cursor jumps straight back to mobile number for the next patient
+    requestAnimationFrame(() => phoneInputRef.current?.focus());
   };
 
   const actionMutation = useMutation({
@@ -558,18 +563,38 @@ export default function ReceptionDeskPage() {
             </Button>
           </Card>
         )}
-        {isLoading && !data && (
-          <div className="space-y-4" role="status" aria-label="Loading live OPD queue">
-            <div className="grid gap-3 sm:grid-cols-3">
-              <Skeleton className="h-24 rounded-[14px]" />
-              <Skeleton className="h-24 rounded-[14px]" />
-              <Skeleton className="h-24 rounded-[14px]" />
+        {isLoading && !data ? (
+          <div className="space-y-5" role="status" aria-label="Loading live OPD queue">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="space-y-2">
+                <Skeleton className="h-3.5 w-48 rounded-[6px]" />
+                <Skeleton className="h-9 w-40 rounded-[8px]" />
+              </div>
+              <Skeleton className="h-9 w-28 rounded-[12px]" />
             </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Skeleton className="h-10 w-40 rounded-[10px]" />
+              <Skeleton className="h-10 w-72 rounded-[10px]" />
+            </div>
+            <Card surface="white" className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-6 w-36 rounded-[6px]" />
+                <Skeleton className="h-8 w-36 rounded-[6px]" />
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-12">
+                <Skeleton className="h-11 sm:col-span-4 rounded-[10px]" />
+                <Skeleton className="h-11 sm:col-span-4 rounded-[10px]" />
+                <Skeleton className="h-11 sm:col-span-4 rounded-[10px]" />
+              </div>
+              <Skeleton className="h-10 w-full rounded-[10px]" />
+            </Card>
+            <Skeleton className="h-24 w-full rounded-[16px]" />
             <Card surface="white">
               <TableRowsSkeleton rows={5} cols={4} />
             </Card>
           </div>
-        )}
+        ) : (
+        <>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-[13px] text-[#6d6c6b] tabular-nums">
@@ -619,7 +644,7 @@ export default function ReceptionDeskPage() {
 
           {canSwitchDoctor && (
             <select
-              className="h-9 max-w-full min-w-0 rounded-[12px] border border-[#e5e7eb] bg-white px-3 text-[13px] font-medium"
+              className="h-9 max-w-full min-w-0 rounded-[12px] border border-[#e5e7eb] bg-white px-3 text-[16px] font-medium md:text-[13px]"
               value={activeDocId}
               onChange={(e) => setDoctorId(e.target.value)}
             >
@@ -680,10 +705,24 @@ export default function ReceptionDeskPage() {
           <form className="space-y-3" onSubmit={(e) => handleEnqueueBooking(e, true)}>
             <div className="grid gap-2.5 sm:grid-cols-12 items-start">
               <div className="sm:col-span-4">
-                <PhoneInput value={patientPhone} onChange={(v) => { setPatientPhone(v); if (formError.includes('mobile number')) setFormError(''); }} onPatientFound={handlePatientFound} resetSelectionKey={pickerResetKey} showValidationMessage={false} />
+                <PhoneInput
+                  inputRef={phoneInputRef}
+                  value={patientPhone}
+                  onChange={(v) => { setPatientPhone(v); if (formError.includes('mobile number')) setFormError(''); }}
+                  onPatientFound={handlePatientFound}
+                  onLookupResult={({ count }) => {
+                    // Zero-click flow: new patient number -> jump straight into Name field
+                    if (count === 0 && !patientNameRef.current.trim()) {
+                      nameInputRef.current?.focus();
+                    }
+                  }}
+                  resetSelectionKey={pickerResetKey}
+                  showValidationMessage={false}
+                />
               </div>
               <div className="sm:col-span-4">
                 <Input
+                  ref={nameInputRef}
                   placeholder="Patient Name *"
                   value={patientName}
                   onChange={(e) => handlePatientNameChange(e.target.value)}
@@ -706,10 +745,10 @@ export default function ReceptionDeskPage() {
                       setPaymentStatus(chip.method ? 'PAID' : 'UNPAID');
                       if (chip.method !== 'UPI' && chip.method !== 'CARD') setPaymentRef('');
                     }}
-                    className={`flex-1 rounded-[6px] text-[12px] font-normal transition-colors cursor-pointer ${
+                    className={`flex-1 rounded-[7px] text-[12px] transition-colors cursor-pointer ${
                       paymentMethod === chip.method
-                        ? 'border border-[#e5e7eb] bg-white text-[#0c0a08]'
-                        : 'border border-transparent text-[#6d6c6b] hover:text-[#0c0a08]'
+                        ? 'border border-[#0c0a08]/20 bg-white font-medium text-[#0c0a08] shadow-[0_1px_2px_rgba(12,10,8,0.06)]'
+                        : 'border border-transparent font-normal text-[#6d6c6b] hover:text-[#0c0a08]'
                     }`}
                   >
                     {chip.label}
@@ -737,7 +776,7 @@ export default function ReceptionDeskPage() {
                 <div className="relative">
                   <select
                     aria-label="Gender"
-                    className="h-11 w-full appearance-none rounded-[10px] border border-[#e5e7eb] bg-white pl-3 pr-9 text-[13px] font-normal text-[#0c0a08] transition-colors focus:border-[#0c0a08] focus:outline-none cursor-pointer"
+                    className="h-11 w-full appearance-none rounded-[10px] border border-[#e5e7eb] bg-white pl-3 pr-9 text-[16px] font-normal text-[#0c0a08] transition-colors focus:border-[#0c0a08] md:text-[13px] cursor-pointer"
                     value={gender}
                     onChange={(e) => setGender(e.target.value)}
                   >
@@ -993,21 +1032,21 @@ export default function ReceptionDeskPage() {
                     const waLabel = waAction === 'welcome' ? 'Send WhatsApp' : 'WhatsApp Reminder';
                     return (
                       <TableRow key={t.id}>
-                        <TableCell className="font-mono font-semibold tabular-nums">
+                        <TableCell className="whitespace-nowrap font-mono font-semibold tabular-nums">
                           #{padToken(t.tokenNumber)}
                         </TableCell>
-                        <TableCell>
-                          <div className="font-medium">{t.patient.name}</div>
-                          <div className="text-[11px] text-[#6d6c6b]">
+                        <TableCell className="min-w-[160px]">
+                          <div className="font-medium leading-tight text-[#0c0a08]">{t.patient.name}</div>
+                          <div className="mt-0.5 whitespace-nowrap font-mono text-[11px] text-[#6d6c6b] tabular-nums">
                             {t.patient.phone} · {t.source === 'QR' ? 'Online' : 'Desk'}
                           </div>
                           {t.patient.isRevisit && (
-                            <span className="mt-0.5 inline-flex items-center rounded-[6px] bg-[#f4f2f0] px-2 py-0.5 text-[11px] font-semibold text-[#0c0a08]">Revisit</span>
+                            <span className="mt-1 inline-flex items-center rounded-[5px] bg-[#f4f2f0] px-1.5 py-0.5 text-[10px] font-medium text-[#0c0a08]">Revisit</span>
                           )}
-                          {t.createdAt && <div className="break-words text-[11px] leading-snug text-[#6d6c6b]">{formatBookedAt(t.createdAt, data?.clinic?.timezone)}</div>}
+                          {t.createdAt && <div className="mt-0.5 whitespace-nowrap text-[11px] leading-snug text-[#6d6c6b]">{formatBookedAt(t.createdAt, data?.clinic?.timezone)}</div>}
                           <div className="mt-1 sm:hidden"><Badge variant={t.status === 'SERVING' ? 'blue' : t.status === 'DONE' ? 'success' : t.status === 'SKIPPED' ? 'marigold' : 'neutral'}>{t.status === 'SKIPPED' ? 'ON HOLD' : t.status}</Badge></div>
                         </TableCell>
-                        <TableCell className="hidden sm:table-cell">
+                        <TableCell className="hidden whitespace-nowrap sm:table-cell">
                           <Badge
                             variant={
                               t.status === 'SERVING'
@@ -1022,20 +1061,20 @@ export default function ReceptionDeskPage() {
                             {t.status === 'SKIPPED' ? 'ON HOLD' : t.status}
                           </Badge>
                         </TableCell>
-                        <TableCell className="hidden sm:table-cell">
+                        <TableCell className="hidden whitespace-nowrap sm:table-cell">
                           {t.invoice ? (
                             showBilling && t.invoice.id ? (
                               <a
                                 href={`/api/billing/${t.invoice.id}/pdf`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-[12px] font-medium text-[#0c0a08] hover:underline"
+                                className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-medium text-[#0c0a08] hover:underline tabular-nums"
                               >
-                                <FileText className="h-3.5 w-3.5" />
+                                <FileText className="h-3.5 w-3.5 shrink-0 text-[#6d6c6b]" />
                                 ₹{t.invoice.total} ({t.invoice.status === 'PAID' ? t.invoice.paymentMethod ?? 'PAID' : t.invoice.status})
                               </a>
                             ) : (
-                              <span className="text-[12px] font-medium text-[#3f3d3b]">
+                              <span className="whitespace-nowrap text-[12px] font-medium text-[#3f3d3b]">
                                 {t.invoice.status === 'PAID'
                                   ? `Paid${t.invoice.paymentMethod ? ` · ${t.invoice.paymentMethod}` : ''}`
                                   : t.invoice.status === 'VOID'
@@ -1047,105 +1086,123 @@ export default function ReceptionDeskPage() {
                             <span className="text-[12px] text-[#6d6c6b]">—</span>
                           )}
                         </TableCell>
-                        <TableCell className="text-right"><div className="ml-auto flex w-[124px] max-w-full flex-col items-stretch gap-1.5">
-                          {canManageActiveDoc && t.status === 'WAITING' && (
-                            <>
-                              <Button
-                                size="sm"
-                                className="w-full"
-                                variant="subtle"
-                                title="Call now (puts earlier waiting tokens On Hold)"
-                                disabled={actionMutation.isPending}
-                                onClick={() =>
-                                  actionMutation.mutate({
-                                    action: 'CALL_SPECIFIC',
-                                    tokenId: t.id,
-                                    holdPreceding: true,
-                                  })
-                                }
-                              >
-                                <Play className="h-3 w-3" />
-                                Call
-                              </Button>
-                              <Button
-                                size="sm"
-                                className="w-full"
-                                variant="ghost"
-                                title="Put On Hold"
-                                disabled={actionMutation.isPending}
-                                onClick={() => actionMutation.mutate({ action: 'SKIP', tokenId: t.id })}
-                              >
-                                <PauseCircle className="h-3.5 w-3.5" /> Hold
-                              </Button>
-                            </>
-                          )}
-                          {canManageActiveDoc && t.status === 'SKIPPED' && (
-                            <>
-                              <Button
-                                size="sm"
-                                className="w-full"
-                                variant="subtle"
-                                title="Call patient directly now"
-                                disabled={actionMutation.isPending}
-                                onClick={() =>
-                                  actionMutation.mutate({
-                                    action: 'CALL_SPECIFIC',
-                                    tokenId: t.id,
-                                    holdPreceding: false,
-                                  })
-                                }
-                              >
-                                <Play className="h-3 w-3" />
-                                Call
-                              </Button>
-                              <Button
-                                size="sm"
-                                className="w-full"
-                                variant="ghost"
-                                title="Return to Waiting Queue"
-                                disabled={actionMutation.isPending}
-                                onClick={() => actionMutation.mutate({ action: 'RECALL', tokenId: t.id })}
-                              >
-                                <RotateCcw className="h-3.5 w-3.5" /> Recall
-                              </Button>
-                            </>
-                          )}
-                          {canManageActiveDoc && t.status === 'SERVING' && (
-                            <Button
-                              size="sm"
-                              className="w-full"
-                              variant="subtle"
-                              disabled={actionMutation.isPending}
-                              onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: t.id })}
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5" /> Mark Done
-                            </Button>
-                          )}
-                          {canManageActiveDoc && t.invoice && t.invoice.status !== 'VOID' && t.status !== 'CANCELLED' && (
-                            t.invoice.status === 'PAID' ? (
-                              <Button
-                                size="sm"
-                                className="w-full"
-                                variant="ghost"
-                                disabled={actionMutation.isPending}
-                                onClick={() => actionMutation.mutate({ action: 'UNDO_PAID', tokenId: t.id })}
-                              >
-                                Undo paid
-                              </Button>
-                            ) : markPaidPick?.tokenId === t.id ? (
-                              <div className="space-y-1.5">
-                                <Input
-                                  placeholder="UTR (optional)"
-                                  aria-label="UTR / payment reference (optional)"
-                                  value={markPaidRef}
-                                  onChange={(e) => setMarkPaidRef(e.target.value)}
-                                  maxLength={64}
-                                  className="h-9 text-[12px]"
-                                />
-                                <div className="flex gap-1.5">
+                        <TableCell className="text-right align-middle">
+                          <div className="ml-auto flex flex-col items-end gap-1.5">
+                            {/* Row 1: Primary queue controls + WhatsApp (single crisp line on desktop) */}
+                            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:flex-nowrap">
+                              {canManageActiveDoc && t.status === 'WAITING' && (
+                                <>
                                   <Button
                                     size="sm"
-                                    className="flex-1"
+                                    className="h-8 whitespace-nowrap px-3 text-[12px]"
+                                    variant="subtle"
+                                    title="Call now (puts earlier waiting tokens On Hold)"
+                                    disabled={actionMutation.isPending}
+                                    onClick={() =>
+                                      actionMutation.mutate({
+                                        action: 'CALL_SPECIFIC',
+                                        tokenId: t.id,
+                                        holdPreceding: true,
+                                      })
+                                    }
+                                  >
+                                    <Play className="h-3 w-3" />
+                                    Call
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    className="h-8 whitespace-nowrap px-2.5 text-[12px]"
+                                    variant="ghost"
+                                    title="Put On Hold"
+                                    disabled={actionMutation.isPending}
+                                    onClick={() => actionMutation.mutate({ action: 'SKIP', tokenId: t.id })}
+                                  >
+                                    <PauseCircle className="h-3.5 w-3.5" /> Hold
+                                  </Button>
+                                </>
+                              )}
+                              {canManageActiveDoc && t.status === 'SKIPPED' && (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    className="h-8 whitespace-nowrap px-3 text-[12px]"
+                                    variant="subtle"
+                                    title="Call patient directly now"
+                                    disabled={actionMutation.isPending}
+                                    onClick={() =>
+                                      actionMutation.mutate({
+                                        action: 'CALL_SPECIFIC',
+                                        tokenId: t.id,
+                                        holdPreceding: false,
+                                      })
+                                    }
+                                  >
+                                    <Play className="h-3 w-3" />
+                                    Call
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    className="h-8 whitespace-nowrap px-2.5 text-[12px]"
+                                    variant="ghost"
+                                    title="Return to Waiting Queue"
+                                    disabled={actionMutation.isPending}
+                                    onClick={() => actionMutation.mutate({ action: 'RECALL', tokenId: t.id })}
+                                  >
+                                    <RotateCcw className="h-3.5 w-3.5" /> Recall
+                                  </Button>
+                                </>
+                              )}
+                              {canManageActiveDoc && t.status === 'SERVING' && (
+                                <Button
+                                  size="sm"
+                                  className="h-8 whitespace-nowrap px-3 text-[12px]"
+                                  variant="subtle"
+                                  disabled={actionMutation.isPending}
+                                  onClick={() => actionMutation.mutate({ action: 'MARK_DONE', tokenId: t.id })}
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5" /> Mark Done
+                                </Button>
+                              )}
+                              {waAction && (
+                                <a
+                                  href={waHref}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  title={waLabel}
+                                  onClick={() => { if (waAction === 'welcome') markWaSent(t.id); }}
+                                  className="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[6px] bg-[#16a34a] px-3 text-[12px] font-medium text-white transition-colors hover:bg-[#15803d]"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
+                                  {waLabel}
+                                </a>
+                              )}
+                            </div>
+
+                            {/* Row 2: Compact payment bar */}
+                            {canManageActiveDoc && t.invoice && t.invoice.status !== 'VOID' && t.status !== 'CANCELLED' && (
+                              t.invoice.status === 'PAID' ? (
+                                <Button
+                                  size="sm"
+                                  className="h-7 whitespace-nowrap px-2 text-[11px] text-[#6d6c6b]"
+                                  variant="ghost"
+                                  disabled={actionMutation.isPending}
+                                  onClick={() => actionMutation.mutate({ action: 'UNDO_PAID', tokenId: t.id })}
+                                >
+                                  Undo paid
+                                </Button>
+                              ) : markPaidPick?.tokenId === t.id ? (
+                                <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                  <Input
+                                    placeholder="UTR (optional)"
+                                    aria-label="UTR / payment reference (optional)"
+                                    value={markPaidRef}
+                                    onChange={(e) => setMarkPaidRef(e.target.value)}
+                                    maxLength={64}
+                                    className="h-8 w-36 text-[12px]"
+                                  />
+                                  <Button
+                                    size="sm"
+                                    className="h-8 whitespace-nowrap px-2.5 text-[12px]"
                                     disabled={actionMutation.isPending}
                                     onClick={() => {
                                       const ref = markPaidRef.trim();
@@ -1165,6 +1222,7 @@ export default function ReceptionDeskPage() {
                                   </Button>
                                   <Button
                                     size="sm"
+                                    className="h-8 px-2 text-[12px]"
                                     variant="ghost"
                                     disabled={actionMutation.isPending}
                                     onClick={() => { setMarkPaidPick(null); setMarkPaidRef(''); }}
@@ -1172,11 +1230,9 @@ export default function ReceptionDeskPage() {
                                     Cancel
                                   </Button>
                                 </div>
-                              </div>
-                            ) : (
-                              <div className="space-y-1">
-                                <span className="block text-center text-[11px] font-medium text-[#6d6c6b]">Mark paid</span>
-                                <div className="flex gap-1">
+                              ) : (
+                                <div className="inline-flex items-center gap-1 rounded-[7px] border border-[#e5e7eb] bg-[#f4f2f0] p-0.5">
+                                  <span className="px-1.5 text-[11px] font-normal text-[#6d6c6b]">Paid:</span>
                                   {([
                                     { label: 'Cash', method: 'CASH' },
                                     { label: 'UPI', method: 'UPI' },
@@ -1194,26 +1250,16 @@ export default function ReceptionDeskPage() {
                                           setMarkPaidRef('');
                                         }
                                       }}
-                                      className="flex-1 rounded-[6px] border border-black/[0.12] bg-white px-1 py-1 text-[11px] font-semibold text-[#0c0a08] hover:bg-[#f4f2f0] disabled:opacity-50"
+                                      className="h-6 rounded-[5px] bg-white px-2 text-[11px] font-medium text-[#0c0a08] transition-colors hover:bg-[#e4f222] disabled:opacity-50 cursor-pointer"
                                     >
                                       {chip.label}
                                     </button>
                                   ))}
                                 </div>
-                              </div>
-                            )
-                          )}
-                          {waAction && (<a
-                            href={waHref}
-                            target="_blank"
-                            rel="noreferrer"
-                            title={waLabel}
-                            onClick={() => { if (waAction === 'welcome') markWaSent(t.id); }}
-                            className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 whitespace-normal break-words rounded-[6px] bg-[#16a34a] px-3 py-2 text-center text-[13px] font-semibold leading-tight text-white"
-                          >
-                            <MessageCircle className="h-4 w-4 shrink-0" /> {waLabel}
-                          </a>)}
-                        </div></TableCell>
+                              )
+                            )}
+                          </div>
+                        </TableCell>
                       </TableRow>
                     );
                   })}
@@ -1246,6 +1292,8 @@ export default function ReceptionDeskPage() {
             )}
           </Card>
         </div>
+        </>
+        )}
       </div>
 
       <Dialog open={timingsOpen} onOpenChange={setTimingsOpen}>
@@ -1279,7 +1327,7 @@ export default function ReceptionDeskPage() {
                   <div className="min-w-0">
                     <label className="text-[11px] text-[#3f3d3b] block mb-1">Start</label>
                     <Input
-                      className="min-w-0 max-w-full px-2 text-[15px]"
+                      className="min-w-0 max-w-full px-2 text-[16px] md:text-[15px]"
                       type="time"
                       value={shiftDraft[s].start}
                       onChange={(e) =>
@@ -1293,7 +1341,7 @@ export default function ReceptionDeskPage() {
                   <div className="min-w-0">
                     <label className="text-[11px] text-[#3f3d3b] block mb-1">End</label>
                     <Input
-                      className="min-w-0 max-w-full px-2 text-[15px]"
+                      className="min-w-0 max-w-full px-2 text-[16px] md:text-[15px]"
                       type="time"
                       value={shiftDraft[s].end}
                       onChange={(e) =>

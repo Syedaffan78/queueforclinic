@@ -7,7 +7,7 @@
 import { readFileSync } from 'fs';
 import { createHash, scryptSync, createDecipheriv } from 'crypto';
 
-const models = ['clinic','clinicModule','user','rolePermission','userPermission','doctor','patient','queueToken','invoice','auditLog','paymentIntent','webhookEvent','rateLimitBucket','passwordResetCode','ultraVote'];
+const models = ['clinic','clinicModule','user','rolePermission','userPermission','doctor','patient','queueToken','invoice','invoiceSequence','subscriptionInvoice','auditLog','paymentIntent','webhookEvent','rateLimitBucket','passwordResetCode','ultraVote'];
 const rawTables = {
   ClinicAdminPin: 'CREATE TABLE IF NOT EXISTS "ClinicAdminPin" ("clinicId" TEXT PRIMARY KEY, "pinHash" TEXT NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT NOW())',
   ClinicAdminPinCode: 'CREATE TABLE IF NOT EXISTS "ClinicAdminPinCode" ("clinicId" TEXT PRIMARY KEY, "codeHash" TEXT NOT NULL, "attempts" INTEGER NOT NULL DEFAULT 0, "expiresAt" TIMESTAMPTZ NOT NULL)',

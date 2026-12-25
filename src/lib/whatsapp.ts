@@ -26,6 +26,7 @@ function isDuplicateDispatch(key: string): boolean {
 }
 
 export interface InboundMessage {
+  messageId: string;
   waId: string;
   profileName: string;
   text: string;
@@ -58,6 +59,7 @@ export function parseInboundWhatsApp(body: unknown): InboundMessage | null {
   const profile = contacts?.profile as Record<string, unknown> | undefined;
 
   return {
+    messageId: String(msg.id ?? '').trim().slice(0, 128),
     waId,
     profileName: String(profile?.name ?? '').slice(0, 60),
     text,

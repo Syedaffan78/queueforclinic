@@ -36,6 +36,8 @@ interface PhoneInputProps {
   value: string;
   onChange: (digits: string) => void;
   onPatientFound?: (patient: LookedUpPatient | null, meta?: PatientFoundMeta) => void;
+  onLookupResult?: (result: { found: boolean; count: number; needsPick: boolean }) => void;
+  inputRef?: React.Ref<HTMLInputElement>;
   enableLookup?: boolean;
   autoFocus?: boolean;
   placeholder?: string;
@@ -51,9 +53,11 @@ export function PhoneInput({
   value,
   onChange,
   onPatientFound,
+  onLookupResult,
+  inputRef,
   enableLookup = true,
   autoFocus = false,
-  placeholder = 'Mobile (starts 6-9)',
+  placeholder = 'Mobile number',
   allowNewPerson = true,
   resetSelectionKey = 0,
   showValidationMessage = true,
@@ -66,14 +70,18 @@ export function PhoneInput({
 
   const digits = capPhoneInput(value);
   const isTenDigits = digits.length === 10;
+  const isInvalidStart = digits.length > 0 && !/^[6-9]/.test(digits);
   const isComplete = isTenDigits && isValidPhone10(digits);
   const isInvalidTen = isTenDigits && !isComplete;
 
   const onPatientFoundRef = useRef(onPatientFound);
   onPatientFoundRef.current = onPatientFound;
+  const onLookupResultRef = useRef(onLookupResult);
+  onLookupResultRef.current = onLookupResult;
 
   useEffect(() => {
     if (!enableLookup || !isComplete) {
+      setLookingUp(false);
       setMatches([]);
       setSelectedId(null);
       setNewPerson(false);
@@ -101,6 +109,11 @@ export function PhoneInput({
           setSelectedId(null);
           onPatientFoundRef.current?.(null, { cleared: true, needsPick: list.length > 1 });
         }
+        onLookupResultRef.current?.({
+          found: list.length > 0,
+          count: list.length,
+          needsPick: list.length > 1,
+        });
       })
       .catch(() => {
         if (!cancelled) {
@@ -153,6 +166,7 @@ export function PhoneInput({
       <div className="relative">
         <Phone className="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-[#6b7280]" strokeWidth={1.6} />
         <Input
+          ref={inputRef}
           type="tel"
           inputMode="numeric"
           pattern="[6-9][0-9]{9}"
@@ -162,30 +176,32 @@ export function PhoneInput({
           onChange={(e) => onChange(capPhoneInput(e.target.value))}
           placeholder={placeholder}
           aria-label="10-digit mobile number"
-          aria-invalid={isInvalidTen || undefined}
+          aria-invalid={isInvalidStart || isInvalidTen || undefined}
           className={cn(
             'pl-10 pr-16 font-mono tabular-nums tracking-wider',
-            digits.length > 0 && !isTenDigits && 'border-[#ffa64d] focus:border-[#ffa64d]',
-            isInvalidTen && 'border-[#f26052] focus:border-[#f26052]',
+            digits.length > 0 && !isTenDigits && !isInvalidStart && 'border-[#ffa64d] focus:border-[#ffa64d]',
+            (isInvalidStart || isInvalidTen) && 'border-[#f26052] focus:border-[#f26052]',
             isComplete && 'border-[#16ca2e]/70 focus:border-[#16ca2e]'
           )}
           required
         />
         <span
           className={cn(
-            'absolute right-3.5 top-3 font-mono text-[12px] font-medium tabular-nums',
-            isComplete ? 'text-[#127a21]' : isInvalidTen ? 'text-[#c93426]' : 'text-[#6b7280]'
+            'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] font-medium tabular-nums',
+            isComplete ? 'text-[#127a21]' : isInvalidStart || isInvalidTen ? 'text-[#c93426]' : 'text-[#6b7280]'
           )}
         >
           {digits.length}/10{' '}
           {isComplete && <CheckCircle2 className="inline h-3.5 w-3.5" strokeWidth={1.75} />}
-          {isInvalidTen && <AlertCircle className="inline h-3.5 w-3.5" strokeWidth={1.75} />}
+          {(isInvalidStart || isInvalidTen) && <AlertCircle className="inline h-3.5 w-3.5" strokeWidth={1.75} />}
         </span>
       </div>
 
       {digits.length > 0 && !isTenDigits && (
-        <p className="text-[12px] text-[#6b7280]">
-          Enter all 10 digits ({10 - digits.length} remaining)
+        <p className={cn('text-[12px]', isInvalidStart ? 'font-medium text-[#c93426]' : 'text-[#6b7280]')}>
+          {isInvalidStart
+            ? 'Indian mobile numbers must start with 6, 7, 8 or 9.'
+            : `Enter all 10 digits (${10 - digits.length} remaining)`}
         </p>
       )}
 

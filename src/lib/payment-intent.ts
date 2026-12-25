@@ -240,7 +240,7 @@ function ensureWebhookEventTable(): Promise<void> {
 }
 
 export function deriveWebhookEventKey(params: {
-  source: 'razorpay' | 'bridge';
+  source: 'razorpay' | 'bridge' | 'whatsapp';
   headerEventId?: string | null;
   bodyEventId?: unknown;
   rawBody: string;
@@ -256,7 +256,7 @@ export function deriveWebhookEventKey(params: {
 
 export async function claimWebhookEvent(
   eventKey: string,
-  source: 'razorpay' | 'bridge',
+  source: 'razorpay' | 'bridge' | 'whatsapp',
   insertOnce?: (id: string, src: string) => Promise<boolean>
 ): Promise<boolean> {
   if (insertOnce) return insertOnce(eventKey, source);

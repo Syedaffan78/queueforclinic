@@ -66,7 +66,8 @@ describe('fix-batch2 fee + desk UI', () => {
     const desk = read('../app/(shell)/app/desk/page.tsx');
     expect(desk).toContain('w-[calc(100vw-2rem)] max-w-md overflow-x-hidden');
     expect(desk).toContain('min-w-0 max-w-full px-2');
-    expect(desk).toContain('flex w-[124px] max-w-full flex-col items-stretch');
+    expect(desk).toContain('flex flex-col items-end gap-1.5');
+    expect(desk).toContain('flex-wrap items-center justify-end gap-1.5');
     expect(desk).toContain('> Hold');
     expect(desk).not.toContain('text-right space-x-1');
   });

@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { PaymentMethod } from '@prisma/client';
 import { acquireTxLock, db } from '@/lib/db';
-import { isValidPaymentRef, todayKey } from '@/lib/domain';
-import { requireReportsPlan, requireTenantSession, requireDoctor } from '@/lib/guard';
+import { dayBoundsUtc, isValidPaymentRef, todayKey } from '@/lib/domain';
+import { isDoctorRole, requireReportsPlan, requireTenantSession } from '@/lib/guard';
 import { apiError } from '@/lib/http';
 import { nextClinicInvoiceNo, QueueError } from '@/lib/queue';
 
@@ -48,40 +48,49 @@ function assertValidRef(method: string | null | undefined, ref: string) {
 
 export async function GET(req: NextRequest) {
   try {
-    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canRead'); await requireReportsPlan(clinicId); requireDoctor(user);
-    const [clinic, invoices] = await Promise.all([
-      db.clinic.findUniqueOrThrow({
-        where: { id: clinicId },
-        select: {
-          upiId: true,
-          name: true,
-          phone: true,
-          address: true,
-          tagline: true,
-          logoUrl: true,
-          brandColor: true,
-          countryCode: true,
-        },
-      }),
-      db.invoice.findMany({
-        where: { clinicId },
-        orderBy: { createdAt: 'desc' },
-        take: 25,
-        include: {
-          patient: { select: { id: true, mrn: true, name: true, phone: true } },
-          queueToken: {
-            select: {
-              tokenNumber: true,
-              shift: true,
-              dateKey: true,
-              doctor: { select: { name: true } },
-            },
+    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canRead'); await requireReportsPlan(clinicId);
+    const isDoctor = isDoctorRole(user.role);
+    const clinic = await db.clinic.findUniqueOrThrow({
+      where: { id: clinicId },
+      select: {
+        upiId: true,
+        name: true,
+        phone: true,
+        address: true,
+        tagline: true,
+        logoUrl: true,
+        brandColor: true,
+        countryCode: true,
+        timezone: true,
+      },
+    });
+    const { start: dayStart, end: dayEnd } = dayBoundsUtc(todayKey(clinic.timezone), clinic.timezone);
+    const invoices = await db.invoice.findMany({
+      where: isDoctor
+        ? { clinicId }
+        : {
+            clinicId,
+            OR: [
+              { createdAt: { gte: dayStart, lt: dayEnd } },
+              { status: { in: ['UNPAID', 'PARTIAL'] } },
+            ],
+          },
+      orderBy: { createdAt: 'desc' },
+      take: 25,
+      include: {
+        patient: { select: { id: true, mrn: true, name: true, phone: true } },
+        queueToken: {
+          select: {
+            tokenNumber: true,
+            shift: true,
+            dateKey: true,
+            doctor: { select: { name: true } },
           },
         },
-      }),
-    ]);
+      },
+    });
 
-    return NextResponse.json({ clinic, invoices });
+    return NextResponse.json({ clinic, invoices, scope: isDoctor ? 'all' : 'today-and-unpaid' });
   } catch (err) {
     return apiError(err);
   }
@@ -89,8 +98,8 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canCreate'); await requireReportsPlan(clinicId); requireDoctor(user);
-    const parsed = createInvoiceSchema.safeParse(await req.json());
+    const { clinicId } = await requireTenantSession('OPD_BILLING', 'canCreate'); await requireReportsPlan(clinicId);
+    const parsed = createInvoiceSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }
@@ -146,8 +155,8 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canUpdate'); await requireReportsPlan(clinicId); requireDoctor(user);
-    const parsed = settleInvoiceSchema.safeParse(await req.json());
+    const { clinicId, user } = await requireTenantSession('OPD_BILLING', 'canUpdate'); await requireReportsPlan(clinicId);
+    const parsed = settleInvoiceSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
     }

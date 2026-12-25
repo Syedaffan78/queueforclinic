@@ -26,7 +26,7 @@ interface DashboardResponse {
   user: { name: string; role: string };
   clinic: { name: string; slug: string; plan: string };
   dateKey: string;
-  metrics: Array<{ label: string; value: string | number; href: string; sublabel?: string }>;
+  metrics: Array<{ label: string; value: string | number; href: string | null; sublabel?: string }>;
   permissions: Array<{ moduleKey: string; canRead: boolean }>;
   recentLogs: Array<{ id: string; action: string; entityType: string; createdAt: string }>;
 }
@@ -95,7 +95,7 @@ function groupConsecutiveLogs(logs: DashboardResponse['recentLogs']) {
 export default function RoleDashboardPage() {
   useQueueStream({ queryKey: ['role-dashboard'] });
 
-  const { data, isLoading } = useQuery<DashboardResponse>({
+  const { data, isLoading, isError, error, refetch } = useQuery<DashboardResponse>({
     queryKey: ['role-dashboard'],
     queryFn: async () => {
       const res = await fetch('/api/dashboard');
@@ -129,6 +129,20 @@ export default function RoleDashboardPage() {
     <AppShell>
       <div className="space-y-8 py-2">
         {/* Header */}
+        {isError && (
+          <Card surface="white" className="flex flex-wrap items-center justify-between gap-3 border-red-200 bg-red-50/60">
+            <p className="text-[13px] text-red-700">
+              {error instanceof Error ? error.message : 'Unable to load workspace.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="rounded-[6px] border border-red-200 bg-white px-3 py-1.5 text-[13px] font-medium text-red-700 hover:bg-red-50 cursor-pointer"
+            >
+              Retry
+            </button>
+          </Card>
+        )}
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e5e7eb] pb-5">
           <div>
             <p className="font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b] tabular-nums">
@@ -149,27 +163,40 @@ export default function RoleDashboardPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {isLoading
             ? Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-[16px]" />)
-            : (data?.metrics ?? []).map((m, idx) => (
-                <Link key={m.label} href={m.href} className="group block">
+            : (data?.metrics ?? []).map((m, idx) => {
+                const isRestricted = !m.href;
+                const cardBody = (
                   <Card
                     surface="white"
                     style={{ animationDelay: `${idx * 45}ms` }}
-                    className={`animate-reveal-mask flex h-full flex-col justify-between transition-colors hover:border-[#0c0a08]/40 ${
-                      idx === 0 ? 'border-[#0c0a08]' : 'border-[#e5e7eb]'
+                    className={`animate-reveal-mask flex h-full flex-col justify-between transition-colors ${
+                      isRestricted
+                        ? 'border-[#e5e7eb] bg-[#faf9f8]'
+                        : idx === 0
+                          ? 'border-[#0c0a08] hover:border-[#0c0a08]/40'
+                          : 'border-[#e5e7eb] hover:border-[#0c0a08]/40'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b]">
                         {m.label}
                       </span>
-                      <AnimatedIcon
-                        icon={ArrowRight}
-                        motion="hover-nudge"
-                        className="h-3.5 w-3.5 text-[#6d6c6b] group-hover:text-[#0c0a08]"
-                      />
+                      {!isRestricted && (
+                        <AnimatedIcon
+                          icon={ArrowRight}
+                          motion="hover-nudge"
+                          className="h-3.5 w-3.5 text-[#6d6c6b] group-hover:text-[#0c0a08]"
+                        />
+                      )}
                     </div>
                     <div className="mt-4">
-                      <span className="text-[36px] font-normal leading-none tracking-[-0.02em] text-[#0c0a08] tabular-nums">
+                      <span
+                        className={
+                          isRestricted
+                            ? 'text-[18px] font-normal leading-snug text-[#6d6c6b]'
+                            : 'text-[36px] font-normal leading-none tracking-[-0.02em] text-[#0c0a08] tabular-nums'
+                        }
+                      >
                         {m.value}
                       </span>
                       {m.sublabel && (
@@ -177,8 +204,17 @@ export default function RoleDashboardPage() {
                       )}
                     </div>
                   </Card>
-                </Link>
-              ))}
+                );
+                return m.href ? (
+                  <Link key={m.label} href={m.href} className="group block">
+                    {cardBody}
+                  </Link>
+                ) : (
+                  <div key={m.label} className="block">
+                    {cardBody}
+                  </div>
+                );
+              })}
         </div>
 
         {/* Role-Permitted Modules */}
@@ -228,7 +264,9 @@ export default function RoleDashboardPage() {
           <div className="flex items-center justify-between border-b border-[#e5e7eb] px-5 py-4">
             <div>
               <h2 className="text-[16px] font-normal text-[#0c0a08]">Recent Activity</h2>
-              <p className="text-[12px] text-[#6d6c6b]">Latest queue, patient, and billing events.</p>
+              <p className="text-[12px] text-[#6d6c6b]">
+                {isDoctor ? 'Latest queue, patient, and billing events.' : 'Latest queue events for today.'}
+              </p>
             </div>
             {data && data.recentLogs.length > 0 && (
               <span className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#e5e7eb] bg-[#f4f2f0] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.05em] text-[#6d6c6b] tabular-nums">
@@ -238,7 +276,22 @@ export default function RoleDashboardPage() {
             )}
           </div>
 
-          {data && data.recentLogs.length > 0 ? (
+          {isLoading && !data ? (
+            <div className="divide-y divide-[#e5e7eb]" role="status" aria-label="Loading recent activity">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <div key={i} className="flex items-center justify-between gap-3 px-5 py-3.5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Skeleton className="h-9 w-9 shrink-0 rounded-[10px]" />
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-4 w-40 rounded-[6px]" />
+                      <Skeleton className="h-3 w-20 rounded-[6px]" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-3 w-14 rounded-[6px]" />
+                </div>
+              ))}
+            </div>
+          ) : data && data.recentLogs.length > 0 ? (
             <ul className="divide-y divide-[#e5e7eb]" aria-label="Recent activity">
               {groupConsecutiveLogs(data.recentLogs).map((log, idx) => {
                 const Icon = entityIcon(log.entityType);

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireReportsPlan, requireTenantSession, requireDoctor } from '@/lib/guard';
+import { requireReportsPlan, requireTenantSession } from '@/lib/guard';
 import { db } from '@/lib/db';
 import { apiError } from '@/lib/http';
 import { generateInvoicePdfById } from '@/lib/invoice-service';
@@ -17,7 +17,7 @@ export async function GET(
     let clinicId: string | undefined;
     if (!isPublicSigned) {
       const session = await requireTenantSession('OPD_BILLING', 'canRead');
-      clinicId = session.clinicId; requireDoctor(session.user);
+      clinicId = session.clinicId;
     }
 
     const invClinic = clinicId

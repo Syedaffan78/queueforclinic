@@ -38,13 +38,13 @@
     },
     {
       "path": "/app/patients",
-      "roles": ["DOCTOR"],
+      "roles": ["DOCTOR", "RECEPTIONIST"],
       "moduleKey": "PATIENT_MASTER",
       "requiresReportsPlan": false
     },
     {
       "path": "/app/billing",
-      "roles": ["DOCTOR"],
+      "roles": ["DOCTOR", "RECEPTIONIST"],
       "moduleKey": "OPD_BILLING",
       "requiresReportsPlan": true
     },

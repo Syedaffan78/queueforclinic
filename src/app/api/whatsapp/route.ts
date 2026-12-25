@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { isCloudApiEnabled, padToken } from '@/lib/domain';
 import { allocateTokenTx } from '@/lib/queue';
+import { claimWebhookEvent } from '@/lib/payment-intent';
+import { reportError } from '@/lib/monitor';
 import { checkSharedRateLimit } from '@/lib/rate-limit';
 import { fmtWait, parseInboundWhatsApp, verifyMetaSignature } from '@/lib/whatsapp';
 
@@ -40,6 +42,13 @@ export async function POST(req: NextRequest) {
     const inbound = parseInboundWhatsApp(body);
     if (!inbound || !inbound.waId || !inbound.clinicSlug) {
       return NextResponse.json({ ok: true, ignored: true });
+    }
+
+    if (inbound.messageId) {
+      const claimed = await claimWebhookEvent(`whatsapp:${inbound.messageId}`, 'whatsapp');
+      if (!claimed) {
+        return NextResponse.json({ ok: true, duplicate: true });
+      }
     }
 
     const rl = await checkSharedRateLimit(`wa:${inbound.waId}`, 5, 10 * 60_000);
@@ -83,7 +92,7 @@ export async function POST(req: NextRequest) {
       replyPreview: replyText,
     });
   } catch (err) {
-    console.error(err);
+    reportError(err, 'whatsapp-webhook');
     return NextResponse.json({ ok: false }, { status: 500 });
   }
 }

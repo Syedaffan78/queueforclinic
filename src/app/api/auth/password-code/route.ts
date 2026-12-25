@@ -158,6 +158,16 @@ export async function POST(req: Request) {
           });
           if (claimed.count !== 1) throw new Error('code already used');
           await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+          await tx.auditLog.create({
+            data: {
+              clinicId: user.clinicId,
+              userId: user.id,
+              action: 'PASSWORD_RESET_COMPLETED',
+              entityType: 'User',
+              entityId: user.id,
+              metadata: { viaEmailCode: true },
+            },
+          });
         });
       } catch {
         return invalid;

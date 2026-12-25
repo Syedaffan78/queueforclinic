@@ -23,6 +23,7 @@ import { usePermissions } from '@/lib/use-permissions';
 import { useQueueStream } from '@/lib/use-queue-stream';
 
 interface BillingResponse {
+  scope?: 'all' | 'today-and-unpaid';
   clinic: {
     upiId: string;
     name: string;
@@ -263,8 +264,11 @@ export default function BillingPage() {
             <p className="text-[13px] text-[#6d6c6b]">
               Accounts · Sales Invoice · UPI: <code className="text-[#0c0a08]">{data?.clinic.upiId || 'Not set'}</code>
             </p>
-            <h1 className="text-[32px] font-normal tracking-[-0.02em] text-[#000000]">
+            <h1 className="flex flex-wrap items-center gap-2.5 text-[32px] font-normal tracking-[-0.02em] text-[#0c0a08]">
               OPD Billing &amp; PDF Invoices
+              {data?.scope === 'today-and-unpaid' && (
+                <Badge variant="neutral" className="text-[11px]">Today &amp; unpaid</Badge>
+              )}
             </h1>
           </div>
           {canCreateBilling && (

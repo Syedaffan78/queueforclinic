@@ -28,7 +28,7 @@ export default function WorkspaceErrorPage({
   const description = isAuth
     ? 'Your hospital staff session has expired. Please sign in again to continue.'
     : isForbidden
-    ? 'Your account does not have permission to view this module. Contact your Clinic Admin if you need access.'
+    ? 'Your account does not have permission to view this module. Contact your clinic Doctor if you need access.'
     : 'Something went wrong while loading this workspace view. Your data is safe — try again or return to the dashboard.';
 
   return (

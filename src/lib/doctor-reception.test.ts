@@ -8,8 +8,9 @@ describe('separate Doctor/Reception logins',()=>{
   const rows=buildDefaultRolePermissions('c1').filter(r=>r.role==='RECEPTIONIST'&&r.canRead);
   expect(rows.map(r=>r.moduleKey)).toEqual(['OPD_QUEUE']);
  });
- it('sensitive APIs doctor-only, no PIN gate',()=>{
-  for(const p of ['../app/api/billing/route.ts','../app/api/analytics/route.ts','../app/api/settings/route.ts','../app/api/patients/route.ts']) expect(read(p)).toContain('requireDoctor');
+ it('sensitive APIs doctor-only, billing scoped, no PIN gate',()=>{
+  for(const p of ['../app/api/analytics/route.ts','../app/api/settings/route.ts','../app/api/patients/route.ts']) expect(read(p)).toContain('requireDoctor');
+  expect(read('../app/api/billing/route.ts')).toContain("scope: isDoctor ? 'all' : 'today-and-unpaid'");
   expect(read('../components/layout/AppShell.tsx')).not.toContain('AdminPinGate');
   expect(read('../app/api/admin-pin/route.ts')).toContain('410');
  });

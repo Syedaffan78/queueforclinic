@@ -76,6 +76,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState<boolean>(() => lastSidebarCollapsed ?? false);
   const [animateWidth, setAnimateWidth] = useState(false);
   const [opdPromptOpen, setOpdPromptOpen] = useState(false);
+  const [closeOpdOpen, setCloseOpdOpen] = useState(false);
   const [expiryPopupOpen, setExpiryPopupOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -124,6 +125,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       qc.invalidateQueries({ queryKey: ['me-permissions'] });
       qc.invalidateQueries({ queryKey: ['public-queue'] });
       setOpdPromptOpen(false);
+      setCloseOpdOpen(false);
       toast.success(nextOpen ? 'OPD Booking is now LIVE for patients' : 'OPD Booking paused');
     },
     onError: (err: Error) => toast.error(err.message || 'Could not update OPD booking status'),
@@ -195,6 +197,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       }
       return next;
     });
+  };
+
+  const handleOpdToggleRequest = (nextOpen: boolean) => {
+    if (!canToggleOpd || toggleOpdMutation.isPending) return;
+    if (!nextOpen) {
+      setCloseOpdOpen(true);
+    } else {
+      toggleOpdMutation.mutate(true);
+    }
   };
 
   const brandName = isSuperAdmin ? 'QueueForClinic' : data?.clinic?.name ?? 'QueueForClinic';
@@ -398,7 +409,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   type="button"
                   disabled={!canToggleOpd || toggleOpdMutation.isPending}
                   aria-label={opdBookingOpen ? 'OPD Booking Open — click to pause' : 'OPD Booking Paused — click to open'}
-                  onClick={() => canToggleOpd && toggleOpdMutation.mutate(!opdBookingOpen)}
+                  onClick={() => handleOpdToggleRequest(!opdBookingOpen)}
                   className="flex h-7 w-7 items-center justify-center rounded-[6px] hover:bg-[#f4f2f0] disabled:cursor-default cursor-pointer"
                 >
                   <span
@@ -430,7 +441,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       aria-label="Toggle OPD Booking"
                       checked={opdBookingOpen}
                       disabled={toggleOpdMutation.isPending}
-                      onCheckedChange={(checked) => toggleOpdMutation.mutate(checked)}
+                      onCheckedChange={handleOpdToggleRequest}
                     />
                   ) : null}
                 </>
@@ -590,7 +601,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       aria-label="Toggle OPD Booking"
                       checked={opdBookingOpen}
                       disabled={toggleOpdMutation.isPending}
-                      onCheckedChange={(checked) => toggleOpdMutation.mutate(checked)}
+                      onCheckedChange={handleOpdToggleRequest}
                     />
                   )}
                 </div>
@@ -829,6 +840,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onClick={dismissExpiryPopup}
             >
               Got it
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Minimal Close OPD Booking Confirmation Dialog */}
+      <Dialog open={closeOpdOpen} onOpenChange={(open) => !toggleOpdMutation.isPending && setCloseOpdOpen(open)}>
+        <DialogContent className="max-w-sm p-5">
+          <DialogHeader>
+            <DialogTitle className="text-[18px] font-normal text-[#0c0a08]">Close OPD booking?</DialogTitle>
+            <DialogDescription className="text-[13px] text-[#6d6c6b]">
+              New self-bookings will be paused. You can still add walk-in patients at the desk.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-2 flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="subtle"
+              size="sm"
+              disabled={toggleOpdMutation.isPending}
+              onClick={() => setCloseOpdOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={toggleOpdMutation.isPending}
+              onClick={() => toggleOpdMutation.mutate(false)}
+              className="bg-[#0c0a08] text-white hover:bg-[#1a1919]"
+            >
+              {toggleOpdMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {toggleOpdMutation.isPending ? 'Closing…' : 'Close booking'}
             </Button>
           </div>
         </DialogContent>
